@@ -3,8 +3,10 @@ import type {
   LoginInput,
   RegisterInput,
   StoredUser,
+  UpdateProfileInput,
   User,
 } from "@/types/user";
+import { DEFAULT_USER_PREFERENCES } from "@/types/user";
 
 /**
  * Mock authentication service (frontend-only, Phase 1).
@@ -259,6 +261,70 @@ export async function verifyEmail(userId: string): Promise<User> {
 /** Simulates resending a verification email. */
 export async function resendVerificationEmail(): Promise<void> {
   await delay(700);
+}
+
+export async function updateProfile(
+  userId: string,
+  input: UpdateProfileInput
+): Promise<User> {
+  await delay(350);
+  const users = loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx === -1) {
+    throw new AuthError("user_not_found", "Account not found.");
+  }
+
+  if (input.email) {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const taken = users.some(
+      (u) => u.id !== userId && u.email.toLowerCase() === normalizedEmail
+    );
+    if (taken) {
+      throw new AuthError(
+        "email_taken",
+        "Another account already uses this email address."
+      );
+    }
+  }
+
+  const current = users[idx];
+  const updated: StoredUser = {
+    ...current,
+    fullName: input.fullName !== undefined ? input.fullName.trim() : current.fullName,
+    email: input.email !== undefined ? input.email.trim().toLowerCase() : current.email,
+    phone: input.phone !== undefined ? input.phone : current.phone,
+    gender: input.gender !== undefined ? input.gender : current.gender,
+    avatarUrl: input.avatarUrl !== undefined ? input.avatarUrl : current.avatarUrl,
+    preferences: input.preferences
+      ? {
+          ...DEFAULT_USER_PREFERENCES,
+          ...current.preferences,
+          ...input.preferences,
+        }
+      : current.preferences,
+  };
+
+  users[idx] = updated;
+  saveUsers(users);
+  return toPublicUser(updated);
+}
+
+export async function changePassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  await delay(400);
+  const users = loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx === -1) {
+    throw new AuthError("user_not_found", "Account not found.");
+  }
+  if (users[idx].passwordHash !== hashPassword(currentPassword)) {
+    throw new AuthError("invalid_credentials", "Current password is incorrect.");
+  }
+  users[idx].passwordHash = hashPassword(newPassword);
+  saveUsers(users);
 }
 
 /** Development helper: yields a valid reset token for a registered email. */

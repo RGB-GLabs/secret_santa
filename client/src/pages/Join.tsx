@@ -16,7 +16,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
-import { invitationService } from "@/services/mock/invitationService";
+import * as invitationService from "@/services/mock/invitationService";
 import { toast } from "@/stores/toastStore";
 import { formatBudget, formatDate } from "@/lib/format";
 import type { Group } from "@/types";

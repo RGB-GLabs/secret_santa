@@ -24,3 +24,32 @@ export type {
   InvitationValidation,
 } from "./invitation";
 export type { User, UserRole, StoredUser } from "./user";
+export type {
+  Assignment,
+  DrawHistoryEntry,
+  DrawReadiness,
+  DrawRun,
+  DrawWarning,
+  MatchingPolicy,
+  MyAssignmentView,
+} from "./assignment";
+export type {
+  CreateNotificationInput,
+  NotificationItem,
+  NotificationType,
+} from "./notification";
+export type {
+  GiftPreferences,
+  UpsertGiftPreferencesInput,
+} from "./preferences";
+export type {
+  AnonymousChatThread,
+  ChatMessage,
+  ChatViewerRole,
+} from "./message";
+export type {
+  PaymentRecord,
+  PaymentSummary,
+  PaymentVerificationStatus,
+  SubmitPaymentInput,
+} from "./payment";

@@ -1,28 +1,41 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Bell,
   CalendarClock,
+  CheckCheck,
   ChevronDown,
+  Download,
   Gift,
   LayoutDashboard,
   LogOut,
   MailOpen,
+  MessageCircle,
   Settings,
   UserRound,
   UsersRound,
+  WifiOff,
+  X,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Logo } from "./Logo";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
+import { useChatStore } from "@/stores/chatStore";
+import {
+  selectUnreadNotificationCount,
+  useNotificationStore,
+} from "@/stores/notificationStore";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { toast } from "@/stores/toastStore";
+import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_ITEMS = [
   { to: "/dashboard", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/groups", label: "My Groups", icon: UsersRound },
   { to: "/invitations", label: "Invitations", icon: MailOpen },
+  { to: "/chat", label: "Anonymous Chat", icon: MessageCircle },
   { to: "/notifications", label: "Notifications", icon: Bell },
   { to: "/profile", label: "Profile", icon: UserRound },
   { to: "/settings", label: "Settings", icon: Settings },
@@ -33,28 +46,60 @@ const BOTTOM_ITEMS = [
   { to: "/groups", label: "Groups", icon: UsersRound },
   { to: "/invitations", label: "Invites", icon: MailOpen },
   { to: "/notifications", label: "Alerts", icon: Bell },
+  { to: "/profile", label: "Profile", icon: UserRound },
 ];
 
 export function AppLayout() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const initializeGroups = useGroupStore((s) => s.initialize);
+  const initializeNotifications = useNotificationStore((s) => s.initialize);
+  const refreshChats = useChatStore((s) => s.refresh);
+  const notifications = useNotificationStore((s) => s.notifications);
+  const unreadCount = useNotificationStore(selectUnreadNotificationCount);
+  const markRead = useNotificationStore((s) => s.markRead);
+  const markAllRead = useNotificationStore((s) => s.markAllRead);
   const navigate = useNavigate();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [installDismissed, setInstallDismissed] = useState(false);
+  const [online, setOnline] = useState(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const { canInstall, promptInstall } = usePwaInstall();
   const profileRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
 
-  // Load / refresh mock group data whenever the signed-in user changes.
   useEffect(() => {
-    if (user) initializeGroups();
-  }, [user, initializeGroups]);
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
-  // Close the profile dropdown on outside click.
+  // Load / refresh mock group & notification data whenever the signed-in user changes.
+  useEffect(() => {
+    if (user) {
+      initializeGroups();
+      initializeNotifications();
+      refreshChats();
+    }
+  }, [user, initializeGroups, initializeNotifications, refreshChats]);
+
+  // Close dropdowns on outside click.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
         setProfileOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
       }
     };
     document.addEventListener("mousedown", onClick);
@@ -138,14 +183,105 @@ export function AppLayout() {
             </p>
 
             <div className="flex items-center gap-2">
-              <NavLink
-                to="/notifications"
-                aria-label="Notifications"
-                className="relative rounded-lg p-2 text-charcoal-soft transition-colors hover:bg-beige/60 hover:text-charcoal"
-              >
-                <Bell size={19} />
-                <NotificationDot />
-              </NavLink>
+              {/* Notification bell dropdown */}
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  aria-label="Notifications"
+                  aria-haspopup="menu"
+                  aria-expanded={notifOpen}
+                  className="relative rounded-lg p-2 text-charcoal-soft transition-colors hover:bg-beige/60 hover:text-charcoal"
+                >
+                  <Bell size={19} />
+                  {unreadCount > 0 ? (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-wine px-1 text-[10px] font-semibold text-cream">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  ) : (
+                    <NotificationDot />
+                  )}
+                </button>
+                <AnimatePresence>
+                  {notifOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                      transition={{ duration: 0.16 }}
+                      role="menu"
+                      className="absolute right-0 top-full z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-beige-dark/70 bg-white shadow-card sm:w-96"
+                    >
+                      <div className="flex items-center justify-between border-b border-beige-dark/50 px-4 py-3">
+                        <p className="text-sm font-semibold text-charcoal">
+                          Notifications
+                        </p>
+                        {unreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={markAllRead}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-wine hover:underline"
+                          >
+                            <CheckCheck size={13} aria-hidden="true" />
+                            Mark all read
+                          </button>
+                        )}
+                      </div>
+                      <div className="max-h-80 divide-y divide-beige-dark/40 overflow-y-auto">
+                        {notifications.length === 0 ? (
+                          <p className="px-4 py-6 text-center text-xs text-charcoal-soft">
+                            You have no notifications yet.
+                          </p>
+                        ) : (
+                          notifications.slice(0, 5).map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                if (!item.read) markRead(item.id);
+                                setNotifOpen(false);
+                                navigate(item.actionUrl ?? "/notifications");
+                              }}
+                              className={cn(
+                                "flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors hover:bg-beige/40",
+                                !item.read && "bg-wine/5"
+                              )}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-xs font-semibold text-charcoal">
+                                  {item.title}
+                                </span>
+                                {!item.read && (
+                                  <span
+                                    className="h-2 w-2 shrink-0 rounded-full bg-wine"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </div>
+                              <p className="line-clamp-2 text-xs text-charcoal-soft">
+                                {item.message}
+                              </p>
+                              <span className="text-[11px] text-charcoal-faint">
+                                {relativeTime(item.createdAt)}
+                              </span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                      <div className="border-t border-beige-dark/50 bg-cream/60 px-4 py-2.5 text-center">
+                        <Link
+                          to="/notifications"
+                          onClick={() => setNotifOpen(false)}
+                          className="text-xs font-medium text-wine hover:underline"
+                        >
+                          View all notifications
+                        </Link>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
 
               {/* Profile dropdown */}
               <div className="relative" ref={profileRef}>
@@ -255,6 +391,40 @@ export function AppLayout() {
         </header>
 
         <main className="flex-1 px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-10">
+          {!online && (
+            <div
+              role="status"
+              className="mx-auto mb-5 flex max-w-6xl items-center gap-2.5 rounded-xl border border-wine/30 bg-wine/10 px-4 py-2.5 text-xs font-medium text-wine"
+            >
+              <WifiOff size={15} aria-hidden="true" />
+              You are offline. Changes stay saved locally in your browser.
+            </div>
+          )}
+          {canInstall && !installDismissed && (
+            <div className="mx-auto mb-5 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-xl border border-forest/30 bg-forest/10 px-4 py-2.5 text-xs">
+              <p className="font-medium text-charcoal">
+                Install Secret Santa on your device for quick access and offline caching.
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void promptInstall()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-forest px-3 py-1.5 font-medium text-cream hover:bg-forest-dark"
+                >
+                  <Download size={13} aria-hidden="true" />
+                  Install
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInstallDismissed(true)}
+                  aria-label="Dismiss install prompt"
+                  className="rounded-lg p-1 text-charcoal-soft hover:bg-beige/60"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
@@ -264,7 +434,7 @@ export function AppLayout() {
         className="fixed inset-x-0 bottom-0 z-30 border-t border-beige-dark/60 bg-cream/95 backdrop-blur-md lg:hidden"
         aria-label="Bottom navigation"
       >
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {BOTTOM_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <li key={to}>
               <NavLink

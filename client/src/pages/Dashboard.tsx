@@ -20,6 +20,7 @@ import { Countdown } from "@/components/ui/Countdown";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore, selectUserGroups } from "@/stores/groupStore";
 import * as groupService from "@/services/mock/groupService";
+import * as assignmentService from "@/services/mock/assignmentService";
 import { formatDate, relativeTime } from "@/lib/format";
 
 export default function Dashboard() {
@@ -53,6 +54,7 @@ export default function Dashboard() {
   };
 
   const upcoming = groupService.getUpcomingEvents(user, 5);
+  const myAssignments = assignmentService.getMyAssignments(user);
 
   const countFor = (groupId: string) =>
     participants.filter(
@@ -220,6 +222,51 @@ export default function Dashboard() {
             </section>
           )}
 
+          {/* My Secret Santa assignment card */}
+          {myAssignments.length > 0 && (
+            <section aria-label="My Secret Santa assignments">
+              <div className="rounded-2xl border border-forest/30 bg-forest/5 p-5 shadow-soft">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3.5">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest text-cream shadow-soft">
+                      <Gift size={20} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-charcoal">
+                        {myAssignments[0].isRevealed
+                          ? `You're gifting ${myAssignments[0].recipientName}`
+                          : "Your Secret Santa assignment is ready to unwrap"}
+                      </p>
+                      <p className="mt-0.5 text-xs text-charcoal-soft">
+                        {groups.find((g) => g.id === myAssignments[0].groupId)?.name ??
+                          "Gift exchange"}
+                        {" · "}
+                        {myAssignments[0].isRevealed
+                          ? "Check their gift preferences or chat anonymously."
+                          : "Tap reveal to open your mystery gift card."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      to={`/groups/${myAssignments[0].groupId}/assignment`}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream shadow-soft transition-colors hover:bg-forest-dark"
+                    >
+                      {myAssignments[0].isRevealed ? "View match" : "Reveal match"}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                    <Link
+                      to={`/groups/${myAssignments[0].groupId}/chat`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-forest/30 bg-white/80 px-4 py-2 text-xs font-medium text-forest transition-colors hover:bg-forest/10"
+                    >
+                      Anonymous chat
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
           <div className="grid gap-6 lg:grid-cols-5">
             {/* Upcoming events */}
             <section
@@ -337,15 +384,15 @@ function UnpaidNudges() {
             </p>
             <p className="mt-0.5 text-sm text-charcoal-soft">
               This group requires a {group.participationFee} {group.currency} participation
-              fee via {group.paymentProvider}. Payments arrive in a later phase.
+              fee via {group.paymentProvider}. Submit your payment reference to join the draw.
             </p>
           </div>
         </div>
         <Link
-          to={`/groups/${group.id}`}
+          to={`/groups/${group.id}/payments`}
           className="self-start rounded-lg border border-forest/40 px-4 py-2 text-sm font-medium text-forest transition-colors hover:bg-forest hover:text-cream sm:self-auto"
         >
-          View group
+          Pay / view status
         </Link>
       </div>
     </section>

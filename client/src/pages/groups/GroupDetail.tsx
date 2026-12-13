@@ -4,11 +4,13 @@ import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
+  Gift,
   History,
   ListChecks,
   Link2,
   Lock,
   MailOpen,
+  MessageCircle,
   Share2,
   UserRound,
   UsersRound,
@@ -171,6 +173,25 @@ export default function GroupDetail() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {(group.status === "draw_completed" ||
+              group.status === "exchange_completed") && (
+              <>
+                <Link
+                  to={`/groups/${group.id}/assignment`}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-forest px-4 text-sm font-medium text-cream shadow-soft transition-colors hover:bg-forest-dark"
+                >
+                  <Gift size={15} aria-hidden="true" />
+                  My assignment
+                </Link>
+                <Link
+                  to={`/groups/${group.id}/chat`}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-forest/40 bg-cream px-4 text-sm font-medium text-forest transition-colors hover:bg-forest/10"
+                >
+                  <MessageCircle size={15} aria-hidden="true" />
+                  Anonymous chat
+                </Link>
+              </>
+            )}
             {isAdmin ? (
               <>
                 <button
