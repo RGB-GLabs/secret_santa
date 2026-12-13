@@ -113,7 +113,7 @@ export function AppLayout() {
   };
 
   return (
-    <div className="flex min-h-screen bg-cream">
+    <div className="flex min-h-screen overflow-x-clip bg-cream">
       {/* Desktop sidebar */}
       <aside
         className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-beige-dark/60 bg-beige/30 lg:flex"
@@ -167,13 +167,13 @@ export function AppLayout() {
       </aside>
 
       {/* Main column */}
-      <div className="flex min-h-screen w-full flex-col lg:pl-64">
+      <div className="flex min-h-screen w-full min-w-0 flex-col lg:pl-64">
         {/* Top header */}
         <header className="sticky top-0 z-20 border-b border-beige-dark/60 bg-cream/90 backdrop-blur-md">
-          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3 lg:hidden">
+          <div className="flex h-16 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
               <Logo to="/dashboard" compact />
-              <span className="font-display text-base font-semibold text-charcoal">
+              <span className="truncate font-display text-sm font-semibold text-charcoal sm:text-base">
                 Secret Santa
               </span>
             </div>
@@ -210,7 +210,7 @@ export function AppLayout() {
                       exit={{ opacity: 0, y: -6, scale: 0.98 }}
                       transition={{ duration: 0.16 }}
                       role="menu"
-                      className="absolute right-0 top-full z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-beige-dark/70 bg-white shadow-card sm:w-96"
+                      className="fixed inset-x-3 top-16 z-40 mt-1 overflow-hidden rounded-2xl border border-beige-dark/70 bg-white shadow-card sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-96"
                     >
                       <div className="flex items-center justify-between border-b border-beige-dark/50 px-4 py-3">
                         <p className="text-sm font-semibold text-charcoal">
@@ -366,25 +366,32 @@ export function AppLayout() {
             </div>
           </div>
 
-          {/* Mobile extra nav (profile/settings) */}
+          {/* Mobile extra nav (chat/profile/settings) */}
           {menuOpen && (
             <nav
-              className="flex gap-2 border-t border-beige-dark/50 px-4 py-3 lg:hidden"
+              className="grid grid-cols-3 gap-2 border-t border-beige-dark/50 px-3 py-3 lg:hidden"
               aria-label="More navigation"
             >
               <NavLink
+                to="/chat"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-beige/50 px-2.5 py-2 text-xs font-medium text-charcoal sm:text-sm"
+              >
+                <MessageCircle size={15} /> Chat
+              </NavLink>
+              <NavLink
                 to="/profile"
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-2 rounded-lg bg-beige/50 px-3 py-2 text-sm font-medium text-charcoal"
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-beige/50 px-2.5 py-2 text-xs font-medium text-charcoal sm:text-sm"
               >
-                <UserRound size={16} /> Profile
+                <UserRound size={15} /> Profile
               </NavLink>
               <NavLink
                 to="/settings"
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-2 rounded-lg bg-beige/50 px-3 py-2 text-sm font-medium text-charcoal"
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-beige/50 px-2.5 py-2 text-xs font-medium text-charcoal sm:text-sm"
               >
-                <Settings size={16} /> Settings
+                <Settings size={15} /> Settings
               </NavLink>
             </nav>
           )}
@@ -442,7 +449,7 @@ export function AppLayout() {
                 end={end}
                 className={({ isActive }) =>
                   cn(
-                    "flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
+                    "flex flex-col items-center gap-1 px-1 py-2.5 text-[10px] font-medium transition-colors sm:text-[11px]",
                     isActive ? "text-wine" : "text-charcoal-faint hover:text-charcoal"
                   )
                 }

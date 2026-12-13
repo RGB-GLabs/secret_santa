@@ -406,7 +406,7 @@ function StepBasics({
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input
           label="Minimum budget"
           required
@@ -524,7 +524,7 @@ function StepParticipation({
           transition={{ duration: 0.25 }}
           className="space-y-5 overflow-hidden rounded-xl border border-beige-dark/60 bg-beige/30 p-5"
         >
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               label="Participation fee (ETB)"
               required

@@ -221,7 +221,7 @@ export default function Participants() {
             aria-label="Search participants"
           />
         </div>
-        <div className="grid grid-cols-3 gap-2 lg:flex lg:flex-1">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:flex-1">
           <Select
             aria-label="Filter by gender"
             value={gender}
@@ -462,9 +462,9 @@ export default function Participants() {
                 <dt className="text-charcoal-faint">Joined</dt>
                 <dd className="text-charcoal-soft">{formatDate(p.joinedAt)}</dd>
               </div>
-              <div className="col-span-2">
+              <div className="col-span-2 min-w-0">
                 <dt className="text-charcoal-faint">Email</dt>
-                <dd className="text-charcoal-soft">{p.email ?? "—"}</dd>
+                <dd className="break-all text-charcoal-soft">{p.email ?? "—"}</dd>
               </div>
               {group.paymentRequired && p.registrationStatus !== "admin" && (
                 <div className="col-span-2 flex items-center gap-2">

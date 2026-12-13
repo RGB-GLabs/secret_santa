@@ -116,64 +116,66 @@ export default function Chat() {
           {/* Conversation list */}
           <aside
             aria-label="Anonymous conversations"
-            className="space-y-2 rounded-2xl border border-beige-dark/60 bg-white/70 p-3 shadow-soft lg:col-span-4"
+            className="rounded-2xl border border-beige-dark/60 bg-white/70 p-3 shadow-soft lg:col-span-4"
           >
             <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-charcoal-soft">
               Conversations ({threads.length})
             </p>
-            {threads.map((thread) => {
-              const selected = activeThread?.threadId === thread.threadId;
-              return (
-                <button
-                  key={`${thread.threadId}-${thread.viewerRole}`}
-                  type="button"
-                  onClick={() => setSelectedId(thread.threadId)}
-                  className={cn(
-                    "flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-colors",
-                    selected
-                      ? "border-wine/40 bg-wine/5"
-                      : "border-transparent hover:bg-beige/40"
-                  )}
-                >
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cream text-lg border border-beige-dark/60"
-                    aria-hidden="true"
+            <div className="mt-1 flex gap-2 overflow-x-auto pb-1 lg:mt-2 lg:block lg:space-y-2 lg:overflow-visible lg:pb-0">
+              {threads.map((thread) => {
+                const selected = activeThread?.threadId === thread.threadId;
+                return (
+                  <button
+                    key={`${thread.threadId}-${thread.viewerRole}`}
+                    type="button"
+                    onClick={() => setSelectedId(thread.threadId)}
+                    className={cn(
+                      "flex w-64 shrink-0 items-start gap-3 rounded-xl border p-3 text-left transition-colors sm:w-72 lg:w-full lg:p-3.5",
+                      selected
+                        ? "border-wine/40 bg-wine/5"
+                        : "border-beige-dark/40 hover:bg-beige/40 lg:border-transparent"
+                    )}
                   >
-                    {thread.viewerRole === "recipient" ? "🎅" : thread.groupAvatar}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-charcoal">
-                        {thread.peerLabel}
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-beige-dark/60 bg-cream text-lg"
+                      aria-hidden="true"
+                    >
+                      {thread.viewerRole === "recipient" ? "🎅" : thread.groupAvatar}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold text-charcoal">
+                          {thread.peerLabel}
+                        </p>
+                        {thread.unreadCount > 0 && (
+                          <span className="rounded-full bg-wine px-2 py-0.5 text-[11px] font-semibold text-cream">
+                            {thread.unreadCount}
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-xs text-charcoal-soft">
+                        {thread.groupName} ·{" "}
+                        {thread.viewerRole === "recipient"
+                          ? "From your Santa"
+                          : "To your match"}
                       </p>
-                      {thread.unreadCount > 0 && (
-                        <span className="rounded-full bg-wine px-2 py-0.5 text-[11px] font-semibold text-cream">
-                          {thread.unreadCount}
-                        </span>
+                      {thread.lastMessage && (
+                        <p className="mt-1 truncate text-xs text-charcoal-faint">
+                          {thread.lastMessage.body}
+                        </p>
                       )}
                     </div>
-                    <p className="truncate text-xs text-charcoal-soft">
-                      {thread.groupName} ·{" "}
-                      {thread.viewerRole === "recipient"
-                        ? "From your Santa"
-                        : "To your match"}
-                    </p>
-                    {thread.lastMessage && (
-                      <p className="mt-1 truncate text-xs text-charcoal-faint">
-                        {thread.lastMessage.body}
-                      </p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </aside>
 
           {/* Active chat pane */}
           {activeThread && (
             <section
               aria-label="Conversation window"
-              className="flex min-h-[520px] flex-col overflow-hidden rounded-2xl border border-beige-dark/70 bg-white/80 shadow-card lg:col-span-8"
+              className="flex h-[calc(100dvh-16rem)] min-h-[420px] max-h-[680px] flex-col overflow-hidden rounded-2xl border border-beige-dark/70 bg-white/80 shadow-card lg:col-span-8 lg:h-[620px]"
             >
               {/* Header */}
               <header className="flex flex-wrap items-center justify-between gap-3 border-b border-beige-dark/60 bg-cream/70 px-5 py-4">

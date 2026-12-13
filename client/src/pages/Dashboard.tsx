@@ -144,7 +144,7 @@ export default function Dashboard() {
       )}
 
       {/* Stats */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Statistics">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-label="Statistics">
         <StatCard
           label="Total groups"
           value={stats.totalGroups}
@@ -288,20 +288,20 @@ export default function Dashboard() {
                       <li key={`${event.groupId}-${event.label}-${i}`}>
                         <Link
                           to={`/groups/${event.groupId}`}
-                          className="flex items-center gap-3 rounded-xl border border-beige-dark/50 bg-cream/60 p-3.5 transition-colors hover:border-wine/40"
+                          className="flex flex-wrap items-center gap-3 rounded-xl border border-beige-dark/50 bg-cream/60 p-3.5 transition-colors hover:border-wine/40 sm:flex-nowrap"
                         >
-                          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-beige-dark/50 bg-white text-lg" aria-hidden="true">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-beige-dark/50 bg-white text-lg" aria-hidden="true">
                             {event.avatar}
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-charcoal">
                               {event.groupName}
                             </p>
-                            <p className="text-xs text-charcoal-soft">
+                            <p className="truncate text-xs text-charcoal-soft">
                               {event.label} · {formatDate(event.date)}
                             </p>
                           </div>
-                          <Countdown target={event.date} className="shrink-0 text-sm" />
+                          <Countdown target={event.date} className="shrink-0 text-xs sm:text-sm" />
                         </Link>
                       </li>
                     ))}
