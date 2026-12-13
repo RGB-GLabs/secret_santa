@@ -1,0 +1,20 @@
+// Secret Santa Backend — Prisma Schema (Phase 1 Foundation)
+//
+// Datasource URLs are configured in prisma.config.ts (DIRECT_URL for migrations)
+// and src/config/database.ts (DATABASE_URL via @prisma/adapter-pg at runtime).
+//
+// Planned future models (implemented in Phases 2-6):
+// - Phase 2: User
+// - Phase 3: Group, GroupMembership, Participant, Invitation
+// - Phase 4: Draw, Assignment
+// - Phase 5: GiftPreference, Conversation, Message, Notification
+// - Phase 6: Payment
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

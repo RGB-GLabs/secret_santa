@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Generated Prisma client (regenerated via `npx prisma generate`)
+src/generated/
+
+# Logs and coverage
+logs/
+*.log
+coverage/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
