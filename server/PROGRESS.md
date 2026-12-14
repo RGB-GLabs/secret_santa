@@ -170,64 +170,64 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Database and group management
 
-- [ ] **[Meazi]** Design Group database model.
-- [ ] **[Meazi]** Design GroupMembership database model.
-- [ ] **[Meazi]** Implement group creation.
-- [ ] **[Meazi]** Implement group retrieval.
-- [ ] **[Meazi]** Implement user's group listing.
-- [ ] **[Meazi]** Implement group updates.
-- [ ] **[Meazi]** Implement group deletion or archiving.
-- [ ] **[Meazi]** Implement group settings.
-- [ ] **[Meazi]** Implement group administrator permissions.
-- [ ] **[Meazi]** Implement group statuses.
-- [ ] **[Meazi]** Implement group dates and deadlines.
-- [ ] **[Meazi]** Implement gift budget configuration.
-- [ ] **[Meazi]** Implement participation fee configuration.
-- [ ] **[Meazi]** Implement group visibility.
+- [x] **[Meazi]** Design Group database model.
+- [x] **[Meazi]** Design GroupMembership database model.
+- [x] **[Meazi]** Implement group creation.
+- [x] **[Meazi]** Implement group retrieval.
+- [x] **[Meazi]** Implement user's group listing.
+- [x] **[Meazi]** Implement group updates.
+- [x] **[Meazi]** Implement group deletion or archiving.
+- [x] **[Meazi]** Implement group settings.
+- [x] **[Meazi]** Implement group administrator permissions.
+- [x] **[Meazi]** Implement group statuses.
+- [x] **[Meazi]** Implement group dates and deadlines.
+- [x] **[Meazi]** Implement gift budget configuration.
+- [x] **[Meazi]** Implement participation fee configuration.
+- [x] **[Meazi]** Implement group visibility.
 
 ### Participant management
 
-- [ ] **[Meazi]** Design Participant database model.
-- [ ] **[Meazi]** Implement participant registration.
-- [ ] **[Meazi]** Implement individual participant creation.
-- [ ] **[Meazi]** Implement participant updates.
-- [ ] **[Meazi]** Implement participant removal.
-- [ ] **[Meazi]** Implement participant listing.
-- [ ] **[Meazi]** Implement participant search.
-- [ ] **[Meazi]** Implement participant filtering.
-- [ ] **[Meazi]** Implement participant sorting.
-- [ ] **[Meazi]** Validate unique participant IDs per group.
-- [ ] **[Meazi]** Implement registration status.
-- [ ] **[Meazi]** Implement payment status.
+- [x] **[Meazi]** Design Participant database model.
+- [x] **[Meazi]** Implement participant registration.
+- [x] **[Meazi]** Implement individual participant creation.
+- [x] **[Meazi]** Implement participant updates.
+- [x] **[Meazi]** Implement participant removal.
+- [x] **[Meazi]** Implement participant listing.
+- [x] **[Meazi]** Implement participant search.
+- [x] **[Meazi]** Implement participant filtering.
+- [x] **[Meazi]** Implement participant sorting.
+- [x] **[Meazi]** Validate unique participant IDs per group.
+- [x] **[Meazi]** Implement registration status.
+- [x] **[Meazi]** Implement payment status.
 
 ### Bulk imports
 
-- [ ] **[Meazi]** Implement CSV upload.
-- [ ] **[Meazi]** Implement Excel upload.
-- [ ] **[Meazi]** Validate uploaded file type.
-- [ ] **[Meazi]** Validate uploaded file size.
-- [ ] **[Meazi]** Parse uploaded files.
-- [ ] **[Meazi]** Validate required columns.
-- [ ] **[Meazi]** Validate participant records.
-- [ ] **[Meazi]** Detect duplicates within uploaded files.
-- [ ] **[Meazi]** Detect duplicates in existing groups.
-- [ ] **[Meazi]** Return import preview.
-- [ ] **[Meazi]** Implement confirmed bulk import.
-- [ ] **[Meazi]** Return import summary.
+- [x] **[Meazi]** Implement CSV upload.
+- [x] **[Meazi]** Implement Excel upload.
+- [x] **[Meazi]** Validate uploaded file type.
+- [x] **[Meazi]** Validate uploaded file size.
+- [x] **[Meazi]** Parse uploaded files.
+- [x] **[Meazi]** Validate required columns.
+- [x] **[Meazi]** Validate participant records.
+- [x] **[Meazi]** Detect duplicates within uploaded files.
+- [x] **[Meazi]** Detect duplicates in existing groups.
+- [x] **[Meazi]** Return import preview.
+- [x] **[Meazi]** Implement confirmed bulk import.
+- [x] **[Meazi]** Return import summary.
 
 ### Invitations
 
-- [ ] **[Meazi]** Design Invitation database model.
-- [ ] **[Meazi]** Generate unique invitation codes.
-- [ ] **[Meazi]** Generate invitation links.
-- [ ] **[Meazi]** Implement invitation creation.
-- [ ] **[Meazi]** Implement invitation listing.
-- [ ] **[Meazi]** Implement invitation validation.
-- [ ] **[Meazi]** Implement invitation acceptance.
-- [ ] **[Meazi]** Implement invitation decline.
-- [ ] **[Meazi]** Implement invitation revocation.
-- [ ] **[Meazi]** Implement invitation expiration.
-- [ ] **[Meazi]** Prevent duplicate memberships.
+- [x] **[Meazi]** Design Invitation database model.
+- [x] **[Meazi]** Generate unique invitation codes.
+- [x] **[Meazi]** Generate invitation links.
+- [x] **[Meazi]** Implement invitation creation.
+- [x] **[Meazi]** Implement invitation listing.
+- [x] **[Meazi]** Implement invitation validation.
+- [x] **[Meazi]** Implement invitation acceptance.
+- [x] **[Meazi]** Implement invitation decline.
+- [x] **[Meazi]** Implement invitation revocation.
+- [x] **[Meazi]** Implement invitation expiration.
+- [x] **[Meazi]** Prevent duplicate memberships.
 - [ ] **[Meazi]** Test invitation permissions.
 - [ ] **[Meazi]** Complete Phase 3 review.
 

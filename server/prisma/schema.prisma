@@ -1,14 +1,14 @@
-// Secret Santa Backend — Prisma Schema (Phase 1 Foundation)
+// Secret Santa Backend — Prisma Schema
 //
 // Datasource URLs are configured in prisma.config.ts (DIRECT_URL for migrations)
 // and src/config/database.ts (DATABASE_URL via @prisma/adapter-pg at runtime).
 //
-// Planned future models (implemented in Phases 2-6):
-// - Phase 2: User
-// - Phase 3: Group, GroupMembership, Participant, Invitation
-// - Phase 4: Draw, Assignment
-// - Phase 5: GiftPreference, Conversation, Message, Notification
-// - Phase 6: Payment
+// Model ownership:
+// - Phase 2: User                                           (Mahi)
+// - Phase 3: Group, GroupMembership, Participant, Invitation (Meazi)
+// - Phase 4: Draw, Assignment                               (Mahi)
+// - Phase 5: GiftPreference, Conversation, Message, Notification (Keri)
+// - Phase 6: Payment                                        (Keri)
 
 generator client {
   provider = "prisma-client"
@@ -17,4 +17,161 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2 (Mahi) — placeholder so Phase 3 foreign keys compile
+// Mahi will replace this stub with the full User model when merging Phase 2.
+// ---------------------------------------------------------------------------
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  // Phase 3 back-relations
+  ownedGroups    Group[]            @relation("GroupCreator")
+  memberships    GroupMembership[]
+  participants   Participant[]
+  sentInvitations Invitation[]      @relation("InvitationSender")
+
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 (Meazi) — Groups, Participants, Bulk Imports & Invitations
+// ---------------------------------------------------------------------------
+
+enum GroupStatus {
+  DRAFT
+  ACTIVE
+  LOCKED
+  COMPLETED
+  ARCHIVED
+}
+
+enum GroupVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum MemberRole {
+  ADMIN
+  MEMBER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  NON_BINARY
+  UNDISCLOSED
+}
+
+enum RegistrationStatus {
+  PENDING
+  REGISTERED
+  CONFIRMED
+  WITHDRAWN
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  REJECTED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+  EXPIRED
+}
+
+model Group {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  status      GroupStatus     @default(DRAFT)
+  visibility  GroupVisibility @default(PRIVATE)
+
+  // Financial config
+  budget           Decimal? @db.Decimal(10, 2)
+  participationFee Decimal? @db.Decimal(10, 2)
+  currency         String   @default("ETB")
+
+  // Key dates
+  registrationDeadline DateTime?
+  drawDate             DateTime?
+  revealDate           DateTime?
+
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  createdBy    User              @relation("GroupCreator", fields: [createdById], references: [id])
+  memberships  GroupMembership[]
+  participants Participant[]
+  invitations  Invitation[]
+
+  @@map("groups")
+}
+
+model GroupMembership {
+  id       String     @id @default(cuid())
+  groupId  String
+  userId   String
+  role     MemberRole @default(MEMBER)
+  joinedAt DateTime   @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@map("group_memberships")
+}
+
+model Participant {
+  id        String @id @default(cuid())
+  groupId   String
+  userId    String? // null for externally-invited participants not yet registered
+
+  firstName String
+  lastName  String
+  email     String
+  phone     String?
+  gender    Gender @default(UNDISCLOSED)
+
+  registrationStatus RegistrationStatus @default(PENDING)
+  paymentStatus      PaymentStatus      @default(UNPAID)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  group Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([groupId, email])
+  @@map("participants")
+}
+
+model Invitation {
+  id              String           @id @default(cuid())
+  groupId         String
+  invitedByUserId String
+  code            String           @unique
+  email           String?          // null = open link; set = targeted invite
+  status          InvitationStatus @default(PENDING)
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  group       Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  invitedBy   User  @relation("InvitationSender", fields: [invitedByUserId], references: [id])
+
+  @@map("invitations")
 }
