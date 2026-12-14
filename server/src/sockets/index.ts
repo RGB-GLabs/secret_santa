@@ -1,0 +1,83 @@
+import type { Server as HttpServer } from "node:http";
+import { Server as SocketIOServer } from "socket.io";
+import { env } from "../config/env.js";
+import { verifyActorToken } from "../middleware/keri-context.middleware.js";
+import type { SafeMessageView } from "../services/chat.service.js";
+import {
+  emitNewChatMessageToUsers,
+  registerChatSocketHandlers,
+  userRoom,
+  type SocketWithActor,
+} from "./chat.socket.js";
+
+let ioInstance: SocketIOServer | null = null;
+
+function extractSocketToken(
+  handshakeAuthToken: unknown,
+  authHeader: unknown,
+): string | null {
+  if (typeof handshakeAuthToken === "string" && handshakeAuthToken.trim()) {
+    return handshakeAuthToken.trim();
+  }
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    const t = authHeader.slice("Bearer ".length).trim();
+    return t || null;
+  }
+  return null;
+}
+
+export function attachSocketServer(httpServer: HttpServer): SocketIOServer {
+  const io = new SocketIOServer(httpServer, {
+    cors: {
+      origin: env.SOCKET_CORS_ORIGIN ?? env.FRONTEND_URL,
+      credentials: true,
+    },
+  });
+
+  io.use((socket, next) => {
+    const token = extractSocketToken(
+      socket.handshake.auth?.token,
+      socket.handshake.headers.authorization,
+    );
+    if (!token) {
+      next(new Error("Authentication required"));
+      return;
+    }
+
+    try {
+      const actor = verifyActorToken(token);
+      (socket as SocketWithActor).data.actor = actor;
+      next();
+    } catch {
+      next(new Error("Invalid or expired authentication token"));
+    }
+  });
+
+  io.on("connection", (rawSocket) => {
+    const socket = rawSocket as SocketWithActor;
+    const actor = socket.data.actor;
+    void socket.join(userRoom(actor.id));
+    registerChatSocketHandlers(io, socket);
+  });
+
+  ioInstance = io;
+  return io;
+}
+
+export function getSocketServer(): SocketIOServer | null {
+  return ioInstance;
+}
+
+export function clearSocketServer(): void {
+  ioInstance = null;
+}
+
+export function emitNewChatMessage(params: {
+  senderUserId: string;
+  peerUserId: string;
+  senderView: SafeMessageView;
+  peerView: SafeMessageView;
+}): void {
+  if (!ioInstance) return;
+  emitNewChatMessageToUsers(ioInstance, params);
+}

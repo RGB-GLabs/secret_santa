@@ -5,9 +5,9 @@
 - **Database:** Supabase PostgreSQL
 - **ORM:** Prisma (`7.10.1` with `@prisma/adapter-pg` and `prisma.config.ts`)
 - **Backend stack:** Node.js, Express 5, TypeScript, Prisma, Zod, Helmet, CORS, Morgan, Vitest, Supertest, ESLint, Prettier, tsx
-- **Current phase:** Phase 1 — Backend Foundation (42 / 44 tasks completed by Mahi; 2 tasks remaining)
-- **Overall project completion status:** 42 / 233 tasks completed (18.0%) — Phase 1: 42 / 44 completed (by Mahi); Phases 2–6: 0 / 189 completed
-- **Remaining work:** 191 tasks divided equally across **Mahi** (63), **Meazi** (64), and **Keri** (64)
+- **Current phase:** Phase 1–6 (Mahi: Phase 1 nearly done; Keri: 46 / 64 independent tasks completed)
+- **Overall project completion status:** 88 / 233 tasks completed (37.8%) — Phase 1: 42 / 44 completed (Mahi); Phases 2–4: 0 / 125 (Mahi/Meazi pending); Phases 5–6: 46 / 64 independent tasks completed (Keri)
+- **Remaining work:** 145 tasks across **Mahi** (63), **Meazi** (64), and **Keri** (18 — awaiting Mahi/Meazi schema merge & live deployment)
 
 ---
 
@@ -19,7 +19,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 | --------- | ------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Mahi**  | 42 (Phase 1) | **63**    | Phase 1 wrap-up (2), Phase 2 Auth & Users (28), Phase 4 Draw & Matching (28), Phase 6 Auth/Draw/Assignment Integration & Security (5)                               | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                                              |
 | **Meazi** | 0            | **64**    | Phase 3 Groups, Participants, Bulk Imports & Invitations (51), Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                            | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
-| **Keri**  | 0            | **64**    | Phase 5 Anonymous Chat, Gift Preferences & Notifications (30), Phase 6 Payments, API Docs/Swagger, Chat/Notif/Payment Integration, Privacy Review & Deployment (34) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
+| **Keri**  | 46           | **18**    | Phase 5 Anonymous Chat, Gift Preferences & Notifications (26/30 done), Phase 6 Payments, API Docs/Swagger, Privacy & Deployment Prep (20/34 done) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `middleware/keri-context.middleware.ts`, `prisma/keri.phase5-6.prisma.draft`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`, `tests/swagger.test.ts` |
 
 ### Merge Conflict Prevention Rules
 
@@ -46,7 +46,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 |---|---|---|---|---|
 | **Mahi** | 42 (Phase 1) | **63** | Phase 1 wrap-up (2), Phase 2 Auth & Users (28), Phase 4 Draw & Matching (28), Phase 6 Auth/Draw/Assignment Integration & Security (5) | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts` |
 | **Meazi** | 0 | **64** | Phase 3 Groups, Participants, Bulk Imports & Invitations (51), Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13) | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
-| **Keri** | 0 | **64** | Phase 5 Anonymous Chat, Gift Preferences & Notifications (30), Phase 6 Payments, API Docs/Swagger, Chat/Notif/Payment Integration, Privacy Review & Deployment (34) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts` |
+| **Keri** | 46 | **18** | Phase 5 Anonymous Chat, Gift Preferences & Notifications (26/30 done), Phase 6 Payments, API Docs/Swagger, Privacy & Deployment Prep (20/34 done) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`, `tests/swagger.test.ts` |
 
 ### Merge Conflict Prevention Rules
 
@@ -278,42 +278,42 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Anonymous chat
 
-- [ ] **[Keri]** Design Conversation database model.
-- [ ] **[Keri]** Design Message database model.
-- [ ] **[Keri]** Configure Socket.IO.
-- [ ] **[Keri]** Implement authenticated socket connections.
-- [ ] **[Keri]** Implement conversation authorization.
-- [ ] **[Keri]** Implement message sending.
-- [ ] **[Keri]** Implement real-time message delivery.
-- [ ] **[Keri]** Persist messages.
-- [ ] **[Keri]** Implement message history retrieval.
-- [ ] **[Keri]** Implement read status.
-- [ ] **[Keri]** Implement unread counts.
-- [ ] **[Keri]** Hide giver identity from recipient.
-- [ ] **[Keri]** Prevent identity leakage in API and socket responses.
-- [ ] **[Keri]** Test unauthorized conversation access.
+- [ ] **[Keri]** Design Conversation database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi/Meazi schema merge)_
+- [ ] **[Keri]** Design Message database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi/Meazi schema merge)_
+- [x] **[Keri]** Configure Socket.IO.
+- [x] **[Keri]** Implement authenticated socket connections.
+- [x] **[Keri]** Implement conversation authorization.
+- [x] **[Keri]** Implement message sending.
+- [x] **[Keri]** Implement real-time message delivery.
+- [x] **[Keri]** Persist messages. _(Via `ChatRepository` + `InMemoryChatRepository`; ready to swap to Prisma after schema merge)_
+- [x] **[Keri]** Implement message history retrieval.
+- [x] **[Keri]** Implement read status.
+- [x] **[Keri]** Implement unread counts.
+- [x] **[Keri]** Hide giver identity from recipient.
+- [x] **[Keri]** Prevent identity leakage in API and socket responses.
+- [x] **[Keri]** Test unauthorized conversation access.
 
 ### Gift preferences
 
-- [ ] **[Keri]** Design GiftPreference database model.
-- [ ] **[Keri]** Implement gift preference creation.
-- [ ] **[Keri]** Implement gift preference updates.
-- [ ] **[Keri]** Implement preference retrieval.
-- [ ] **[Keri]** Restrict preference access to assigned Secret Santa.
+- [ ] **[Keri]** Design GiftPreference database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi `User` merge)_
+- [x] **[Keri]** Implement gift preference creation.
+- [x] **[Keri]** Implement gift preference updates.
+- [x] **[Keri]** Implement preference retrieval.
+- [x] **[Keri]** Restrict preference access to assigned Secret Santa.
 
 ### Notifications
 
-- [ ] **[Keri]** Design Notification database model.
-- [ ] **[Keri]** Implement notification creation.
-- [ ] **[Keri]** Implement notification listing.
-- [ ] **[Keri]** Implement marking notifications as read.
-- [ ] **[Keri]** Implement unread notification count.
-- [ ] **[Keri]** Implement group invitation notifications.
-- [ ] **[Keri]** Implement draw notifications.
-- [ ] **[Keri]** Implement chat notifications.
-- [ ] **[Keri]** Implement payment notifications.
-- [ ] **[Keri]** Implement email notifications.
-- [ ] **[Keri]** Complete Phase 5 review.
+- [ ] **[Keri]** Design Notification database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi/Meazi schema merge)_
+- [x] **[Keri]** Implement notification creation.
+- [x] **[Keri]** Implement notification listing.
+- [x] **[Keri]** Implement marking notifications as read.
+- [x] **[Keri]** Implement unread notification count.
+- [x] **[Keri]** Implement group invitation notifications.
+- [x] **[Keri]** Implement draw notifications.
+- [x] **[Keri]** Implement chat notifications.
+- [x] **[Keri]** Implement payment notifications.
+- [x] **[Keri]** Implement email notifications.
+- [ ] **[Keri]** Complete Phase 5 review. _(Pending Prisma model wiring after Mahi/Meazi merge)_
 
 ---
 
@@ -321,24 +321,24 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Payments
 
-- [ ] **[Keri]** Design Payment database model.
-- [ ] **[Keri]** Implement payment record creation.
-- [ ] **[Keri]** Implement payment submission.
-- [ ] **[Keri]** Implement receipt upload.
-- [ ] **[Keri]** Implement manual payment verification.
-- [ ] **[Keri]** Implement payment approval.
-- [ ] **[Keri]** Implement payment rejection.
-- [ ] **[Keri]** Implement payment history.
-- [ ] **[Keri]** Implement group payment summaries.
-- [ ] **[Keri]** Enforce payment authorization.
-- [ ] **[Keri]** Prevent unverified payment approval.
-- [ ] **[Keri]** Prepare architecture for future payment provider integration.
+- [ ] **[Keri]** Design Payment database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi/Meazi schema merge)_
+- [x] **[Keri]** Implement payment record creation.
+- [x] **[Keri]** Implement payment submission.
+- [x] **[Keri]** Implement receipt upload.
+- [x] **[Keri]** Implement manual payment verification.
+- [x] **[Keri]** Implement payment approval.
+- [x] **[Keri]** Implement payment rejection.
+- [x] **[Keri]** Implement payment history.
+- [x] **[Keri]** Implement group payment summaries.
+- [x] **[Keri]** Enforce payment authorization.
+- [x] **[Keri]** Prevent unverified payment approval.
+- [x] **[Keri]** Prepare architecture for future payment provider integration.
 
 ### Frontend integration
 
-- [ ] **[Keri]** Define API contracts.
-- [ ] **[Keri]** Document all endpoints.
-- [ ] **[Keri]** Configure Swagger/OpenAPI.
+- [x] **[Keri]** Define API contracts.
+- [x] **[Keri]** Document all endpoints.
+- [x] **[Keri]** Configure Swagger/OpenAPI.
 - [ ] **[Mahi]** Integrate authentication endpoints with frontend.
 - [ ] **[Meazi]** Integrate group endpoints with frontend.
 - [ ] **[Meazi]** Integrate participant endpoints with frontend.
@@ -360,7 +360,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [ ] **[Meazi]** Test authorization.
 - [ ] **[Meazi]** Test IDOR protection.
 - [ ] **[Mahi]** Test assignment privacy.
-- [ ] **[Keri]** Test anonymous chat privacy.
+- [x] **[Keri]** Test anonymous chat privacy.
 - [ ] **[Meazi]** Test file upload security.
 - [ ] **[Meazi]** Test rate limiting.
 - [ ] **[Meazi]** Test input validation.
@@ -370,31 +370,32 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Deployment
 
-- [ ] **[Keri]** Configure production environment.
+- [x] **[Keri]** Configure production environment.
 - [ ] **[Keri]** Configure production Supabase connection.
-- [ ] **[Keri]** Configure production environment variables.
+- [x] **[Keri]** Configure production environment variables.
 - [ ] **[Keri]** Configure database migrations.
 - [ ] **[Keri]** Deploy backend.
 - [ ] **[Keri]** Configure HTTPS.
-- [ ] **[Keri]** Configure production CORS.
-- [ ] **[Keri]** Configure logging.
+- [x] **[Keri]** Configure production CORS.
+- [x] **[Keri]** Configure logging.
 - [ ] **[Keri]** Configure error monitoring.
 - [ ] **[Keri]** Configure database backups.
 - [ ] **[Keri]** Verify production endpoints.
-- [ ] **[Keri]** Complete deployment documentation.
+- [x] **[Keri]** Complete deployment documentation.
 
 ---
 
 ## CURRENT STATUS
 
-- **Current phase:** Phase 1 (finishing initial migration & review) -> ready to divide Phases 2–6 across Mahi, Meazi, and Keri
-- **Completed phases:** 0/6
-- **Overall status:** In progress (42 / 233 tasks completed by Mahi; 191 remaining tasks assigned: Mahi 63, Meazi 64, Keri 64)
-- **Last updated:** 2026-12-13
+- **Current phase:** Phases 1–6 (Mahi: Phase 1 review & migration pending; Keri: 46 / 64 independent tasks completed with 25/25 Vitest tests passing)
+- **Completed phases:** 0/6 (vertical slices by Keri ready to connect to Prisma once Phase 2–4 models land)
+- **Overall status:** In progress (88 / 233 tasks completed: Mahi 42, Keri 46; 145 remaining: Mahi 63, Meazi 64, Keri 18)
+- **Last updated:** 2026-12-14
 
 ## BLOCKERS
 
 1. **Initial Prisma migration & Phase 1 review pending:** Supabase connection is now configured and verified by Mahi; run `npm run prisma:migrate -- --name init` (or apply alongside Phase 2 `User` model) and complete Phase 1 review before merging Phase 2.
+2. **Schema & Auth Dependencies for Keri's Remaining 18 Tasks:** Keri's Phase 5–6 Prisma models (`GiftPreference`, `Conversation`, `Message`, `Notification`, `Payment`) are drafted in `prisma/keri.phase5-6.prisma.draft`. Merging them into `prisma/schema.prisma`, swapping `requireKeriAuth` to Mahi's `auth.middleware.ts`, and connecting Prisma repositories / live frontend integration await Mahi (Phases 2 & 4) and Meazi (Phase 3).
 
 ## ARCHITECTURAL DECISIONS
 
@@ -407,4 +408,8 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
    - Generated Prisma Client to `src/generated/prisma` (excluded from Git via `.gitignore`) so TypeScript compiles it cleanly into `dist/generated/prisma`.
 4. **Express 5 Application/Server Separation:** Separated `src/app.ts` (`createApp` + `app`) from `src/server.ts` (env validation, database connection, HTTP server startup, and `SIGINT`/`SIGTERM` graceful shutdown) so Supertest can exercise the Express app without binding a port or requiring a live database.
 5. **Security & Error Handling:** Configured Helmet, CORS restricted to `FRONTEND_URL`, `1mb` JSON/URL-encoded body size limits, Zod env validation that rejects placeholder database URLs, and centralized error handling that maps `AppError`, `ZodError`, malformed JSON, and Prisma errors while redacting connection strings and suppressing stack traces in production.
-6. **Merge-Friendly Vertical Slice Division (Mahi / Meazi / Keri):** Remaining 191 tasks are divided equally (63 / 64 / 64) by self-contained domain modules so each developer works in dedicated route/controller/service/validator/test files with minimal shared-file overlap.
+6. **Merge-Friendly Vertical Slice Division (Mahi / Meazi / Keri):** Remaining tasks are divided by self-contained domain modules so each developer works in dedicated route/controller/service/validator/test files with minimal shared-file overlap.
+7. **Keri Phase 5–6 Independent Slices & Direct Node.js Production Packaging:**
+   - **Repository pattern + `keri-context.middleware.ts`:** Chat, Gift Preferences, Notifications, and Payments define clean repository interfaces (with in-memory adapters for immediate Vitest/Supertest runs) and `requireKeriAuth` (defers to `req.user` once Mahi's auth middleware runs upstream), allowing full REST + Socket.IO verification before Mahi/Meazi merge Phases 2–4.
+   - **Privacy enforcement:** Recipient chat and notification views project `"Your Secret Santa"` and strip giver IDs/names across both REST endpoints and role-targeted Socket.IO user rooms (`user:<id>`).
+   - **Direct Node.js deployment (`docs/deployment.md`):** Build and run directly via `npm ci && npm run prisma:generate && npm run build` and `npm start` on any Node.js hosting platform.

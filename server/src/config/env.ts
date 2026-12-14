@@ -45,6 +45,28 @@ const envSchema = z.object({
     .trim()
     .url("FRONTEND_URL must be a valid URL (e.g. http://localhost:5173).")
     .default("http://localhost:5173"),
+
+  // --- Phase 5-6 (Keri) ---
+  SOCKET_CORS_ORIGIN: z.string().trim().optional(),
+  SMTP_HOST: z.string().trim().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_USER: z.string().trim().optional(),
+  SMTP_PASS: z.string().trim().optional(),
+  EMAIL_FROM: z
+    .string()
+    .trim()
+    .default("Secret Santa <noreply@secretsanta.local>"),
+  PAYMENT_PROVIDER: z.string().trim().default("Payo"),
+  PAYMENT_WEBHOOK_SECRET: z.string().trim().optional(),
+  MAX_RECEIPT_SIZE_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(5 * 1024 * 1024),
+  JWT_ACCESS_SECRET: z
+    .string()
+    .trim()
+    .default("dev-secret-santa-keri-local-signing-key"),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

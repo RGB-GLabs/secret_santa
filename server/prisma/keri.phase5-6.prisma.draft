@@ -1,0 +1,128 @@
+// --- Phase 5-6 (Keri) ---
+// Append these models to `prisma/schema.prisma` after Mahi (Phase 2 & 4: User, Draw, Assignment)
+// and Meazi (Phase 3: Group, GroupMembership, Participant, Invitation) merge to `main`.
+
+enum ChatSenderRole {
+  GIVER
+  RECIPIENT
+}
+
+enum NotificationType {
+  GROUP_INVITATION
+  GROUP_JOINED
+  DEADLINE_APPROACHING
+  DRAW_COMPLETE
+  ASSIGNMENT_READY
+  NEW_MESSAGE
+  PAYMENT_SUBMITTED
+  PAYMENT_VERIFIED
+  PAYMENT_REJECTED
+  EXCHANGE_APPROACHING
+}
+
+enum PaymentVerificationStatus {
+  UNPAID
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+}
+
+model GiftPreference {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  favoriteColors     String[] @default([])
+  hobbies            String   @default("")
+  favoriteCategories String[] @default([])
+  loveToReceive      String   @default("")
+  avoidReceiving     String   @default("")
+  dietaryNotes       String   @default("")
+  additionalNotes    String   @default("")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id               String   @id @default(cuid())
+  groupId          String
+  assignmentId     String   @unique
+  giverUserId      String
+  recipientUserId  String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  group      Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  giver      User       @relation("GiverConversations", fields: [giverUserId], references: [id], onDelete: Cascade)
+  recipient  User       @relation("RecipientConversations", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  messages   Message[]
+
+  @@index([groupId])
+  @@index([giverUserId])
+  @@index([recipientUserId])
+}
+
+model Message {
+  id              String         @id @default(cuid())
+  conversationId  String
+  senderRole      ChatSenderRole
+  body            String
+  readByGiver     Boolean        @default(false)
+  readByRecipient Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  groupId   String?
+  type      NotificationType
+  title     String
+  message   String
+  actionUrl String?
+  read      Boolean          @default(false)
+  emailSent Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@index([userId, read, createdAt])
+}
+
+model Payment {
+  id                   String                    @id @default(cuid())
+  groupId              String
+  participantId        String
+  userId               String?
+  amount               Int
+  currency             String                    @default("ETB")
+  provider             String                    @default("Payo")
+  status               PaymentVerificationStatus @default(UNPAID)
+  transactionReference String?
+  receiptUrl           String?
+  receiptFileName      String?
+  receiptMimeType      String?
+  receiptSizeBytes     Int?
+  submittedAt          DateTime?
+  verifiedByUserId     String?
+  verifiedAt           DateTime?
+  rejectedAt           DateTime?
+  rejectionReason      String?
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  group       Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  user        User?       @relation("UserPayments", fields: [userId], references: [id], onDelete: SetNull)
+  verifiedBy  User?       @relation("VerifiedPayments", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([groupId, participantId])
+  @@index([groupId, status])
+  @@index([userId])
+}

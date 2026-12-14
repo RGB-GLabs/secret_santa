@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import { app } from "./app.js";
 import { connectDatabase, disconnectDatabase } from "./config/database.js";
 import { env } from "./config/env.js";
+import { attachSocketServer } from "./sockets/index.js";
 
 let server: Server | undefined;
 let isShuttingDown = false;
@@ -56,6 +57,8 @@ async function startServer(): Promise<void> {
     server = app.listen(env.PORT, () => {
       console.info(`Secret Santa API listening on port ${env.PORT} (${env.NODE_ENV})`);
     });
+
+    attachSocketServer(server);
 
     server.on("error", (error) => {
       console.error("HTTP server error:", error.message);
