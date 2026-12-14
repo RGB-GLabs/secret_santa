@@ -4,11 +4,13 @@ import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
+  Gift,
   History,
   ListChecks,
   Link2,
   Lock,
   MailOpen,
+  MessageCircle,
   Share2,
   UserRound,
   UsersRound,
@@ -171,6 +173,25 @@ export default function GroupDetail() {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {(group.status === "draw_completed" ||
+              group.status === "exchange_completed") && (
+              <>
+                <Link
+                  to={`/groups/${group.id}/assignment`}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-forest px-4 text-sm font-medium text-cream shadow-soft transition-colors hover:bg-forest-dark"
+                >
+                  <Gift size={15} aria-hidden="true" />
+                  My assignment
+                </Link>
+                <Link
+                  to={`/groups/${group.id}/chat`}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-forest/40 bg-cream px-4 text-sm font-medium text-forest transition-colors hover:bg-forest/10"
+                >
+                  <MessageCircle size={15} aria-hidden="true" />
+                  Anonymous chat
+                </Link>
+              </>
+            )}
             {isAdmin ? (
               <>
                 <button
@@ -231,7 +252,7 @@ export default function GroupDetail() {
       <GroupTabs isAdmin={isAdmin} />
 
       {/* Stats + progress */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         <StatTile
           label="Total participants"
           value={participants.length}
@@ -374,13 +395,13 @@ function StatTile({
     beige: "bg-beige/60 text-charcoal-soft",
   };
   return (
-    <div className="rounded-2xl border border-beige-dark/60 bg-white/60 p-5 shadow-soft">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-charcoal-soft">
+    <div className="min-w-0 rounded-2xl border border-beige-dark/60 bg-white/60 p-4 shadow-soft sm:p-5">
+      <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-medium uppercase tracking-wide text-charcoal-soft sm:text-xs">
             {label}
           </p>
-          <p className="mt-2 font-display text-2xl font-semibold text-charcoal">
+          <p className="mt-1.5 truncate font-display text-lg font-semibold text-charcoal sm:mt-2 sm:text-2xl">
             {value}
           </p>
         </div>

@@ -41,7 +41,7 @@ export function Modal({ open, onClose, title, description, children, className }
       />
       <div
         className={cn(
-          "relative w-full max-w-md rounded-2xl border border-beige bg-cream p-6 shadow-card animate-fade-in",
+          "relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-beige bg-cream p-5 shadow-card animate-fade-in sm:p-6",
           className
         )}
       >

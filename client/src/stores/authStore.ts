@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import * as authService from "@/services/mock/authService";
-import type { LoginInput, RegisterInput, User } from "@/types/user";
+import type {
+  LoginInput,
+  RegisterInput,
+  UpdateProfileInput,
+  User,
+} from "@/types/user";
 
 export type AuthStatus = "idle" | "loading" | "authenticated" | "unauthenticated";
 
@@ -18,6 +23,8 @@ interface AuthState {
   resendVerification: () => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
+  updateProfile: (input: UpdateProfileInput) => Promise<User>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -72,6 +79,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   resetPassword: async (token, newPassword) => {
     await authService.resetPassword(token, newPassword);
+  },
+
+  updateProfile: async (input) => {
+    const current = get().user;
+    if (!current) {
+      throw new authService.AuthError("not_authenticated", "You need to be signed in.");
+    }
+    const user = await authService.updateProfile(current.id, input);
+    set({ user });
+    return user;
+  },
+
+  changePassword: async (currentPassword, newPassword) => {
+    const current = get().user;
+    if (!current) {
+      throw new authService.AuthError("not_authenticated", "You need to be signed in.");
+    }
+    await authService.changePassword(current.id, currentPassword, newPassword);
   },
 }));
 

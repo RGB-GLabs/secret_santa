@@ -10,15 +10,19 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.15",
     "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
     "lucide-react": "^0.469.0",
     "motion": "^11.15.0",
     "papaparse": "^5.7.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-hook-form": "^7.93.0",
     "react-router-dom": "^6.28.0",
     "tailwind-merge": "^3.7.3",
     "xlsx": "^0.18.5",
+    "zod": "^4.6.7",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
@@ -30,6 +34,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.7.2",
-    "vite": "^6.0.3"
+    "vite": "^6.0.3",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }
