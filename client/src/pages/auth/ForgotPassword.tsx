@@ -5,6 +5,7 @@ import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuthStore } from "@/stores/authStore";
+import { getDevResetToken } from "@/services/mock/authService";
 import { isEmail } from "@/lib/utils";
 
 export default function ForgotPassword() {
@@ -112,15 +113,6 @@ export default function ForgotPassword() {
  * We peek at the mock store to hand the user a usable dev link.
  */
 function getDevTokenQuery(email: string): string {
-  try {
-    const raw = window.localStorage.getItem("ss_mock_reset_tokens");
-    if (!raw) return "";
-    const tokens = JSON.parse(raw) as Record<string, { email: string }>;
-    const entry = Object.entries(tokens).find(
-      ([, v]) => v.email.toLowerCase() === email.trim().toLowerCase()
-    );
-    return entry ? `?token=${entry[0]}` : "";
-  } catch {
-    return "";
-  }
+  const token = getDevResetToken(email);
+  return token ? `?token=${token}` : "";
 }

@@ -9,7 +9,8 @@ export type ActivityType =
   | "registration_closed"
   | "bulk_imported"
   | "group_updated"
-  | "payment_completed";
+  | "payment_completed"
+  | "draw_completed";
 
 export interface Activity {
   id: string;

@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
@@ -99,7 +98,7 @@ export default function Invitations() {
     if (Object.keys(next).length > 0) return;
 
     try {
-      createInvitation(group.id, { inviteeName, inviteeEmail });
+      createInvitation(group.id, { groupId: group.id, inviteeName, inviteeEmail });
       toast.success(
         "Invitation sent (mock)",
         `${inviteeName} will see it in their Invitations page. No real email is sent.`

@@ -1,4 +1,24 @@
+import type { Gender } from "./participant";
+
 export type UserRole = "participant" | "admin";
+
+export interface UserPreferences {
+  emailNotifications: boolean;
+  drawReminders: boolean;
+  anonymousChatAlerts: boolean;
+  paymentReminders: boolean;
+  hideActivityStatus: boolean;
+  strictAnonymousProfile: boolean;
+}
+
+export const DEFAULT_USER_PREFERENCES: UserPreferences = {
+  emailNotifications: true,
+  drawReminders: true,
+  anonymousChatAlerts: true,
+  paymentReminders: true,
+  hideActivityStatus: false,
+  strictAnonymousProfile: true,
+};
 
 export interface User {
   id: string;
@@ -6,7 +26,20 @@ export interface User {
   email: string;
   role: UserRole;
   emailVerified: boolean;
+  phone?: string | null;
+  gender?: Gender;
+  avatarUrl?: string | null;
+  preferences?: UserPreferences;
   createdAt: string;
+}
+
+export interface UpdateProfileInput {
+  fullName?: string;
+  email?: string;
+  phone?: string | null;
+  gender?: Gender;
+  avatarUrl?: string | null;
+  preferences?: Partial<UserPreferences>;
 }
 
 /**

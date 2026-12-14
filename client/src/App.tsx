@@ -12,8 +12,20 @@ import ForgotPassword from "@/pages/auth/ForgotPassword";
 import ResetPassword from "@/pages/auth/ResetPassword";
 import VerifyEmail from "@/pages/auth/VerifyEmail";
 import Dashboard from "@/pages/Dashboard";
-import Groups from "@/pages/protected/Groups";
+import Groups from "@/pages/groups/Groups";
+import CreateGroup from "@/pages/groups/CreateGroup";
+import GroupDetail from "@/pages/groups/GroupDetail";
+import Participants from "@/pages/groups/Participants";
+import Invitations from "@/pages/groups/Invitations";
+import Draw from "@/pages/groups/Draw";
+import Assignment from "@/pages/groups/Assignment";
+import Payments from "@/pages/groups/Payments";
+import GroupSettings from "@/pages/groups/GroupSettings";
+import Chat from "@/pages/chat/Chat";
+import Join from "@/pages/Join";
+import InvitationsInbox from "@/pages/InvitationsInbox";
 import Profile from "@/pages/protected/Profile";
+import Settings from "@/pages/Settings";
 import Notifications from "@/pages/protected/Notifications";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsOfService from "@/pages/TermsOfService";
@@ -78,7 +90,21 @@ export default function App() {
         >
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/groups" element={<Groups />} />
+          <Route path="/groups/create" element={<CreateGroup />} />
+          <Route path="/groups/:groupId" element={<GroupDetail />} />
+          <Route path="/groups/:groupId/participants" element={<Participants />} />
+          <Route path="/groups/:groupId/invitations" element={<Invitations />} />
+          <Route path="/groups/:groupId/payments" element={<Payments />} />
+          <Route path="/groups/:groupId/draw" element={<Draw />} />
+          <Route path="/groups/:groupId/assignment" element={<Assignment />} />
+          <Route path="/groups/:groupId/chat" element={<Chat />} />
+          <Route path="/groups/:groupId/settings" element={<GroupSettings />} />
+          <Route path="/chat" element={<Chat />} />
+          <Route path="/invitations" element={<InvitationsInbox />} />
+          <Route path="/join" element={<Join />} />
+          <Route path="/join/:invitationCode" element={<Join />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/notifications" element={<Notifications />} />
         </Route>
 

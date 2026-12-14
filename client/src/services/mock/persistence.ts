@@ -61,3 +61,16 @@ export function seedIfEmpty<T>(key: string, seed: () => T[]): T[] {
   writeCollection(key, data);
   return data;
 }
+
+/** Clears all Secret Santa mock collections & session keys from storage. */
+export function resetAllMockData(): void {
+  const keysToRemove: string[] = [];
+  for (let i = 0; i < window.localStorage.length; i++) {
+    const key = window.localStorage.key(i);
+    if (key && key.startsWith(PREFIX)) keysToRemove.push(key);
+  }
+  for (const key of keysToRemove) {
+    window.localStorage.removeItem(key);
+  }
+  window.sessionStorage.clear();
+}
