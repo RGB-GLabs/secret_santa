@@ -1,14 +1,13 @@
-// Secret Santa Backend — Prisma Schema (Phase 1 Foundation)
+// Secret Santa Backend — Prisma Schema
 //
 // Datasource URLs are configured in prisma.config.ts (DIRECT_URL for migrations)
 // and src/config/database.ts (DATABASE_URL via @prisma/adapter-pg at runtime).
 //
-// Planned future models (implemented in Phases 2-6):
-// - Phase 2: User
-// - Phase 3: Group, GroupMembership, Participant, Invitation
-// - Phase 4: Draw, Assignment
-// - Phase 5: GiftPreference, Conversation, Message, Notification
-// - Phase 6: Payment
+// Planned future models (implemented in Phases 3-6):
+// - Phase 3 (Meazi): Group, GroupMembership, Participant, Invitation
+// - Phase 4 (Mahi): Draw, Assignment
+// - Phase 5 (Keri): GiftPreference, Conversation, Message, Notification
+// - Phase 6 (Keri): Payment
 
 generator client {
   provider = "prisma-client"
@@ -17,4 +16,77 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// --- Phase 2: Authentication & User Management (Mahi) ---
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id              String   @id @default(uuid()) @db.Uuid
+  email           String   @unique
+  passwordHash    String   @map("password_hash")
+  firstName       String   @map("first_name")
+  lastName        String   @map("last_name")
+  profilePicture  String?  @map("profile_picture")
+  role            UserRole @default(USER)
+  isEmailVerified Boolean  @default(false) @map("is_email_verified")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  refreshTokens           RefreshToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+
+  @@index([isActive])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
 }
