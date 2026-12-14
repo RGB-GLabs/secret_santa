@@ -30,21 +30,21 @@ export function StatCard({
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay }}
-      className="rounded-2xl border border-beige-dark/60 bg-white/60 p-5 shadow-soft transition-shadow hover:shadow-card"
+      className="min-w-0 rounded-2xl border border-beige-dark/60 bg-white/60 p-4 shadow-soft transition-shadow hover:shadow-card sm:p-5"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-charcoal-soft">
+      <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-medium uppercase tracking-wide text-charcoal-soft sm:text-xs">
             {label}
           </p>
-          <p className="mt-2 font-display text-3xl font-semibold text-charcoal">
+          <p className="mt-1.5 truncate font-display text-2xl font-semibold text-charcoal sm:mt-2 sm:text-3xl">
             {value}
           </p>
           {hint && <p className="mt-1 text-xs text-charcoal-faint">{hint}</p>}
         </div>
         <span
           className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10",
             tones[tone]
           )}
         >

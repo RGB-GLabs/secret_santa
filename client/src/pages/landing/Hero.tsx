@@ -114,7 +114,7 @@ export function Hero() {
           </div>
 
           <div
-            className="absolute -left-5 -top-4 rounded-2xl border border-beige-dark/60 bg-white/90 px-4 py-3 shadow-soft sm:-left-10"
+            className="absolute left-2 -top-3 rounded-2xl border border-beige-dark/60 bg-white/90 px-3.5 py-2.5 shadow-soft sm:-left-8 sm:px-4 sm:py-3"
             style={{ animation: "var(--animate-float-delayed)" }}
           >
             <p className="flex items-center gap-1.5 text-xs font-medium text-charcoal">
@@ -123,7 +123,7 @@ export function Hero() {
             </p>
           </div>
           <div
-            className="absolute -bottom-5 -right-3 rounded-2xl border border-beige-dark/60 bg-white/90 px-4 py-3 shadow-soft sm:-right-8"
+            className="absolute right-2 -bottom-4 rounded-2xl border border-beige-dark/60 bg-white/90 px-3.5 py-2.5 shadow-soft sm:-right-6 sm:px-4 sm:py-3"
             style={{ animation: "var(--animate-float)" }}
           >
             <p className="flex items-center gap-1.5 text-xs font-medium text-charcoal">

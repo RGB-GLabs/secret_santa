@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#922F3E" />
+    <title>Offline — Secret Santa</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #f6f2ea;
+        color: #252923;
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+      }
+      .card {
+        max-width: 420px;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #d8c4a9;
+        border-radius: 20px;
+        padding: 32px;
+        text-align: center;
+        box-shadow: 0 8px 30px rgba(37, 41, 35, 0.08);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: #922f3e;
+        color: #f6f2ea;
+        font-size: 26px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-family: Georgia, serif;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #565b52;
+      }
+      button {
+        border: 0;
+        border-radius: 12px;
+        background: #922f3e;
+        color: #f6f2ea;
+        padding: 11px 22px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #7a2634;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge" aria-hidden="true">🎁</div>
+      <h1>You're offline</h1>
+      <p>
+        Secret Santa can't reach the network right now. Reconnect and try again
+        to sync your groups and messages.
+      </p>
+      <button type="button" onclick="window.location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

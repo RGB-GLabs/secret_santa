@@ -4,8 +4,11 @@ import type {
   AddParticipantInput,
   CreateGroupInput,
   CreateInvitationInput,
+  DrawRun,
   Group,
   Invitation,
+  MatchingPolicy,
+  MyAssignmentView,
   Participant,
   UpdateGroupInput,
   UpdateParticipantInput,
@@ -13,14 +16,20 @@ import type {
 import * as groupService from "@/services/mock/groupService";
 import * as participantService from "@/services/mock/participantService";
 import * as invitationService from "@/services/mock/invitationService";
+import * as assignmentService from "@/services/mock/assignmentService";
+import * as notificationService from "@/services/mock/notificationService";
 import { useAuthStore } from "@/stores/authStore";
+import { useNotificationStore } from "@/stores/notificationStore";
 
 interface GroupState {
   /** All groups visible in the mock database (filtered per user in selectors). */
   groups: Group[];
+  /** Stable cached list of groups the signed-in user owns or participates in. */
+  userGroups: Group[];
   participants: Participant[];
   invitations: Invitation[];
   activities: Activity[];
+  draws: DrawRun[];
   /** True while the initial load is in flight. */
   loading: boolean;
   /** Latest async error message, for error states. */
@@ -53,17 +62,44 @@ interface GroupState {
   revokeInvitation: (groupId: string, invitationId: string) => void;
   declineInvitation: (invitationId: string) => void;
   acceptInvitation: (code: string) => { group: Group };
+
+  executeDraw: (
+    groupId: string,
+    policy?: MatchingPolicy
+  ) => {
+    draw: DrawRun;
+    participantCount: number;
+    crossGenderMatches: number;
+    sameGenderMatches: number;
+  };
+  revealAssignment: (groupId: string) => MyAssignmentView | null;
 }
 
 export const useGroupStore = create<GroupState>((set) => {
   const reload = () => {
+    const groups = groupService.getGroups();
     const participants = participantService.getAllParticipants();
     const user = useAuthStore.getState().user;
+    const memberOf = user
+      ? new Set(
+          participants
+            .filter(
+              (p) => p.userId === user.id && p.registrationStatus !== "left"
+            )
+            .map((p) => p.groupId)
+        )
+      : new Set<string>();
+    const userGroups = user
+      ? groups.filter((g) => g.ownerId === user.id || memberOf.has(g.id))
+      : [];
+
     set({
-      groups: groupService.getGroups(),
+      groups,
+      userGroups,
       participants,
       invitations: invitationService.getAllInvitations(),
       activities: user ? groupService.getActivitiesForUser(user, 12) : [],
+      draws: assignmentService.getAllDraws(),
       error: null,
     });
   };
@@ -82,9 +118,11 @@ export const useGroupStore = create<GroupState>((set) => {
 
   return {
     groups: [],
+    userGroups: [],
     participants: [],
     invitations: [],
     activities: [],
+    draws: [],
     loading: true,
     error: null,
 
@@ -202,6 +240,59 @@ export const useGroupStore = create<GroupState>((set) => {
       reload();
       return result;
     },
+
+    executeDraw: (groupId, policy) => {
+      const user = withUser();
+      const group = findGroup(groupId);
+      const groupParticipants = participantService.getParticipants(groupId);
+      const result = assignmentService.executeDraw(
+        user,
+        group,
+        groupParticipants,
+        policy
+      );
+
+      // Notify every registered participant with a linked user account.
+      const userIds = new Set<string>();
+      for (const p of groupParticipants) {
+        if (
+          p.userId &&
+          (p.registrationStatus === "registered" ||
+            p.registrationStatus === "admin")
+        ) {
+          userIds.add(p.userId);
+        }
+      }
+      userIds.add(group.ownerId);
+
+      for (const uid of userIds) {
+        notificationService.createNotification({
+          userId: uid,
+          groupId: group.id,
+          type: uid === user.id ? "draw_complete" : "assignment_ready",
+          title:
+            uid === user.id
+              ? `Draw complete for ${group.name}`
+              : `Your assignment for ${group.name} is ready`,
+          message:
+            uid === user.id
+              ? `${result.participantCount} participants were matched (${result.crossGenderMatches} cross-gender).`
+              : `The Secret Santa draw for “${group.name}” is complete. Open your group to reveal your match!`,
+          actionUrl: `/groups/${group.id}`,
+        });
+      }
+
+      reload();
+      useNotificationStore.getState().refresh();
+      return result;
+    },
+
+    revealAssignment: (groupId) => {
+      const user = withUser();
+      const revealed = assignmentService.revealMyAssignment(user, groupId);
+      reload();
+      return revealed;
+    },
   };
 });
 
@@ -210,14 +301,7 @@ export const useGroupStore = create<GroupState>((set) => {
 /* ------------------------------------------------------------------ */
 
 export function selectUserGroups(state: GroupState): Group[] {
-  const user = useAuthStore.getState().user;
-  if (!user) return [];
-  const memberOf = new Set(
-    state.participants
-      .filter((p) => p.userId === user.id && p.registrationStatus !== "left")
-      .map((p) => p.groupId)
-  );
-  return state.groups.filter((g) => g.ownerId === user.id || memberOf.has(g.id));
+  return state.userGroups;
 }
 
 export function selectGroupParticipants(

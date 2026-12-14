@@ -44,10 +44,10 @@ export function GroupCard({
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: Math.min(index * 0.06, 0.3) }}
-      className="group flex h-full flex-col rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:shadow-card"
+      className="group flex h-full min-w-0 flex-col rounded-2xl border border-beige-dark/60 bg-white/60 p-5 shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:shadow-card sm:p-6"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-4">
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
           <span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-beige-dark/60 bg-cream text-2xl"
             aria-hidden="true"
@@ -75,7 +75,7 @@ export function GroupCard({
         </Badge>
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <dl className="mt-5 grid grid-cols-1 gap-x-4 gap-y-2.5 text-sm sm:grid-cols-2 sm:gap-y-3">
         <div className="flex items-center gap-2">
           <UsersRound size={15} className="shrink-0 text-forest" aria-hidden="true" />
           <dt className="sr-only">Participants</dt>
