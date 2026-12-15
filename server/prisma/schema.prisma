@@ -3,9 +3,7 @@
 // Datasource URLs are configured in prisma.config.ts (DIRECT_URL for migrations)
 // and src/config/database.ts (DATABASE_URL via @prisma/adapter-pg at runtime).
 //
-// Planned future models (implemented in Phases 3-6):
-// - Phase 3 (Meazi): Group, GroupMembership, Participant, Invitation
-// - Phase 4 (Mahi): Draw, Assignment
+// Planned future models (implemented in Phases 5-6):
 // - Phase 5 (Keri): GiftPreference, Conversation, Message, Notification
 // - Phase 6 (Keri): Payment
 
@@ -41,6 +39,17 @@ model User {
   refreshTokens           RefreshToken[]
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
+
+  // Phase 3 relations
+  createdGroups    Group[]           @relation("CreatedGroups")
+  groupMemberships GroupMembership[]
+  participations   Participant[]
+  sentInvitations  Invitation[]      @relation("SentInvitations")
+
+  // Phase 4 relations
+  executedDraws       Draw[]       @relation("ExecutedDraws")
+  givenAssignments    Assignment[] @relation("AssignmentGiverUser")
+  receivedAssignments Assignment[] @relation("AssignmentRecipientUser")
 
   @@index([isActive])
   @@map("users")
@@ -89,4 +98,174 @@ model PasswordResetToken {
   @@index([userId])
   @@index([expiresAt])
   @@map("password_reset_tokens")
+}
+
+// --- Phase 3: Groups, Participants & Invitations (Meazi) ---
+
+enum GroupStatus {
+  DRAFT
+  ACTIVE
+  LOCKED
+  COMPLETED
+  ARCHIVED
+}
+
+enum GroupVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum MemberRole {
+  ADMIN
+  MEMBER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+  EXPIRED
+}
+
+model Group {
+  id                   String          @id @default(uuid()) @db.Uuid
+  name                 String
+  description          String?
+  status               GroupStatus     @default(DRAFT)
+  visibility           GroupVisibility @default(PRIVATE)
+  budget               Decimal?        @db.Decimal(10, 2)
+  participationFee     Decimal?        @db.Decimal(10, 2)
+  currency             String          @default("ETB")
+  registrationDeadline DateTime?
+  drawDate             DateTime?
+  revealDate           DateTime?
+  createdById          String          @map("created_by_id") @db.Uuid
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+
+  createdBy    User              @relation("CreatedGroups", fields: [createdById], references: [id], onDelete: Restrict)
+  memberships  GroupMembership[]
+  participants Participant[]
+  invitations  Invitation[]
+
+  @@map("groups")
+}
+
+model GroupMembership {
+  id       String     @id @default(uuid()) @db.Uuid
+  groupId  String     @map("group_id") @db.Uuid
+  userId   String     @map("user_id") @db.Uuid
+  role     MemberRole @default(MEMBER)
+  joinedAt DateTime   @default(now()) @map("joined_at")
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@map("group_memberships")
+}
+
+model Participant {
+  id                 String   @id @default(uuid()) @db.Uuid
+  groupId            String   @map("group_id") @db.Uuid
+  userId             String?  @map("user_id") @db.Uuid
+  firstName          String   @map("first_name")
+  lastName           String   @map("last_name")
+  email              String
+  phone              String?
+  gender             String   @default("UNDISCLOSED")
+  registrationStatus String   @default("PENDING") @map("registration_status")
+  paymentStatus      String   @default("UNPAID") @map("payment_status")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([groupId, email])
+  @@map("participants")
+}
+
+model Invitation {
+  id              String           @id @default(uuid()) @db.Uuid
+  groupId         String           @map("group_id") @db.Uuid
+  invitedByUserId String           @map("invited_by_user_id") @db.Uuid
+  code            String           @unique
+  email           String?
+  status          InvitationStatus @default(PENDING)
+  expiresAt       DateTime         @map("expires_at")
+  acceptedAt      DateTime?        @map("accepted_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  group         Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  invitedByUser User  @relation("SentInvitations", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+
+  @@map("invitations")
+}
+
+// --- Phase 4: Secret Santa Draw & Assignments (Mahi) ---
+
+enum Gender {
+  male
+  female
+  non_binary
+  other
+  undisclosed
+}
+
+enum DrawStatus {
+  COMPLETED
+}
+
+model Draw {
+  id                      String     @id @default(uuid()) @db.Uuid
+  groupId                 String     @unique @map("group_id") @db.Uuid
+  executedByUserId        String     @map("executed_by_user_id") @db.Uuid
+  status                  DrawStatus @default(COMPLETED)
+  participantCount        Int        @map("participant_count")
+  crossGenderMatches      Int        @map("cross_gender_matches")
+  sameGenderMatches       Int        @map("same_gender_matches")
+  maximizeCrossGender     Boolean    @default(true) @map("maximize_cross_gender")
+  allowSameGenderFallback Boolean    @default(true) @map("allow_same_gender_fallback")
+  requirePaidIfEnabled    Boolean    @default(true) @map("require_paid_if_enabled")
+  revealAt                DateTime?  @map("reveal_at")
+  executedAt              DateTime   @default(now()) @map("executed_at")
+  createdAt               DateTime   @default(now()) @map("created_at")
+  updatedAt               DateTime   @updatedAt @map("updated_at")
+
+  executedByUser User         @relation("ExecutedDraws", fields: [executedByUserId], references: [id], onDelete: Restrict)
+  assignments    Assignment[]
+
+  @@index([executedByUserId])
+  @@index([executedAt])
+  @@map("draws")
+}
+
+model Assignment {
+  id                     String    @id @default(uuid()) @db.Uuid
+  drawId                 String    @map("draw_id") @db.Uuid
+  groupId                String    @map("group_id") @db.Uuid
+  giverParticipantId     String    @map("giver_participant_id") @db.Uuid
+  giverUserId            String?   @map("giver_user_id") @db.Uuid
+  recipientParticipantId String    @map("recipient_participant_id") @db.Uuid
+  recipientUserId        String?   @map("recipient_user_id") @db.Uuid
+  recipientName          String    @map("recipient_name")
+  recipientGender        Gender    @map("recipient_gender")
+  isCrossGender          Boolean   @default(false) @map("is_cross_gender")
+  isRevealed             Boolean   @default(false) @map("is_revealed")
+  revealedAt             DateTime? @map("revealed_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
+
+  draw          Draw  @relation(fields: [drawId], references: [id], onDelete: Cascade)
+  giverUser     User? @relation("AssignmentGiverUser", fields: [giverUserId], references: [id], onDelete: SetNull)
+  recipientUser User? @relation("AssignmentRecipientUser", fields: [recipientUserId], references: [id], onDelete: SetNull)
+
+  @@unique([drawId, giverParticipantId])
+  @@unique([drawId, recipientParticipantId])
+  @@index([drawId])
+  @@index([groupId, giverUserId])
+  @@index([giverUserId])
+  @@map("assignments")
 }

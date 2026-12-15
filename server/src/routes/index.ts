@@ -1,5 +1,6 @@
 import { Router } from "express";
 import authRouter from "./auth.routes.js";
+import drawRouter from "./draw.routes.js";
 import healthRouter from "./health.routes.js";
 import userRouter from "./user.routes.js";
 
@@ -15,6 +16,7 @@ apiRouter.use("/users", userRouter);
 // --- Phase 3: Groups, Participants & Invitations (Meazi) ---
 
 // --- Phase 4: Draws & Assignments (Mahi) ---
+apiRouter.use("/draws", drawRouter);
 
 // --- Phase 5-6: Chat, Preferences, Notifications & Payments (Keri) ---
 

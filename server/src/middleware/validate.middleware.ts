@@ -11,3 +11,25 @@ export function validateBody<T>(schema: ZodType<T>) {
     }
   };
 }
+
+export function validateParams<T>(schema: ZodType<T>) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    try {
+      schema.parse(req.params);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+export function validateQuery<T>(schema: ZodType<T>) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    try {
+      schema.parse(req.query);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}

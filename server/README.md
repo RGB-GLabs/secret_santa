@@ -91,6 +91,18 @@ Run inside `server/`:
 - `PATCH /api/v1/users/me` — Update `firstName`, `lastName`, and/or `profilePicture` (rejects protected/unexpected fields with `400`).
 - `PATCH /api/v1/users/me/password` — Change password with `{ currentPassword, newPassword }` and revoke active refresh tokens (`200`).
 
+### Draws & Assignments (Phase 4)
+
+> All `/api/v1/draws/*` routes require `Authorization: Bearer <accessToken>`. Note: Group/Participant execution and history endpoints integrate with Phase 3 (`groups`, `group_memberships`, `participants`) via `DrawContextProvider`.
+
+- `GET /api/v1/draws/groups/:groupId/readiness` — _(Group admin)_ Evaluate draw eligibility, blockers, warnings, and gender distribution (`200`).
+- `POST /api/v1/draws/groups/:groupId` — _(Group admin)_ Execute randomized Secret Santa matching, persist `Draw` + `Assignment` rows transactionally, and mark the group `draw_completed` (`201`). Enforces one draw per group (`409` on duplicate).
+- `GET /api/v1/draws/groups/:groupId` — _(Group member/admin)_ Retrieve draw completion status and aggregate stats without exposing individual pairings (`200`).
+- `GET /api/v1/draws/groups/:groupId/my-assignment` — Retrieve only the signed-in user's own assignment (recipient fields remain `null` until revealed and past `revealAt`) (`200`).
+- `POST /api/v1/draws/groups/:groupId/my-assignment/reveal` — Reveal the signed-in user's own assignment once `revealAt` timing allows (`200`, or `403` if before `revealAt`).
+- `GET /api/v1/draws/my-assignments` — List all personal assignments belonging to the signed-in user (`200`).
+- `GET /api/v1/draws/history` — List aggregate draw history across the signed-in user's groups without exposing pairings (`200`).
+
 ### Standard Response & Error Format
 
 - **Success:** `{ "success": true, "message": "...", "data": ... }`

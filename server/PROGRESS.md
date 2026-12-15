@@ -5,9 +5,9 @@
 - **Database:** Supabase PostgreSQL
 - **ORM:** Prisma (`7.10.1` with `@prisma/adapter-pg` and `prisma.config.ts`)
 - **Backend stack:** Node.js, Express 5, TypeScript, Prisma, Zod, Helmet, CORS, Morgan, Vitest, Supertest, ESLint, Prettier, tsx
-- **Current phase:** Phase 2 Complete — Ready for Phase 3 (Meazi) and Phase 4 (Mahi)
-- **Overall project completion status:** 72 / 233 tasks completed (30.9%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phases 3–6: 0 / 161
-- **Remaining work:** 161 tasks (**Mahi** 33, **Meazi** 64, **Keri** 64)
+- **Current phase:** Phase 4 Complete (Mahi's Phases 1, 2 & 4 done) — Ready for Phase 3 (Meazi) & Phase 5 (Keri)
+- **Overall project completion status:** 100 / 233 tasks completed (42.9%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 4: 28 / 28; Phases 3, 5, 6: 0 / 133
+- **Remaining work:** 133 tasks (**Mahi** 5, **Meazi** 64, **Keri** 64)
 
 ---
 
@@ -15,11 +15,11 @@
 
 To minimize Git merge conflicts when merging everyone's branches back to `main`, each developer owns **complete vertical slices** (dedicated route, controller, service, validator, and test files) rather than sharing files inside a feature:
 
-| Developer | Completed              | Remaining | Owned Domains & Phases                                                                                                                                              | Exclusive Module Files (`server/src/` & `server/tests/`)                                                                                                                                                                                                           |
-| --------- | ---------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Mahi**  | 72 (Phase 1 + Phase 2) | **33**    | Phase 4 Draw & Matching (28), Phase 6 Auth/Draw/Assignment Integration & Security (5)                                                                               | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
-| **Meazi** | 0                      | **64**    | Phase 3 Groups, Participants, Bulk Imports & Invitations (51), Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                            | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
-| **Keri**  | 0                      | **64**    | Phase 5 Anonymous Chat, Gift Preferences & Notifications (30), Phase 6 Payments, API Docs/Swagger, Chat/Notif/Payment Integration, Privacy Review & Deployment (34) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
+| Developer | Completed            | Remaining | Owned Domains & Phases                                                                                                                                              | Exclusive Module Files (`server/src/` & `server/tests/`)                                                                                                                                                                                                           |
+| --------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Mahi**  | 100 (Phases 1, 2, 4) | **5**     | Phase 6 Auth/Draw/Assignment Integration & Security (5)                                                                                                             | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
+| **Meazi** | 0                    | **64**    | Phase 3 Groups, Participants, Bulk Imports & Invitations (51), Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                            | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
+| **Keri**  | 0                    | **64**    | Phase 5 Anonymous Chat, Gift Preferences & Notifications (30), Phase 6 Payments, API Docs/Swagger, Chat/Notif/Payment Integration, Privacy Review & Deployment (34) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
 
 ### Merge Conflict Prevention Rules
 
@@ -210,40 +210,40 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Draw management
 
-- [ ] **[Mahi]** Design Draw database model.
-- [ ] **[Mahi]** Design Assignment database model.
-- [ ] **[Mahi]** Implement draw eligibility validation.
-- [ ] **[Mahi]** Validate administrator permissions.
-- [ ] **[Mahi]** Validate registration status.
-- [ ] **[Mahi]** Validate minimum participant count.
-- [ ] **[Mahi]** Prevent duplicate draw execution.
+- [x] **[Mahi]** Design Draw database model.
+- [x] **[Mahi]** Design Assignment database model.
+- [x] **[Mahi]** Implement draw eligibility validation.
+- [x] **[Mahi]** Validate administrator permissions.
+- [x] **[Mahi]** Validate registration status.
+- [x] **[Mahi]** Validate minimum participant count.
+- [x] **[Mahi]** Prevent duplicate draw execution.
 
 ### Matching algorithm
 
-- [ ] **[Mahi]** Implement randomized matching algorithm.
-- [ ] **[Mahi]** Prevent self-assignment.
-- [ ] **[Mahi]** Ensure every participant gives exactly once.
-- [ ] **[Mahi]** Ensure every participant receives exactly once.
-- [ ] **[Mahi]** Maximize male/female cross-gender matches where mathematically possible.
-- [ ] **[Mahi]** Support same-gender matches when necessary.
-- [ ] **[Mahi]** Handle non-binary and undisclosed gender categories without assumptions.
-- [ ] **[Mahi]** Implement randomized tie-breaking.
-- [ ] **[Mahi]** Write algorithm unit tests.
-- [ ] **[Mahi]** Test edge cases and impossible configurations.
+- [x] **[Mahi]** Implement randomized matching algorithm.
+- [x] **[Mahi]** Prevent self-assignment.
+- [x] **[Mahi]** Ensure every participant gives exactly once.
+- [x] **[Mahi]** Ensure every participant receives exactly once.
+- [x] **[Mahi]** Maximize male/female cross-gender matches where mathematically possible.
+- [x] **[Mahi]** Support same-gender matches when necessary.
+- [x] **[Mahi]** Handle non-binary and undisclosed gender categories without assumptions.
+- [x] **[Mahi]** Implement randomized tie-breaking.
+- [x] **[Mahi]** Write algorithm unit tests.
+- [x] **[Mahi]** Test edge cases and impossible configurations.
 
 ### Assignment storage and privacy
 
-- [ ] **[Mahi]** Persist assignments transactionally.
-- [ ] **[Mahi]** Enforce unique giver per draw.
-- [ ] **[Mahi]** Enforce unique recipient per draw.
-- [ ] **[Mahi]** Implement draw completion status.
-- [ ] **[Mahi]** Implement personal assignment retrieval.
-- [ ] **[Mahi]** Prevent participants from retrieving other assignments.
-- [ ] **[Mahi]** Prevent general endpoints from exposing assignments.
-- [ ] **[Mahi]** Restrict administrative assignment access.
-- [ ] **[Mahi]** Implement assignment reveal timing.
-- [ ] **[Mahi]** Implement draw history.
-- [ ] **[Mahi]** Complete Phase 4 review.
+- [x] **[Mahi]** Persist assignments transactionally.
+- [x] **[Mahi]** Enforce unique giver per draw.
+- [x] **[Mahi]** Enforce unique recipient per draw.
+- [x] **[Mahi]** Implement draw completion status.
+- [x] **[Mahi]** Implement personal assignment retrieval.
+- [x] **[Mahi]** Prevent participants from retrieving other assignments.
+- [x] **[Mahi]** Prevent general endpoints from exposing assignments.
+- [x] **[Mahi]** Restrict administrative assignment access.
+- [x] **[Mahi]** Implement assignment reveal timing.
+- [x] **[Mahi]** Implement draw history.
+- [x] **[Mahi]** Complete Phase 4 review.
 
 ---
 
@@ -360,14 +360,15 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ## CURRENT STATUS
 
-- **Current phase:** Phase 2 complete (migration `20261213194500_add_phase2_auth_models` applied and verified on Supabase; all 41 tests, typecheck, lint, and build pass)
-- **Completed phases:** 2/6 (Phase 1: 44/44, Phase 2: 28/28)
-- **Overall status:** In progress (72 / 233 tasks completed by Mahi; 161 remaining tasks: Mahi 33, Meazi 64, Keri 64)
+- **Current phase:** Phase 4 complete (migration `20261214180307_add_phase4_draw_assignment_models` applied to Supabase; 59 tests, typecheck, lint, and build pass)
+- **Completed phases:** 3/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 4: 28/28)
+- **Overall status:** In progress (100 / 233 tasks completed by Mahi; 133 remaining tasks: Mahi 5, Meazi 64, Keri 64)
 - **Last updated:** 2026-12-14
 
 ## BLOCKERS
 
-None for Phases 1–2. _(Note: Swagger/OpenAPI documentation is scheduled for Phase 6 under Keri; Phase 2 endpoints are documented in `server/README.md` and `server/postman/secret-santa-phase2.postman_collection.json`.)_
+- **Phase 3 tables pending for live draw execution:** `DrawContextProvider` (`src/services/draw-context.service.ts`) queries `public.groups`, `public.group_memberships`, and `public.participants` once Meazi merges Phase 3; until then, live requests to group-dependent `/api/v1/draws/*` routes return `503` while unit/integration tests verify full draw behavior via an injected `DrawContextProvider`.
+- **Swagger/OpenAPI documentation:** Scheduled for Phase 6 under Keri; Phases 1–4 endpoints are documented in `server/README.md`.
 
 ## ARCHITECTURAL DECISIONS
 
@@ -385,4 +386,9 @@ None for Phases 1–2. _(Note: Swagger/OpenAPI documentation is scheduled for Ph
    - **Email-verification policy (`REQUIRE_EMAIL_VERIFICATION=true`):** Unverified accounts are rejected at login (`403`) only after password verification succeeds, preventing account enumeration.
    - **HTTP-only Refresh Cookies + Double-Submit CSRF:** Refresh tokens are delivered via `HttpOnly` `refresh_token` cookies scoped to `/api/v1/auth` alongside a readable `csrf_token` cookie; `/refresh` and `/logout` verify `Origin`/`Referer` against `FRONTEND_URL` and validate `X-CSRF-Token` via `crypto.timingSafeEqual`.
    - **Hashed Token Storage & Reuse Detection:** Refresh, email-verification, and password-reset tokens are generated with `crypto.randomBytes` and stored strictly as SHA-256 hashes; refresh rotation uses atomic `updateMany(..., where: { revokedAt: null })` and revokes all active user sessions if a revoked token is replayed.
-   - **Reusable Email Provider Interface:** `EmailService` uses Nodemailer SMTP in production (`EMAIL_PROVIDER=smtp`) and a non-token-logging `DevConsoleEmailProvider` in development (`delivered: false`, never claiming fake delivery).
+   - **Reusable Email Provider Interface:** `EmailService` uses Nodemailer SMTP in production (`EMAIL_PROVIDER=smtp`), Brevo HTTPS API (`EMAIL_PROVIDER=brevo`), and a non-token-logging `DevConsoleEmailProvider` in development (`delivered: false`, never claiming fake delivery).
+8. **Phase 4 Weighted Bipartite Matching, Privacy & Phase 3 Decoupling:**
+   - **Matching Engine (`src/services/matching.service.ts`):** Uses Fisher-Yates pre-shuffling + $O(N^3)$ Hungarian minimum-cost matching with sub-tier random tie-breaking so self-assignments are forbidden, `male<->female` pairs are maximized mathematically, same-gender pairs act as configurable fallback, and `non_binary`/`other`/`undisclosed` are weighted neutrally without binary assumptions.
+   - **Database Uniqueness & Transactional Persistence:** `Draw.groupId` is unique to prevent duplicate/concurrent draws, and `Assignment` enforces `@@unique([drawId, giverParticipantId])` and `@@unique([drawId, recipientParticipantId])` inside `prisma.$transaction`.
+   - **Strict Assignment Privacy & Reveal Timing:** No endpoint lists all assignments (even for group admins). Personal retrieval (`GET /my-assignment`) filters strictly by `giverUserId = req.user.id` and withholds recipient details until `revealAt` has passed and `POST /my-assignment/reveal` is executed.
+   - **Phase 3 Merge Boundary (`DrawContextProvider`):** Phase 4 decouples `Group`/`Participant` lookups via `DrawContextProvider` (`src/services/draw-context.service.ts`) so Phase 4 models and migrations live cleanly in Supabase before Meazi merges Phase 3.
