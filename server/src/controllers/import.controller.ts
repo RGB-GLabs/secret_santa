@@ -5,17 +5,19 @@ import { AppError } from "../utils/app-error.js";
 import { importRowSchema } from "../validators/group.validator.js";
 import { ZodError } from "zod";
 import type { ImportRow } from "../types/group.types.js";
+import { getUserId } from "./group.controller.js";
 
 export const importController = {
   async preview(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { groupId } = req.params as { groupId: string };
+      const userId = getUserId(req);
+      const groupId = String(req.params.groupId);
 
       if (!req.file) {
         throw new AppError("No file uploaded", 400);
       }
 
-      const result = await importService.preview(groupId, req.file.buffer, req.file.mimetype);
+      const result = await importService.preview(groupId, userId, req.file.buffer, req.file.mimetype);
       sendSuccess(res, 200, "Import preview generated", result);
     } catch (err) {
       next(err);
@@ -24,14 +26,14 @@ export const importController = {
 
   async confirm(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { groupId } = req.params as { groupId: string };
+      const userId = getUserId(req);
+      const groupId = String(req.params.groupId);
       const { rows } = req.body as { rows: unknown[] };
 
       if (!Array.isArray(rows) || rows.length === 0) {
         throw new AppError("No rows provided to import", 400);
       }
 
-      // Validate each row matches ImportRow shape
       const validRows: ImportRow[] = [];
       const errors: { rowIndex: number; field: string; message: string }[] = [];
 
@@ -56,10 +58,14 @@ export const importController = {
       });
 
       if (errors.length > 0) {
-        throw new AppError("Some rows failed validation", 400, errors.map((e) => ({ field: `row${e.rowIndex}.${e.field}`, message: e.message })));
+        throw new AppError(
+          "Some rows failed validation",
+          400,
+          errors.map((e) => ({ field: `row${e.rowIndex}.${e.field}`, message: e.message })),
+        );
       }
 
-      const result = await importService.confirm(groupId, validRows);
+      const result = await importService.confirm(groupId, userId, validRows);
       sendSuccess(res, 200, "Import completed successfully", result);
     } catch (err) {
       next(err);

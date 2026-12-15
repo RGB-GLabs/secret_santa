@@ -3,12 +3,11 @@
 // Datasource URLs are configured in prisma.config.ts (DIRECT_URL for migrations)
 // and src/config/database.ts (DATABASE_URL via @prisma/adapter-pg at runtime).
 //
-// Model ownership:
-// - Phase 2: User                                           (Mahi)
-// - Phase 3: Group, GroupMembership, Participant, Invitation (Meazi)
-// - Phase 4: Draw, Assignment                               (Mahi)
-// - Phase 5: GiftPreference, Conversation, Message, Notification (Keri)
-// - Phase 6: Payment                                        (Keri)
+// Planned future models (implemented in Phases 3-6):
+// - Phase 3 (Meazi): Group, GroupMembership, Participant, Invitation
+// - Phase 4 (Mahi): Draw, Assignment
+// - Phase 5 (Keri): GiftPreference, Conversation, Message, Notification
+// - Phase 6 (Keri): Payment
 
 generator client {
   provider = "prisma-client"
@@ -19,28 +18,86 @@ datasource db {
   provider = "postgresql"
 }
 
-// ---------------------------------------------------------------------------
-// Phase 2 (Mahi) — placeholder so Phase 3 foreign keys compile
-// Mahi will replace this stub with the full User model when merging Phase 2.
-// ---------------------------------------------------------------------------
+// --- Phase 2: Authentication & User Management (Mahi) ---
+
+enum UserRole {
+  USER
+  ADMIN
+}
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  createdAt DateTime @default(now())
+  id              String   @id @default(uuid()) @db.Uuid
+  email           String   @unique
+  passwordHash    String   @map("password_hash")
+  firstName       String   @map("first_name")
+  lastName        String   @map("last_name")
+  profilePicture  String?  @map("profile_picture")
+  role            UserRole @default(USER)
+  isEmailVerified Boolean  @default(false) @map("is_email_verified")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  // Phase 3 back-relations
-  ownedGroups    Group[]            @relation("GroupCreator")
-  memberships    GroupMembership[]
-  participants   Participant[]
+  refreshTokens           RefreshToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+
+  // Phase 3 back-relations (Meazi)
+  ownedGroups     Group[]           @relation("GroupCreator")
+  memberships     GroupMembership[]
+  participants    Participant[]
   sentInvitations Invitation[]      @relation("InvitationSender")
 
+  @@index([isActive])
   @@map("users")
 }
 
-// ---------------------------------------------------------------------------
-// Phase 3 (Meazi) — Groups, Participants, Bulk Imports & Invitations
-// ---------------------------------------------------------------------------
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+// --- Phase 3: Groups, Participants, Bulk Imports & Invitations (Meazi) ---
 
 enum GroupStatus {
   DRAFT
@@ -74,7 +131,7 @@ enum RegistrationStatus {
   WITHDRAWN
 }
 
-enum PaymentStatus {
+enum ParticipantPaymentStatus {
   UNPAID
   PENDING
   PAID
@@ -90,27 +147,24 @@ enum InvitationStatus {
 }
 
 model Group {
-  id          String          @id @default(cuid())
+  id          String          @id @default(uuid()) @db.Uuid
   name        String
   description String?
   status      GroupStatus     @default(DRAFT)
   visibility  GroupVisibility @default(PRIVATE)
 
-  // Financial config
   budget           Decimal? @db.Decimal(10, 2)
   participationFee Decimal? @db.Decimal(10, 2)
   currency         String   @default("ETB")
 
-  // Key dates
   registrationDeadline DateTime?
   drawDate             DateTime?
   revealDate           DateTime?
 
-  createdById String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  // Relations
   createdBy    User              @relation("GroupCreator", fields: [createdById], references: [id])
   memberships  GroupMembership[]
   participants Participant[]
@@ -120,11 +174,11 @@ model Group {
 }
 
 model GroupMembership {
-  id       String     @id @default(cuid())
-  groupId  String
-  userId   String
+  id       String     @id @default(uuid()) @db.Uuid
+  groupId  String     @map("group_id") @db.Uuid
+  userId   String     @map("user_id") @db.Uuid
   role     MemberRole @default(MEMBER)
-  joinedAt DateTime   @default(now())
+  joinedAt DateTime   @default(now()) @map("joined_at")
 
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -134,21 +188,21 @@ model GroupMembership {
 }
 
 model Participant {
-  id        String @id @default(cuid())
-  groupId   String
-  userId    String? // null for externally-invited participants not yet registered
+  id     String @id @default(uuid()) @db.Uuid
+  groupId String @map("group_id") @db.Uuid
+  userId String? @map("user_id") @db.Uuid
 
-  firstName String
-  lastName  String
+  firstName String @map("first_name")
+  lastName  String @map("last_name")
   email     String
   phone     String?
-  gender    Gender @default(UNDISCLOSED)
+  gender    String @default("UNDISCLOSED")
 
-  registrationStatus RegistrationStatus @default(PENDING)
-  paymentStatus      PaymentStatus      @default(UNPAID)
+  registrationStatus String @default("PENDING") @map("registration_status")
+  paymentStatus      String @default("UNPAID")  @map("payment_status")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   group Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user  User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -158,20 +212,20 @@ model Participant {
 }
 
 model Invitation {
-  id              String           @id @default(cuid())
-  groupId         String
-  invitedByUserId String
+  id              String           @id @default(uuid()) @db.Uuid
+  groupId         String           @map("group_id") @db.Uuid
+  invitedByUserId String           @map("invited_by_user_id") @db.Uuid
   code            String           @unique
-  email           String?          // null = open link; set = targeted invite
+  email           String?
   status          InvitationStatus @default(PENDING)
-  expiresAt       DateTime
-  acceptedAt      DateTime?
+  expiresAt       DateTime        @map("expires_at")
+  acceptedAt      DateTime?       @map("accepted_at")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  group       Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  invitedBy   User  @relation("InvitationSender", fields: [invitedByUserId], references: [id])
+  group     Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  invitedBy User  @relation("InvitationSender", fields: [invitedByUserId], references: [id])
 
   @@map("invitations")
 }

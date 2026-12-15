@@ -36,10 +36,12 @@ function formatGroup(
 
 // ── Immutable statuses ────────────────────────────────────────────────────────
 
-const LOCKED_STATUSES: GroupStatus[] = [GroupStatus.LOCKED, GroupStatus.COMPLETED, GroupStatus.ARCHIVED];
+// Statuses that block general edits (budget, dates, name etc.)
+// Admins CAN still change status itself (e.g. unlock LOCKED → ACTIVE)
+const EDIT_BLOCKED_STATUSES: GroupStatus[] = [GroupStatus.COMPLETED, GroupStatus.ARCHIVED];
 
 function assertNotLocked(status: GroupStatus): void {
-  if (LOCKED_STATUSES.includes(status)) {
+  if (EDIT_BLOCKED_STATUSES.includes(status)) {
     throw new AppError("This group is locked and cannot be modified", 403);
   }
 }
@@ -133,7 +135,14 @@ export const groupService = {
 
     const group = await db.group.findUnique({ where: { id: groupId } });
     if (!group) throw new AppError("Group not found", 404);
-    assertNotLocked(group.status);
+
+    // Only block edits on COMPLETED or ARCHIVED groups.
+    // LOCKED groups can still be unlocked (status change to ACTIVE/DRAFT).
+    // If the only field being changed is status, allow it regardless.
+    const isStatusOnlyChange = body.status !== undefined && Object.keys(body).length === 1;
+    if (!isStatusOnlyChange) {
+      assertNotLocked(group.status);
+    }
 
     const updated = await db.group.update({
       where: { id: groupId },

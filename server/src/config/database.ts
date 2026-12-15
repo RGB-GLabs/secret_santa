@@ -6,9 +6,24 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
 };
 
+function normalizePgConnectionString(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.searchParams.get("sslmode") === "require" &&
+      !parsed.searchParams.has("uselibpqcompat")
+    ) {
+      parsed.searchParams.set("uselibpqcompat", "true");
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
 function createPrismaClient(): PrismaClient {
   const adapter = new PrismaPg({
-    connectionString: env.DATABASE_URL,
+    connectionString: normalizePgConnectionString(env.DATABASE_URL),
   });
 
   return new PrismaClient({

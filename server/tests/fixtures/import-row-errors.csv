@@ -1,0 +1,6 @@
+firstName,lastName,email,phone,gender
+Good,Row,good@test.com,+251911000010,MALE
+Bad,Row,not-an-email,,FEMALE
+,Empty,nofirstname@test.com,,MALE
+Missing,Email,,+251911000013,FEMALE
+Valid,Again,valid2@test.com,,UNDISCLOSED

@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { groupController } from "../controllers/group.controller.js";
-
-// NOTE: All routes here are protected by requireAuth mounted in the parent router (index.ts).
+import { authenticate } from "../middleware/auth.middleware.js";
 
 const groupRouter = Router();
+
+// All group routes require a valid access token
+groupRouter.use(authenticate);
 
 // POST   /api/v1/groups              — create a group
 groupRouter.post("/", groupController.createGroup);

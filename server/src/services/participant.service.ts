@@ -1,6 +1,5 @@
 import type { Prisma } from "../generated/prisma/client.js";
-import { MemberRole, PaymentStatus, RegistrationStatus } from "../generated/prisma/enums.js";
-import { prisma as db } from "../config/database.js";
+import { MemberRole } from "../generated/prisma/enums.js";import { prisma as db } from "../config/database.js";
 import { AppError } from "../utils/app-error.js";
 import type { CreateParticipantBody, ParticipantListQuery, ParticipantResponse, UpdateParticipantBody } from "../types/group.types.js";
 

@@ -2,12 +2,13 @@ import type { NextFunction, Request, Response } from "express";
 import { participantService } from "../services/participant.service.js";
 import { createParticipantSchema, updateParticipantSchema, participantListQuerySchema } from "../validators/group.validator.js";
 import { sendSuccess } from "../utils/api-response.js";
+import { getUserId } from "./group.controller.js";
 
 export const participantController = {
   async createParticipant(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as Request & { userId: string }).userId;
-      const { groupId } = req.params as { groupId: string };
+      const userId = getUserId(req);
+      const groupId = String(req.params.groupId);
       const body = createParticipantSchema.parse(req.body);
       const participant = await participantService.createParticipant(groupId, userId, body);
       sendSuccess(res, 201, "Participant added successfully", participant);
@@ -18,8 +19,8 @@ export const participantController = {
 
   async listParticipants(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as Request & { userId: string }).userId;
-      const { groupId } = req.params as { groupId: string };
+      const userId = getUserId(req);
+      const groupId = String(req.params.groupId);
       const query = participantListQuerySchema.parse(req.query);
       const result = await participantService.listParticipants(groupId, userId, query);
       sendSuccess(res, 200, "Participants retrieved successfully", result);
@@ -30,8 +31,9 @@ export const participantController = {
 
   async updateParticipant(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as Request & { userId: string }).userId;
-      const { groupId, participantId } = req.params as { groupId: string; participantId: string };
+      const userId = getUserId(req);
+      const groupId = String(req.params.groupId);
+      const participantId = String(req.params.participantId);
       const body = updateParticipantSchema.parse(req.body);
       const participant = await participantService.updateParticipant(groupId, participantId, userId, body);
       sendSuccess(res, 200, "Participant updated successfully", participant);
@@ -42,8 +44,9 @@ export const participantController = {
 
   async removeParticipant(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = (req as Request & { userId: string }).userId;
-      const { groupId, participantId } = req.params as { groupId: string; participantId: string };
+      const userId = getUserId(req);
+      const groupId = String(req.params.groupId);
+      const participantId = String(req.params.participantId);
       await participantService.removeParticipant(groupId, participantId, userId);
       sendSuccess(res, 200, "Participant removed successfully", null);
     } catch (err) {

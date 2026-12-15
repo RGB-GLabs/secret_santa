@@ -7,8 +7,8 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    // Use DIRECT_URL (port 5432) for Prisma CLI operations and migrations
-    // so advisory locks bypass Supabase's connection pooler.
-    url: env("DIRECT_URL"),
+    // Temporarily using DATABASE_URL (port 6543 pooler) because DIRECT_URL (port 5432) is blocked.
+    // Switch back to env("DIRECT_URL") once network allows port 5432.
+    url: env("DATABASE_URL"),
   },
 });

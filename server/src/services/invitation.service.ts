@@ -183,8 +183,8 @@ export const invitationService = {
           data: {
             groupId: inv.groupId,
             userId,
-            firstName: user.email.split("@")[0] ?? "Member", // placeholder until profile is complete
-            lastName: "",
+            firstName: user.firstName,
+            lastName: user.lastName,
             email: user.email,
           },
         });

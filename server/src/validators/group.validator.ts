@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Gender, GroupStatus, GroupVisibility, InvitationStatus, PaymentStatus, RegistrationStatus } from "../generated/prisma/enums.js";
+import { GroupStatus, GroupVisibility, InvitationStatus } from "../generated/prisma/enums.js";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -71,7 +71,7 @@ export const createParticipantSchema = z.object({
   lastName: z.string().trim().min(1, "Last name is required").max(100),
   email: z.string().trim().email("Invalid email address").toLowerCase(),
   phone: z.string().trim().max(30).optional(),
-  gender: z.enum([Gender.MALE, Gender.FEMALE, Gender.NON_BINARY, Gender.UNDISCLOSED]).optional(),
+  gender: z.enum(["MALE", "FEMALE", "NON_BINARY", "UNDISCLOSED"], { error: "Gender is required. Must be MALE, FEMALE, NON_BINARY or UNDISCLOSED" }),
 });
 
 export const updateParticipantSchema = z.object({
@@ -79,16 +79,16 @@ export const updateParticipantSchema = z.object({
   lastName: z.string().trim().min(1).max(100).optional(),
   email: z.string().trim().email().toLowerCase().optional(),
   phone: z.string().trim().max(30).optional(),
-  gender: z.enum([Gender.MALE, Gender.FEMALE, Gender.NON_BINARY, Gender.UNDISCLOSED]).optional(),
-  registrationStatus: z.enum([RegistrationStatus.PENDING, RegistrationStatus.REGISTERED, RegistrationStatus.CONFIRMED, RegistrationStatus.WITHDRAWN]).optional(),
-  paymentStatus: z.enum([PaymentStatus.UNPAID, PaymentStatus.PENDING, PaymentStatus.PAID, PaymentStatus.REJECTED]).optional(),
+  gender: z.enum(["MALE", "FEMALE", "NON_BINARY", "UNDISCLOSED"]).optional(),
+  registrationStatus: z.enum(["PENDING", "REGISTERED", "CONFIRMED", "WITHDRAWN"]).optional(),
+  paymentStatus: z.enum(["UNPAID", "PENDING", "PAID", "REJECTED"]).optional(),
 });
 
 export const participantListQuerySchema = z.object({
   search: z.string().trim().optional(),
-  registrationStatus: z.enum([RegistrationStatus.PENDING, RegistrationStatus.REGISTERED, RegistrationStatus.CONFIRMED, RegistrationStatus.WITHDRAWN]).optional(),
-  paymentStatus: z.enum([PaymentStatus.UNPAID, PaymentStatus.PENDING, PaymentStatus.PAID, PaymentStatus.REJECTED]).optional(),
-  gender: z.enum([Gender.MALE, Gender.FEMALE, Gender.NON_BINARY, Gender.UNDISCLOSED]).optional(),
+  registrationStatus: z.enum(["PENDING", "REGISTERED", "CONFIRMED", "WITHDRAWN"]).optional(),
+  paymentStatus: z.enum(["UNPAID", "PENDING", "PAID", "REJECTED"]).optional(),
+  gender: z.enum(["MALE", "FEMALE", "NON_BINARY", "UNDISCLOSED"]).optional(),
   sortBy: z.enum(["firstName", "lastName", "email", "createdAt"]).optional(),
   order: z.enum(["asc", "desc"]).optional(),
   page: z.coerce.number().int().min(1).optional(),

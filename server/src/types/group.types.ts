@@ -1,6 +1,6 @@
-import type { Gender, GroupStatus, GroupVisibility, InvitationStatus, MemberRole, PaymentStatus, RegistrationStatus } from "../generated/prisma/enums.js";
+import type { GroupStatus, GroupVisibility, InvitationStatus, MemberRole } from "../generated/prisma/enums.js";
 
-// Group
+// ── Group ────────────────────────────────────────────────────────────────────
 
 export interface GroupResponse {
   id: string;
@@ -47,7 +47,7 @@ export interface UpdateGroupBody {
   revealDate?: string;
 }
 
-//Participant 
+// ── Participant ───────────────────────────────────────────────────────────────
 
 export interface ParticipantResponse {
   id: string;
@@ -57,9 +57,9 @@ export interface ParticipantResponse {
   lastName: string;
   email: string;
   phone: string | null;
-  gender: Gender;
-  registrationStatus: RegistrationStatus;
-  paymentStatus: PaymentStatus;
+  gender: string;
+  registrationStatus: string;
+  paymentStatus: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,7 +69,7 @@ export interface CreateParticipantBody {
   lastName: string;
   email: string;
   phone?: string;
-  gender?: Gender;
+  gender: string;
 }
 
 export interface UpdateParticipantBody {
@@ -77,23 +77,23 @@ export interface UpdateParticipantBody {
   lastName?: string;
   email?: string;
   phone?: string;
-  gender?: Gender;
-  registrationStatus?: RegistrationStatus;
-  paymentStatus?: PaymentStatus;
+  gender?: string;
+  registrationStatus?: string;
+  paymentStatus?: string;
 }
 
 export interface ParticipantListQuery {
   search?: string;
-  registrationStatus?: RegistrationStatus;
-  paymentStatus?: PaymentStatus;
-  gender?: Gender;
+  registrationStatus?: string;
+  paymentStatus?: string;
+  gender?: string;
   sortBy?: "firstName" | "lastName" | "email" | "createdAt";
   order?: "asc" | "desc";
   page?: number;
   limit?: number;
 }
 
-//  Bulk Import
+// ── Bulk Import ───────────────────────────────────────────────────────────────
 
 export interface ImportRow {
   rowIndex: number;
@@ -123,7 +123,7 @@ export interface ImportConfirmResponse {
   skipped: number;
 }
 
-// Invitation
+// ── Invitation ────────────────────────────────────────────────────────────────
 
 export interface InvitationResponse {
   id: string;

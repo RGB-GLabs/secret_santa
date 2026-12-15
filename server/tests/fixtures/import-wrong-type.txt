@@ -1,0 +1,3 @@
+this is a plain text file not a csv
+firstName,lastName,email
+Sara,Test,sara@test.com
