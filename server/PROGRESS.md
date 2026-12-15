@@ -5,9 +5,9 @@
 - **Database:** Supabase PostgreSQL
 - **ORM:** Prisma (`7.10.1` with `@prisma/adapter-pg` and `prisma.config.ts`)
 - **Backend stack:** Node.js, Express 5, TypeScript, Prisma, Zod, Helmet, CORS, Morgan, Vitest, Supertest, ESLint, Prettier, tsx
-- **Current phase:** Phase 4 Complete (Mahi's Phases 1, 2 & 4 done) — Ready for Phase 3 (Meazi) & Phase 5 (Keri)
-- **Overall project completion status:** 100 / 233 tasks completed (42.9%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 4: 28 / 28; Phases 3, 5, 6: 0 / 133
-- **Remaining work:** 133 tasks (**Mahi** 5, **Meazi** 64, **Keri** 64)
+- **Current phase:** Phases 1, 2, 3 & 4 Complete — Ready for Phase 5 (Keri) & Phase 6
+- **Overall project completion status:** 151 / 233 tasks completed (64.8%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 3: 51 / 51; Phase 4: 28 / 28; Phases 5–6: 0 / 82
+- **Remaining work:** 82 tasks (**Mahi** 5, **Meazi** 13, **Keri** 64)
 
 ---
 
@@ -18,7 +18,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 | Developer | Completed            | Remaining | Owned Domains & Phases                                                                                                                                              | Exclusive Module Files (`server/src/` & `server/tests/`)                                                                                                                                                                                                           |
 | --------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Mahi**  | 100 (Phases 1, 2, 4) | **5**     | Phase 6 Auth/Draw/Assignment Integration & Security (5)                                                                                                             | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
-| **Meazi** | 0                    | **64**    | Phase 3 Groups, Participants, Bulk Imports & Invitations (51), Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                            | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
+| **Meazi** | 51 (Phase 3)         | **13**    | Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                                                                                           | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
 | **Keri**  | 0                    | **64**    | Phase 5 Anonymous Chat, Gift Preferences & Notifications (30), Phase 6 Payments, API Docs/Swagger, Chat/Notif/Payment Integration, Privacy Review & Deployment (34) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
 
 ### Merge Conflict Prevention Rules
@@ -143,66 +143,66 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Database and group management
 
-- [ ] **[Meazi]** Design Group database model.
-- [ ] **[Meazi]** Design GroupMembership database model.
-- [ ] **[Meazi]** Implement group creation.
-- [ ] **[Meazi]** Implement group retrieval.
-- [ ] **[Meazi]** Implement user's group listing.
-- [ ] **[Meazi]** Implement group updates.
-- [ ] **[Meazi]** Implement group deletion or archiving.
-- [ ] **[Meazi]** Implement group settings.
-- [ ] **[Meazi]** Implement group administrator permissions.
-- [ ] **[Meazi]** Implement group statuses.
-- [ ] **[Meazi]** Implement group dates and deadlines.
-- [ ] **[Meazi]** Implement gift budget configuration.
-- [ ] **[Meazi]** Implement participation fee configuration.
-- [ ] **[Meazi]** Implement group visibility.
+- [x] **[Meazi]** Design Group database model.
+- [x] **[Meazi]** Design GroupMembership database model.
+- [x] **[Meazi]** Implement group creation.
+- [x] **[Meazi]** Implement group retrieval.
+- [x] **[Meazi]** Implement user's group listing.
+- [x] **[Meazi]** Implement group updates.
+- [x] **[Meazi]** Implement group deletion or archiving.
+- [x] **[Meazi]** Implement group settings.
+- [x] **[Meazi]** Implement group administrator permissions.
+- [x] **[Meazi]** Implement group statuses.
+- [x] **[Meazi]** Implement group dates and deadlines.
+- [x] **[Meazi]** Implement gift budget configuration.
+- [x] **[Meazi]** Implement participation fee configuration.
+- [x] **[Meazi]** Implement group visibility.
 
 ### Participant management
 
-- [ ] **[Meazi]** Design Participant database model.
-- [ ] **[Meazi]** Implement participant registration.
-- [ ] **[Meazi]** Implement individual participant creation.
-- [ ] **[Meazi]** Implement participant updates.
-- [ ] **[Meazi]** Implement participant removal.
-- [ ] **[Meazi]** Implement participant listing.
-- [ ] **[Meazi]** Implement participant search.
-- [ ] **[Meazi]** Implement participant filtering.
-- [ ] **[Meazi]** Implement participant sorting.
-- [ ] **[Meazi]** Validate unique participant IDs per group.
-- [ ] **[Meazi]** Implement registration status.
-- [ ] **[Meazi]** Implement payment status.
+- [x] **[Meazi]** Design Participant database model.
+- [x] **[Meazi]** Implement participant registration.
+- [x] **[Meazi]** Implement individual participant creation.
+- [x] **[Meazi]** Implement participant updates.
+- [x] **[Meazi]** Implement participant removal.
+- [x] **[Meazi]** Implement participant listing.
+- [x] **[Meazi]** Implement participant search.
+- [x] **[Meazi]** Implement participant filtering.
+- [x] **[Meazi]** Implement participant sorting.
+- [x] **[Meazi]** Validate unique participant IDs per group.
+- [x] **[Meazi]** Implement registration status.
+- [x] **[Meazi]** Implement payment status.
 
 ### Bulk imports
 
-- [ ] **[Meazi]** Implement CSV upload.
-- [ ] **[Meazi]** Implement Excel upload.
-- [ ] **[Meazi]** Validate uploaded file type.
-- [ ] **[Meazi]** Validate uploaded file size.
-- [ ] **[Meazi]** Parse uploaded files.
-- [ ] **[Meazi]** Validate required columns.
-- [ ] **[Meazi]** Validate participant records.
-- [ ] **[Meazi]** Detect duplicates within uploaded files.
-- [ ] **[Meazi]** Detect duplicates in existing groups.
-- [ ] **[Meazi]** Return import preview.
-- [ ] **[Meazi]** Implement confirmed bulk import.
-- [ ] **[Meazi]** Return import summary.
+- [x] **[Meazi]** Implement CSV upload.
+- [x] **[Meazi]** Implement Excel upload.
+- [x] **[Meazi]** Validate uploaded file type.
+- [x] **[Meazi]** Validate uploaded file size.
+- [x] **[Meazi]** Parse uploaded files.
+- [x] **[Meazi]** Validate required columns.
+- [x] **[Meazi]** Validate participant records.
+- [x] **[Meazi]** Detect duplicates within uploaded files.
+- [x] **[Meazi]** Detect duplicates in existing groups.
+- [x] **[Meazi]** Return import preview.
+- [x] **[Meazi]** Implement confirmed bulk import.
+- [x] **[Meazi]** Return import summary.
 
 ### Invitations
 
-- [ ] **[Meazi]** Design Invitation database model.
-- [ ] **[Meazi]** Generate unique invitation codes.
-- [ ] **[Meazi]** Generate invitation links.
-- [ ] **[Meazi]** Implement invitation creation.
-- [ ] **[Meazi]** Implement invitation listing.
-- [ ] **[Meazi]** Implement invitation validation.
-- [ ] **[Meazi]** Implement invitation acceptance.
-- [ ] **[Meazi]** Implement invitation decline.
-- [ ] **[Meazi]** Implement invitation revocation.
-- [ ] **[Meazi]** Implement invitation expiration.
-- [ ] **[Meazi]** Prevent duplicate memberships.
-- [ ] **[Meazi]** Test invitation permissions.
-- [ ] **[Meazi]** Complete Phase 3 review.
+- [x] **[Meazi]** Design Invitation database model.
+- [x] **[Meazi]** Generate unique invitation codes.
+- [x] **[Meazi]** Generate invitation links.
+- [x] **[Meazi]** Implement invitation creation.
+- [x] **[Meazi]** Implement invitation listing.
+- [x] **[Meazi]** Implement invitation validation.
+- [x] **[Meazi]** Implement invitation acceptance.
+- [x] **[Meazi]** Implement invitation decline.
+- [x] **[Meazi]** Implement invitation revocation.
+- [x] **[Meazi]** Implement invitation expiration.
+- [x] **[Meazi]** Prevent duplicate memberships.
+- [x] **[Meazi]** Test invitation permissions.
+- [x] **[Meazi]** Complete Phase 3 review.
 
 ---
 
@@ -360,15 +360,14 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ## CURRENT STATUS
 
-- **Current phase:** Phase 4 complete (migration `20261214180307_add_phase4_draw_assignment_models` applied to Supabase; 59 tests, typecheck, lint, and build pass)
-- **Completed phases:** 3/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 4: 28/28)
-- **Overall status:** In progress (100 / 233 tasks completed by Mahi; 133 remaining tasks: Mahi 5, Meazi 64, Keri 64)
-- **Last updated:** 2026-12-14
+- **Current phase:** Phases 1, 2, 3 & 4 merged and verified (`20261215074935_participants_columns_to_text` latest migration on Supabase) — Ready for Phase 5 (Keri) & Phase 6
+- **Completed phases:** 4/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28)
+- **Overall status:** In progress (151 / 233 tasks completed: Mahi 100, Meazi 51; 82 remaining: Mahi 5, Meazi 13, Keri 64)
+- **Last updated:** 2026-12-15
 
 ## BLOCKERS
 
-- **Phase 3 tables pending for live draw execution:** `DrawContextProvider` (`src/services/draw-context.service.ts`) queries `public.groups`, `public.group_memberships`, and `public.participants` once Meazi merges Phase 3; until then, live requests to group-dependent `/api/v1/draws/*` routes return `503` while unit/integration tests verify full draw behavior via an injected `DrawContextProvider`.
-- **Swagger/OpenAPI documentation:** Scheduled for Phase 6 under Keri; Phases 1–4 endpoints are documented in `server/README.md`.
+- **Swagger/OpenAPI documentation:** Scheduled for Phase 6 under Keri; Phases 1–4 endpoints are documented in `server/README.md` and `server/postman/`.
 
 ## ARCHITECTURAL DECISIONS
 

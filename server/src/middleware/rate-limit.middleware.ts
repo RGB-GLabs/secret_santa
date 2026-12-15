@@ -55,3 +55,11 @@ export const passwordResetLimiter = createAuthRateLimiter({
   limit: 5,
   message: "Too many password reset requests, please try again later",
 });
+
+// --- Phase 3: Public invitation endpoints (Meazi) ---
+
+export const invitationRateLimit = createAuthRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  message: "Too many requests, please try again later",
+});
