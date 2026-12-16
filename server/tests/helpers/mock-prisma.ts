@@ -2,6 +2,9 @@ import crypto from "node:crypto";
 import {
   type DrawStatus,
   type Gender,
+  type GroupStatus,
+  type GroupVisibility,
+  type MemberRole,
   Prisma,
   type UserRole,
 } from "../../src/generated/prisma/client.js";
@@ -80,6 +83,46 @@ export interface MockAssignmentRow {
   createdAt: Date;
 }
 
+export interface MockGroupRow {
+  id: string;
+  name: string;
+  description: string | null;
+  status: GroupStatus;
+  visibility: GroupVisibility;
+  budget: number | null;
+  participationFee: number | null;
+  currency: string;
+  registrationDeadline: Date | null;
+  drawDate: Date | null;
+  revealDate: Date | null;
+  createdById: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockGroupMembershipRow {
+  id: string;
+  groupId: string;
+  userId: string;
+  role: MemberRole;
+  joinedAt: Date;
+}
+
+export interface MockParticipantRow {
+  id: string;
+  groupId: string;
+  userId: string | null;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  gender: string;
+  registrationStatus: string;
+  paymentStatus: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 function pickFields<T extends Record<string, unknown>>(
   row: T,
   select?: Record<string, boolean>,
@@ -103,6 +146,9 @@ export function createInMemoryPrismaStore() {
   const passwordResetTokens = new Map<string, MockPasswordResetTokenRow>();
   const draws = new Map<string, MockDrawRow>();
   const assignments = new Map<string, MockAssignmentRow>();
+  const groups = new Map<string, MockGroupRow>();
+  const groupMemberships = new Map<string, MockGroupMembershipRow>();
+  const participants = new Map<string, MockParticipantRow>();
 
   const reset = () => {
     users.clear();
@@ -111,6 +157,9 @@ export function createInMemoryPrismaStore() {
     passwordResetTokens.clear();
     draws.clear();
     assignments.clear();
+    groups.clear();
+    groupMemberships.clear();
+    participants.clear();
   };
 
   const client = {
@@ -578,6 +627,83 @@ export function createInMemoryPrismaStore() {
       },
     },
 
+    group: {
+      findUnique: async ({
+        where,
+        include,
+      }: {
+        where: { id: string };
+        include?: {
+          memberships?: { select?: Record<string, boolean> };
+          participants?: boolean;
+        };
+      }) => {
+        const found = groups.get(where.id);
+        if (!found) return null;
+        const result: Record<string, unknown> = { ...found };
+        if (include?.memberships) {
+          const rows = Array.from(groupMemberships.values()).filter((m) => m.groupId === found.id);
+          result.memberships = rows.map((m) =>
+            pickFields(m as unknown as Record<string, unknown>, include.memberships?.select),
+          );
+        }
+        if (include?.participants) {
+          result.participants = Array.from(participants.values())
+            .filter((p) => p.groupId === found.id)
+            .map((p) => ({ ...p }));
+        }
+        return result;
+      },
+
+      findMany: async ({
+        where,
+      }: {
+        where?: {
+          OR?: Array<{
+            createdById?: string;
+            memberships?: { some?: { userId?: string } };
+            participants?: { some?: { userId?: string } };
+          }>;
+        };
+      }) => {
+        const all = Array.from(groups.values());
+        if (!where?.OR) {
+          return all.map((g) => ({ ...g }));
+        }
+        return all
+          .filter((g) =>
+            where.OR!.some((clause) => {
+              if (clause.createdById && g.createdById === clause.createdById) return true;
+              if (clause.memberships?.some?.userId) {
+                return Array.from(groupMemberships.values()).some(
+                  (m) => m.groupId === g.id && m.userId === clause.memberships!.some!.userId,
+                );
+              }
+              if (clause.participants?.some?.userId) {
+                return Array.from(participants.values()).some(
+                  (p) => p.groupId === g.id && p.userId === clause.participants!.some!.userId,
+                );
+              }
+              return false;
+            }),
+          )
+          .map((g) => ({ ...g }));
+      },
+
+      update: async ({ where, data }: { where: { id: string }; data: Partial<MockGroupRow> }) => {
+        const existing = groups.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Group not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        const updated: MockGroupRow = { ...existing, ...data, updatedAt: new Date() };
+        groups.set(updated.id, updated);
+        return { ...updated };
+      },
+    },
+
     $transaction: async <T>(fn: (tx: typeof client) => Promise<T>): Promise<T> => {
       const usersSnap = new Map(users);
       const refreshSnap = new Map(refreshTokens);
@@ -585,6 +711,9 @@ export function createInMemoryPrismaStore() {
       const resetSnap = new Map(passwordResetTokens);
       const drawsSnap = new Map(draws);
       const assignmentsSnap = new Map(assignments);
+      const groupsSnap = new Map(groups);
+      const membershipsSnap = new Map(groupMemberships);
+      const participantsSnap = new Map(participants);
 
       try {
         return await fn(client);
@@ -601,6 +730,12 @@ export function createInMemoryPrismaStore() {
         drawsSnap.forEach((v, k) => draws.set(k, v));
         assignments.clear();
         assignmentsSnap.forEach((v, k) => assignments.set(k, v));
+        groups.clear();
+        groupsSnap.forEach((v, k) => groups.set(k, v));
+        groupMemberships.clear();
+        membershipsSnap.forEach((v, k) => groupMemberships.set(k, v));
+        participants.clear();
+        participantsSnap.forEach((v, k) => participants.set(k, v));
         throw error;
       }
     },
@@ -615,6 +750,9 @@ export function createInMemoryPrismaStore() {
       passwordResetTokens,
       draws,
       assignments,
+      groups,
+      groupMemberships,
+      participants,
     },
     reset,
   };

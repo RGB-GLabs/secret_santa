@@ -150,7 +150,8 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
       status: overrides?.status ?? "registration_closed",
       paymentRequired: overrides?.paymentRequired ?? false,
       exchangeDate: overrides?.exchangeDate ?? new Date("2026-12-25T18:00:00.000Z"),
-      drawDate: overrides?.drawDate ?? new Date("2026-12-20T18:00:00.000Z"),
+      drawDate:
+        overrides?.drawDate !== undefined ? overrides.drawDate : new Date(Date.now() - 60_000),
       revealAt: overrides?.revealAt ?? null,
       participants: mappedParticipants,
     };
@@ -505,6 +506,88 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
       expect(allowedReveal.body.data.assignment.recipientName).toBe("Owner");
     });
 
+    it("blocks draw execution before the group's scheduled drawDate", async () => {
+      const owner = await seedUser("owner-scheduled@example.com", "Owner");
+      const alice = await seedUser("alice-scheduled@example.com", "Alice");
+
+      const groupId = crypto.randomUUID();
+      const futureDrawDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      createGroupContext(
+        owner.id,
+        [
+          makeDrawParticipant(groupId, {
+            fullName: "Owner",
+            gender: "male",
+            role: "admin",
+            userId: owner.id,
+            registrationStatus: "admin",
+          }),
+          makeDrawParticipant(groupId, { fullName: "Alice", gender: "female", userId: alice.id }),
+        ],
+        { id: groupId, drawDate: futureDrawDate },
+      );
+
+      const readinessRes = await request(app)
+        .get(`/api/v1/draws/groups/${groupId}/readiness`)
+        .set("Authorization", `Bearer ${owner.token}`);
+      expect(readinessRes.status).toBe(200);
+      expect(readinessRes.body.data.readiness.ready).toBe(false);
+      expect(readinessRes.body.data.readiness.warnings).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "draw_date_not_reached",
+            severity: "blocker",
+          }),
+        ]),
+      );
+
+      const execRes = await request(app)
+        .post(`/api/v1/draws/groups/${groupId}`)
+        .set("Authorization", `Bearer ${owner.token}`)
+        .send({});
+      expect(execRes.status).toBe(400);
+      expect(execRes.body.message).toMatch(/before the scheduled draw date/i);
+    });
+
+    it("preserves group revealDate when revealAt is null and blocks premature reveal", async () => {
+      const owner = await seedUser("owner-reveal-preserve@example.com", "Owner");
+      const alice = await seedUser("alice-reveal-preserve@example.com", "Alice");
+
+      const groupId = crypto.randomUUID();
+      const futureRevealDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      createGroupContext(
+        owner.id,
+        [
+          makeDrawParticipant(groupId, {
+            fullName: "Owner",
+            gender: "male",
+            role: "admin",
+            userId: owner.id,
+            registrationStatus: "admin",
+          }),
+          makeDrawParticipant(groupId, { fullName: "Alice", gender: "female", userId: alice.id }),
+        ],
+        {
+          id: groupId,
+          drawDate: new Date(Date.now() - 60_000),
+          revealAt: futureRevealDate,
+        },
+      );
+
+      const execRes = await request(app)
+        .post(`/api/v1/draws/groups/${groupId}`)
+        .set("Authorization", `Bearer ${owner.token}`)
+        .send({ revealAt: null });
+      expect(execRes.status).toBe(201);
+      expect(execRes.body.data.draw.revealAt).toBe(futureRevealDate.toISOString());
+
+      const earlyReveal = await request(app)
+        .post(`/api/v1/draws/groups/${groupId}/my-assignment/reveal`)
+        .set("Authorization", `Bearer ${alice.token}`);
+      expect(earlyReveal.status).toBe(403);
+      expect(earlyReveal.body.message).toMatch(/cannot be revealed before/i);
+    });
+
     it("returns aggregate draw history and personal assignments list across groups", async () => {
       const owner = await seedUser("owner5@example.com", "Owner");
       const alice = await seedUser("alice5@example.com", "Alice");
@@ -554,6 +637,109 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
       expect(myListRes.body.data.assignments[0].groupId).toBe(groupId);
       expect(myListRes.body.data.assignments[0].isRevealed).toBe(false);
       expect(myListRes.body.data.assignments[0].recipientName).toBeNull();
+    });
+
+    it("integrates directly with Phase 3 Prisma Group, Membership, and TEXT Participant records", async () => {
+      resetDrawContextProvider();
+
+      const admin = await seedUser("phase3admin@example.com", "Admin");
+      const giver = await seedUser("phase3giver@example.com", "Giver");
+      const groupId = crypto.randomUUID();
+
+      mockStore.instance!.tables.groups.set(groupId, {
+        id: groupId,
+        name: "Phase 3 Integrated Group",
+        description: null,
+        status: "LOCKED",
+        visibility: "PRIVATE",
+        budget: 1000,
+        participationFee: 200,
+        currency: "ETB",
+        registrationDeadline: null,
+        drawDate: new Date(Date.now() - 60_000),
+        revealDate: null,
+        createdById: admin.id,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      mockStore.instance!.tables.groupMemberships.set(crypto.randomUUID(), {
+        id: crypto.randomUUID(),
+        groupId,
+        userId: admin.id,
+        role: "ADMIN",
+        joinedAt: new Date(),
+      });
+
+      mockStore.instance!.tables.participants.set("p1", {
+        id: crypto.randomUUID(),
+        groupId,
+        userId: admin.id,
+        firstName: "Admin",
+        lastName: "User",
+        email: "phase3admin@example.com",
+        phone: null,
+        gender: "MALE",
+        registrationStatus: "CONFIRMED",
+        paymentStatus: "PAID",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      mockStore.instance!.tables.participants.set("p2", {
+        id: crypto.randomUUID(),
+        groupId,
+        userId: giver.id,
+        firstName: "Giver",
+        lastName: "User",
+        email: "phase3giver@example.com",
+        phone: null,
+        gender: "FEMALE",
+        registrationStatus: "REGISTERED",
+        paymentStatus: "PAID",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      mockStore.instance!.tables.participants.set("p3", {
+        id: crypto.randomUUID(),
+        groupId,
+        userId: null,
+        firstName: "Unpaid",
+        lastName: "Pending",
+        email: "unpaid@example.com",
+        phone: null,
+        gender: "MALE",
+        registrationStatus: "PENDING",
+        paymentStatus: "UNPAID",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const readinessRes = await request(app)
+        .get(`/api/v1/draws/groups/${groupId}/readiness`)
+        .set("Authorization", `Bearer ${admin.token}`);
+
+      expect(readinessRes.status).toBe(200);
+      expect(readinessRes.body.data.readiness).toMatchObject({
+        totalRegistered: 2,
+        eligibleCount: 2,
+        pendingRegistrationCount: 1,
+        ready: true,
+      });
+
+      const drawRes = await request(app)
+        .post(`/api/v1/draws/groups/${groupId}`)
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send({});
+
+      expect(drawRes.status).toBe(201);
+      expect(drawRes.body.data.draw).toMatchObject({
+        groupId,
+        participantCount: 2,
+        crossGenderMatches: 2,
+      });
+      expect(mockStore.instance!.tables.groups.get(groupId)?.status).toBe("COMPLETED");
     });
   });
 });
