@@ -741,5 +741,112 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
       });
       expect(mockStore.instance!.tables.groups.get(groupId)?.status).toBe("COMPLETED");
     });
+
+    it("enforces strict assignment privacy across admin status, draw history, unrevealed getters, and IDOR probes", async () => {
+      const admin = await seedUser("privacy-admin@example.com", "Admin");
+      const alice = await seedUser("privacy-alice@example.com", "Alice");
+      const bob = await seedUser("privacy-bob@example.com", "Bob");
+      const outsider = await seedUser("privacy-outsider@example.com", "Outsider");
+
+      const groupId = crypto.randomUUID();
+      createGroupContext(
+        admin.id,
+        [
+          makeDrawParticipant(groupId, {
+            fullName: "Admin Host",
+            gender: "male",
+            role: "admin",
+            userId: admin.id,
+            registrationStatus: "admin",
+          }),
+          makeDrawParticipant(groupId, {
+            fullName: "Alice Secret",
+            gender: "female",
+            userId: alice.id,
+          }),
+          makeDrawParticipant(groupId, {
+            fullName: "Bob Target",
+            gender: "male",
+            userId: bob.id,
+          }),
+        ],
+        { id: groupId, name: "Privacy Fortress Group" },
+      );
+
+      const execRes = await request(app)
+        .post(`/api/v1/draws/groups/${groupId}`)
+        .set("Authorization", `Bearer ${admin.token}`)
+        .send({});
+      expect(execRes.status).toBe(201);
+      // Draw execution response only contains aggregate counts, never pairings
+      expect(execRes.body.data.assignments).toBeUndefined();
+
+      // 1. Group draw status & history must never expose individual pairings or giver/recipient info
+      const statusRes = await request(app)
+        .get(`/api/v1/draws/groups/${groupId}`)
+        .set("Authorization", `Bearer ${admin.token}`);
+      expect(statusRes.status).toBe(200);
+      expect(JSON.stringify(statusRes.body)).not.toContain("Alice Secret");
+      expect(JSON.stringify(statusRes.body)).not.toContain("Bob Target");
+      expect(statusRes.body.data.draw.assignments).toBeUndefined();
+
+      const historyRes = await request(app)
+        .get("/api/v1/draws/history")
+        .set("Authorization", `Bearer ${alice.token}`);
+      expect(historyRes.status).toBe(200);
+      expect(JSON.stringify(historyRes.body)).not.toContain("recipientName");
+      expect(JSON.stringify(historyRes.body)).not.toContain("giverUserId");
+
+      // 2. Unrevealed assignment projections mask recipient fields & omit giver identity
+      const aliceUnrevealed = await request(app)
+        .get(`/api/v1/draws/groups/${groupId}/my-assignment`)
+        .set("Authorization", `Bearer ${alice.token}`);
+      expect(aliceUnrevealed.status).toBe(200);
+      expect(aliceUnrevealed.body.data.assignment).toMatchObject({
+        groupId,
+        isRevealed: false,
+        revealedAt: null,
+        recipientParticipantId: null,
+        recipientName: null,
+        recipientGender: null,
+      });
+      expect(aliceUnrevealed.body.data.assignment.giverUserId).toBeUndefined();
+      expect(aliceUnrevealed.body.data.assignment.giverParticipantId).toBeUndefined();
+
+      const myListUnrevealed = await request(app)
+        .get("/api/v1/draws/my-assignments")
+        .set("Authorization", `Bearer ${alice.token}`);
+      expect(myListUnrevealed.status).toBe(200);
+      expect(myListUnrevealed.body.data.assignments).toHaveLength(1);
+      expect(myListUnrevealed.body.data.assignments[0].recipientName).toBeNull();
+
+      // 3. Even if revealAt is in the future AND isRevealed was somehow set, getters keep recipient hidden
+      const drawRow = Array.from(mockStore.instance!.tables.draws.values())[0]!;
+      drawRow.revealAt = new Date(Date.now() + 60 * 60 * 1000);
+      const aliceRow = Array.from(mockStore.instance!.tables.assignments.values()).find(
+        (a) => a.giverUserId === alice.id,
+      )!;
+      aliceRow.isRevealed = true;
+      aliceRow.revealedAt = new Date();
+
+      const lockedGetter = await request(app)
+        .get(`/api/v1/draws/groups/${groupId}/my-assignment`)
+        .set("Authorization", `Bearer ${alice.token}`);
+      expect(lockedGetter.status).toBe(200);
+      expect(lockedGetter.body.data.assignment.isRevealed).toBe(false);
+      expect(lockedGetter.body.data.assignment.recipientName).toBeNull();
+
+      // 4. Outsiders cannot probe or reveal assignments in groups they do not belong to
+      const outsiderGet = await request(app)
+        .get(`/api/v1/draws/groups/${groupId}/my-assignment`)
+        .set("Authorization", `Bearer ${outsider.token}`);
+      expect(outsiderGet.status).toBe(200);
+      expect(outsiderGet.body.data.assignment).toBeNull();
+
+      const outsiderReveal = await request(app)
+        .post(`/api/v1/draws/groups/${groupId}/my-assignment/reveal`)
+        .set("Authorization", `Bearer ${outsider.token}`);
+      expect(outsiderReveal.status).toBe(404);
+    });
   });
 });

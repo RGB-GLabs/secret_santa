@@ -723,4 +723,143 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       expect(resetMsg.html).toContain("/reset-password?token=ef567890ef567890");
     });
   });
+
+  describe("Phase 6 — Authentication Security Hardening", () => {
+    async function registerVerifyAndLogin(email: string, firstName: string) {
+      await request(app).post("/api/v1/auth/register").send({
+        firstName,
+        lastName: "Tester",
+        email,
+        password: "StrongPassword!123",
+      });
+      const verifyMsg = mockEmailProvider.sentMessages.at(-1)!;
+      const verifyToken = verifyMsg.text.match(/token=([a-f0-9]+)/)?.[1] ?? "";
+      await request(app).post("/api/v1/auth/verify-email").send({ token: verifyToken });
+      const loginRes = await request(app).post("/api/v1/auth/login").send({
+        email,
+        password: "StrongPassword!123",
+      });
+      return {
+        loginRes,
+        accessToken: loginRes.body.data.accessToken as string,
+        cookies: extractSessionCookies(loginRes),
+      };
+    }
+
+    it("rejects unsigned alg:none and tampered-payload JWTs on protected endpoints", async () => {
+      const { loginRes } = await registerVerifyAndLogin("alg-none@example.com", "Alg");
+      const userId = loginRes.body.data.user.id as string;
+
+      const header = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url");
+      const payload = Buffer.from(
+        JSON.stringify({ sub: userId, role: "ADMIN", exp: Math.floor(Date.now() / 1000) + 3600 }),
+      ).toString("base64url");
+      const unsignedJwt = `${header}.${payload}.`;
+
+      const unsignedRes = await request(app)
+        .get("/api/v1/users/me")
+        .set("Authorization", `Bearer ${unsignedJwt}`);
+      expect(unsignedRes.status).toBe(401);
+
+      const realToken = loginRes.body.data.accessToken as string;
+      const [h, , sig] = realToken.split(".");
+      const forgedPayload = Buffer.from(
+        JSON.stringify({ sub: userId, role: "ADMIN", exp: Math.floor(Date.now() / 1000) + 3600 }),
+      ).toString("base64url");
+      const tamperedRes = await request(app)
+        .get("/api/v1/users/me")
+        .set("Authorization", `Bearer ${h}.${forgedPayload}.${sig}`);
+      expect(tamperedRes.status).toBe(401);
+    });
+
+    it("enforces Origin/Referer and double-submit CSRF checks on refresh and logout", async () => {
+      const { cookies } = await registerVerifyAndLogin("csrf-sec@example.com", "Csrf");
+
+      const badOriginRefresh = await request(app)
+        .post("/api/v1/auth/refresh")
+        .set("Origin", "https://evil.example.com")
+        .set("Cookie", cookies.cookieHeader)
+        .set("X-CSRF-Token", cookies.csrfToken);
+      expect(badOriginRefresh.status).toBe(403);
+      expect(badOriginRefresh.body.message).toMatch(/origin/i);
+
+      const badRefererRefresh = await request(app)
+        .post("/api/v1/auth/refresh")
+        .set("Referer", "https://evil.example.com/phish")
+        .set("Cookie", cookies.cookieHeader)
+        .set("X-CSRF-Token", cookies.csrfToken);
+      expect(badRefererRefresh.status).toBe(403);
+      expect(badRefererRefresh.body.message).toMatch(/referer/i);
+
+      const mismatchedCsrfLogout = await request(app)
+        .post("/api/v1/auth/logout")
+        .set("Cookie", cookies.cookieHeader)
+        .set("X-CSRF-Token", "tampered-csrf-value");
+      expect(mismatchedCsrfLogout.status).toBe(403);
+      expect(mismatchedCsrfLogout.body.message).toMatch(/csrf/i);
+    });
+
+    it("sets HttpOnly refresh cookie and path=/ readable csrf_token without leaking hashes in JSON", async () => {
+      const regRes = await request(app).post("/api/v1/auth/register").send({
+        firstName: "Secret",
+        lastName: "Check",
+        email: "cookie-flags@example.com",
+        password: "StrongPassword!123",
+      });
+      expect(JSON.stringify(regRes.body)).not.toContain("passwordHash");
+      expect(JSON.stringify(regRes.body)).not.toContain("tokenHash");
+
+      const verifyMsg = mockEmailProvider.sentMessages.at(-1)!;
+      const verifyToken = verifyMsg.text.match(/token=([a-f0-9]+)/)?.[1] ?? "";
+      await request(app).post("/api/v1/auth/verify-email").send({ token: verifyToken });
+
+      const loginRes = await request(app).post("/api/v1/auth/login").send({
+        email: "cookie-flags@example.com",
+        password: "StrongPassword!123",
+      });
+      const setCookies = (loginRes.headers["set-cookie"] ?? []) as string[];
+      const refreshCookie = setCookies.find((c) => c.startsWith("refresh_token=")) ?? "";
+      const csrfCookie = setCookies.find((c) => c.startsWith("csrf_token=")) ?? "";
+
+      expect(refreshCookie).toContain("HttpOnly");
+      expect(refreshCookie).toContain("Path=/api/v1/auth");
+      expect(csrfCookie).not.toContain("HttpOnly");
+      expect(csrfCookie).toContain("Path=/");
+      expect(loginRes.body.data.refreshToken).toBeUndefined();
+      expect(JSON.stringify(loginRes.body)).not.toContain("passwordHash");
+    });
+
+    it("rejects privileged mass-assignment fields during registration and isolates logout-all per user", async () => {
+      const massAssignRes = await request(app).post("/api/v1/auth/register").send({
+        firstName: "Attacker",
+        lastName: "User",
+        email: "mass-assign@example.com",
+        password: "StrongPassword!123",
+        role: "ADMIN",
+        isEmailVerified: true,
+      });
+      expect(massAssignRes.status).toBe(400);
+
+      const userA = await registerVerifyAndLogin("iso-a@example.com", "UserA");
+      const userB = await registerVerifyAndLogin("iso-b@example.com", "UserB");
+
+      const logoutAllA = await request(app)
+        .post("/api/v1/auth/logout-all")
+        .set("Authorization", `Bearer ${userA.accessToken}`);
+      expect(logoutAllA.status).toBe(200);
+
+      // User A's refresh token is revoked, while User B's refresh token remains valid
+      const refreshA = await request(app)
+        .post("/api/v1/auth/refresh")
+        .set("Cookie", userA.cookies.cookieHeader)
+        .set("X-CSRF-Token", userA.cookies.csrfToken);
+      expect(refreshA.status).toBe(401);
+
+      const refreshB = await request(app)
+        .post("/api/v1/auth/refresh")
+        .set("Cookie", userB.cookies.cookieHeader)
+        .set("X-CSRF-Token", userB.cookies.csrfToken);
+      expect(refreshB.status).toBe(200);
+    });
+  });
 });
