@@ -32,8 +32,8 @@ Backend API server for the Secret Santa web application, built with Node.js, Exp
    NODE_ENV=development
    PORT=5000
    FRONTEND_URL="http://localhost:5173"
-   DATABASE_URL="postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true"
-   DIRECT_URL="postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres"
+   DATABASE_URL="postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true&uselibpqcompat=true&sslmode=require"
+   DIRECT_URL="postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require"
    ```
 
 ## Database Setup (Prisma + Supabase)
@@ -62,7 +62,48 @@ Run inside `server/`:
 - `npm test` — Run Vitest + Supertest suite
 - `npm run test:watch` — Run Vitest in watch mode
 
-## API Endpoints (Phase 1)
+## API Endpoints
+
+### Health & Root (Phase 1)
 
 - `GET /` — Root API metadata
 - `GET /api/v1/health` — Service & real PostgreSQL database health check (`200` when connected, `503` when disconnected)
+
+### Authentication (Phase 2)
+
+> Refresh tokens are delivered via HTTP-only `refresh_token` cookies (`path=/api/v1/auth`, `SameSite=Lax` in dev, `SameSite=None; Secure` in production). Cookie-authenticated endpoints (`refresh`, `logout`) enforce `Origin` validation and double-submit CSRF protection (`csrf_token` cookie matched against `X-CSRF-Token` header).
+
+- `POST /api/v1/auth/register` — Register a new user (`firstName`, `lastName`, `email`, `password`). Sends a verification email. Returns `201` with `{ user }`.
+- `POST /api/v1/auth/login` — Authenticate with `{ email, password }`. Enforces verified email (`REQUIRE_EMAIL_VERIFICATION=true`) and active account status. Sets `refresh_token` + `csrf_token` cookies and returns `200` with `{ user, accessToken }`.
+- `POST /api/v1/auth/refresh` — Rotate `refresh_token` cookie (requires matching `X-CSRF-Token` header). Issues new `accessToken` + rotated cookies (`200`). Reusing a revoked token invalidates all active sessions for that user (`401`).
+- `POST /api/v1/auth/logout` — Revoke current `refresh_token` and clear session cookies (`200`).
+- `POST /api/v1/auth/logout-all` — _(Bearer auth required)_ Revoke all active refresh tokens for the authenticated user (`200`).
+- `POST /api/v1/auth/verify-email` — Verify email with `{ token }` (`200`).
+- `POST /api/v1/auth/resend-verification` — Request a fresh verification email with `{ email }`. Returns generic `200` to prevent account enumeration.
+- `POST /api/v1/auth/forgot-password` — Request a password reset email with `{ email }`. Returns generic `200` to prevent account enumeration.
+- `POST /api/v1/auth/reset-password` — Reset password with `{ token, password }`, mark token used, and revoke all active refresh tokens (`200`).
+
+### User Profile (Phase 2)
+
+> All `/api/v1/users/*` routes require `Authorization: Bearer <accessToken>`.
+
+- `GET /api/v1/users/me` — Retrieve authenticated user profile (`id`, `email`, `firstName`, `lastName`, `profilePicture`, `role`, `isEmailVerified`, `createdAt`).
+- `PATCH /api/v1/users/me` — Update `firstName`, `lastName`, and/or `profilePicture` (rejects protected/unexpected fields with `400`).
+- `PATCH /api/v1/users/me/password` — Change password with `{ currentPassword, newPassword }` and revoke active refresh tokens (`200`).
+
+### Draws & Assignments (Phase 4)
+
+> All `/api/v1/draws/*` routes require `Authorization: Bearer <accessToken>`. Note: Group/Participant execution and history endpoints integrate with Phase 3 (`groups`, `group_memberships`, `participants`) via `DrawContextProvider`.
+
+- `GET /api/v1/draws/groups/:groupId/readiness` — _(Group admin)_ Evaluate draw eligibility, blockers, warnings, and gender distribution (`200`).
+- `POST /api/v1/draws/groups/:groupId` — _(Group admin)_ Execute randomized Secret Santa matching, persist `Draw` + `Assignment` rows transactionally, and mark the group `draw_completed` (`201`). Enforces one draw per group (`409` on duplicate).
+- `GET /api/v1/draws/groups/:groupId` — _(Group member/admin)_ Retrieve draw completion status and aggregate stats without exposing individual pairings (`200`).
+- `GET /api/v1/draws/groups/:groupId/my-assignment` — Retrieve only the signed-in user's own assignment (recipient fields remain `null` until revealed and past `revealAt`) (`200`).
+- `POST /api/v1/draws/groups/:groupId/my-assignment/reveal` — Reveal the signed-in user's own assignment once `revealAt` timing allows (`200`, or `403` if before `revealAt`).
+- `GET /api/v1/draws/my-assignments` — List all personal assignments belonging to the signed-in user (`200`).
+- `GET /api/v1/draws/history` — List aggregate draw history across the signed-in user's groups without exposing pairings (`200`).
+
+### Standard Response & Error Format
+
+- **Success:** `{ "success": true, "message": "...", "data": ... }`
+- **Error:** `{ "success": false, "message": "...", "errors": [{ "field"?: "...", "message": "..." }] }` (`400` validation, `401` unauthorized, `403` forbidden/unverified/CSRF, `409` duplicate email, `429` rate limit, `500`/`502`/`503` server/email/DB errors).

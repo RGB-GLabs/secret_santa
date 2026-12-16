@@ -5,9 +5,9 @@
 - **Database:** Supabase PostgreSQL
 - **ORM:** Prisma (`7.10.1` with `@prisma/adapter-pg` and `prisma.config.ts`)
 - **Backend stack:** Node.js, Express 5, TypeScript, Prisma, Zod, Helmet, CORS, Morgan, Vitest, Supertest, ESLint, Prettier, tsx
-- **Current phase:** Phase 1–6 (Mahi: Phase 1 nearly done; Keri: 46 / 64 independent tasks completed)
-- **Overall project completion status:** 88 / 233 tasks completed (37.8%) — Phase 1: 42 / 44 completed (Mahi); Phases 2–4: 0 / 125 (Mahi/Meazi pending); Phases 5–6: 46 / 64 independent tasks completed (Keri)
-- **Remaining work:** 145 tasks across **Mahi** (63), **Meazi** (64), and **Keri** (18 — awaiting Mahi/Meazi schema merge & live deployment)
+- **Current phase:** Phases 1, 2, 3 & 4 Complete — Ready for Phase 5 (Keri) & Phase 6
+- **Overall project completion status:** 151 / 233 tasks completed (64.8%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 3: 51 / 51; Phase 4: 28 / 28; Phases 5–6: 0 / 82
+- **Remaining work:** 82 tasks (**Mahi** 5, **Meazi** 13, **Keri** 64)
 
 ---
 
@@ -15,38 +15,11 @@
 
 To minimize Git merge conflicts when merging everyone's branches back to `main`, each developer owns **complete vertical slices** (dedicated route, controller, service, validator, and test files) rather than sharing files inside a feature:
 
-| Developer | Completed    | Remaining | Owned Domains & Phases                                                                                                                                              | Exclusive Module Files (`server/src/` & `server/tests/`)                                                                                                                                                                                                           |
-| --------- | ------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Mahi**  | 42 (Phase 1) | **63**    | Phase 1 wrap-up (2), Phase 2 Auth & Users (28), Phase 4 Draw & Matching (28), Phase 6 Auth/Draw/Assignment Integration & Security (5)                               | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                                              |
-| **Meazi** | 0            | **64**    | Phase 3 Groups, Participants, Bulk Imports & Invitations (51), Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                            | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
-| **Keri**  | 46           | **18**    | Phase 5 Anonymous Chat, Gift Preferences & Notifications (26/30 done), Phase 6 Payments, API Docs/Swagger, Privacy & Deployment Prep (20/34 done) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `middleware/keri-context.middleware.ts`, `prisma/keri.phase5-6.prisma.draft`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`, `tests/swagger.test.ts` |
-
-### Merge Conflict Prevention Rules
-
-1. **Branching & PRs:** Work on separate feature branches per developer (e.g., `feat/mahi-auth`, `feat/meazi-groups`, `feat/keri-chat-payments`) and merge completed phases early rather than one huge end-of-project merge.
-2. **Prisma Schema & Migrations (`prisma/schema.prisma`, `prisma/migrations/`):**
-   - Never generate migrations in parallel against stale `main`.
-   - **Merge order for schema changes:**
-     1. **Mahi** finishes Phase 1 migration + Phase 2 (`User`) and merges to `main` first so `User` is available to everyone.
-     2. **Meazi** rebases on `main`, adds `Group`, `GroupMembership`, `Participant`, `Invitation` under a `// --- Phase 3 (Meazi) ---` section, generates migration, and merges to `main`.
-     3. **Mahi** (Phase 4: `Draw`, `Assignment`) and **Keri** (Phase 5 & 6: `GiftPreference`, `Conversation`, `Message`, `Notification`, `Payment`) append their models under dedicated `// --- Phase 4 (Mahi) ---` and `// --- Phase 5-6 (Keri) ---` sections and run `prisma migrate dev` sequentially after rebasing on `main`.
-3. **Router Registration (`src/routes/index.ts`):** Mount routers inside clearly separated developer blocks (`// Mahi routes`, `// Meazi routes`, `// Keri routes`) so concurrent additions sit on separate lines.
-4. **Shared Entrypoints (`src/app.ts`, `src/server.ts`, `src/config/env.ts`, `.env.example`):**
-   - Keep Phase 1 foundation code unchanged unless wiring global hooks (`Meazi`: rate limiting in `app.ts`; `Keri`: Socket.IO attachment in `server.ts` and Swagger route in `app.ts`).
-   - Add new environment variables in separate labeled sections in `env.ts` and `.env.example`.
-5. **Progress Updates (`PROGRESS.md`):** Only check off (`[x]`) tasks tagged with your own name (`**[Mahi]**`, `**[Meazi]**`, `**[Keri]**`) after tests and checks pass.
-
----
-
-## TEAM WORKLOAD & MERGE-FRIENDLY OWNERSHIP PLAN
-
-To minimize Git merge conflicts when merging everyone's branches back to `main`, each developer owns **complete vertical slices** (dedicated route, controller, service, validator, and test files) rather than sharing files inside a feature:
-
-| Developer | Completed | Remaining | Owned Domains & Phases | Exclusive Module Files (`server/src/` & `server/tests/`) |
-|---|---|---|---|---|
-| **Mahi** | 42 (Phase 1) | **63** | Phase 1 wrap-up (2), Phase 2 Auth & Users (28), Phase 4 Draw & Matching (28), Phase 6 Auth/Draw/Assignment Integration & Security (5) | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts` |
-| **Meazi** | 0 | **64** | Phase 3 Groups, Participants, Bulk Imports & Invitations (51), Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13) | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
-| **Keri** | 46 | **18** | Phase 5 Anonymous Chat, Gift Preferences & Notifications (26/30 done), Phase 6 Payments, API Docs/Swagger, Privacy & Deployment Prep (20/34 done) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`, `tests/swagger.test.ts` |
+| Developer | Completed            | Remaining | Owned Domains & Phases                                                                                                                                              | Exclusive Module Files (`server/src/` & `server/tests/`)                                                                                                                                                                                                           |
+| --------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Mahi**  | 100 (Phases 1, 2, 4) | **5**     | Phase 6 Auth/Draw/Assignment Integration & Security (5)                                                                                                             | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
+| **Meazi** | 51 (Phase 3)         | **13**    | Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                                                                                           | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
+| **Keri**  | 0                    | **64**    | Phase 5 Anonymous Chat, Gift Preferences & Notifications (30), Phase 6 Payments, API Docs/Swagger, Chat/Notif/Payment Integration, Privacy Review & Deployment (34) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
 
 ### Merge Conflict Prevention Rules
 
@@ -92,7 +65,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [x] Configure pooled database connection. _(Done by Mahi)_
 - [x] Configure direct database connection for migrations. _(Done by Mahi)_
 - [x] Create initial Prisma schema. _(Done by Mahi)_
-- [ ] **[Mahi]** Create initial database migration.
+- [x] **[Mahi]** Create initial database migration.
 - [x] Verify Prisma can connect to Supabase. _(Done by Mahi)_
 
 ### Express foundation
@@ -121,7 +94,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [x] Verify linting. _(Done by Mahi)_
 - [x] Verify production build. _(Done by Mahi)_
 - [x] Document setup instructions. _(Done by Mahi)_
-- [ ] **[Mahi]** Complete Phase 1 review.
+- [x] **[Mahi]** Complete Phase 1 review.
 
 ---
 
@@ -129,40 +102,40 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### User registration and authentication
 
-- [ ] **[Mahi]** Design User database model.
-- [ ] **[Mahi]** Implement user registration.
-- [ ] **[Mahi]** Validate registration data.
-- [ ] **[Mahi]** Implement email uniqueness validation.
-- [ ] **[Mahi]** Implement password hashing using bcrypt.
-- [ ] **[Mahi]** Implement user login.
-- [ ] **[Mahi]** Implement credential verification.
-- [ ] **[Mahi]** Implement JWT access tokens.
-- [ ] **[Mahi]** Implement refresh token management.
-- [ ] **[Mahi]** Implement token rotation and revocation.
-- [ ] **[Mahi]** Implement logout.
-- [ ] **[Mahi]** Implement authentication middleware.
+- [x] **[Mahi]** Design User database model.
+- [x] **[Mahi]** Implement user registration.
+- [x] **[Mahi]** Validate registration data.
+- [x] **[Mahi]** Implement email uniqueness validation.
+- [x] **[Mahi]** Implement password hashing using bcrypt.
+- [x] **[Mahi]** Implement user login.
+- [x] **[Mahi]** Implement credential verification.
+- [x] **[Mahi]** Implement JWT access tokens.
+- [x] **[Mahi]** Implement refresh token management.
+- [x] **[Mahi]** Implement token rotation and revocation.
+- [x] **[Mahi]** Implement logout.
+- [x] **[Mahi]** Implement authentication middleware.
 
 ### Email verification and password recovery
 
-- [ ] **[Mahi]** Configure email service provider.
-- [ ] **[Mahi]** Implement verification token generation.
-- [ ] **[Mahi]** Implement verification email.
-- [ ] **[Mahi]** Implement email verification endpoint.
-- [ ] **[Mahi]** Implement token expiration.
-- [ ] **[Mahi]** Implement forgot password.
-- [ ] **[Mahi]** Implement password reset.
-- [ ] **[Mahi]** Implement secure reset token handling.
+- [x] **[Mahi]** Configure email service provider.
+- [x] **[Mahi]** Implement verification token generation.
+- [x] **[Mahi]** Implement verification email.
+- [x] **[Mahi]** Implement email verification endpoint.
+- [x] **[Mahi]** Implement token expiration.
+- [x] **[Mahi]** Implement forgot password.
+- [x] **[Mahi]** Implement password reset.
+- [x] **[Mahi]** Implement secure reset token handling.
 
 ### User profiles and permissions
 
-- [ ] **[Mahi]** Implement current user endpoint.
-- [ ] **[Mahi]** Implement profile updates.
-- [ ] **[Mahi]** Implement password changes.
-- [ ] **[Mahi]** Implement profile picture support if required.
-- [ ] **[Mahi]** Implement user roles.
-- [ ] **[Mahi]** Implement authorization middleware.
-- [ ] **[Mahi]** Test authentication and authorization.
-- [ ] **[Mahi]** Complete Phase 2 review.
+- [x] **[Mahi]** Implement current user endpoint.
+- [x] **[Mahi]** Implement profile updates.
+- [x] **[Mahi]** Implement password changes.
+- [x] **[Mahi]** Implement profile picture support if required.
+- [x] **[Mahi]** Implement user roles.
+- [x] **[Mahi]** Implement authorization middleware.
+- [x] **[Mahi]** Test authentication and authorization.
+- [x] **[Mahi]** Complete Phase 2 review.
 
 ---
 
@@ -170,66 +143,66 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Database and group management
 
-- [ ] **[Meazi]** Design Group database model.
-- [ ] **[Meazi]** Design GroupMembership database model.
-- [ ] **[Meazi]** Implement group creation.
-- [ ] **[Meazi]** Implement group retrieval.
-- [ ] **[Meazi]** Implement user's group listing.
-- [ ] **[Meazi]** Implement group updates.
-- [ ] **[Meazi]** Implement group deletion or archiving.
-- [ ] **[Meazi]** Implement group settings.
-- [ ] **[Meazi]** Implement group administrator permissions.
-- [ ] **[Meazi]** Implement group statuses.
-- [ ] **[Meazi]** Implement group dates and deadlines.
-- [ ] **[Meazi]** Implement gift budget configuration.
-- [ ] **[Meazi]** Implement participation fee configuration.
-- [ ] **[Meazi]** Implement group visibility.
+- [x] **[Meazi]** Design Group database model.
+- [x] **[Meazi]** Design GroupMembership database model.
+- [x] **[Meazi]** Implement group creation.
+- [x] **[Meazi]** Implement group retrieval.
+- [x] **[Meazi]** Implement user's group listing.
+- [x] **[Meazi]** Implement group updates.
+- [x] **[Meazi]** Implement group deletion or archiving.
+- [x] **[Meazi]** Implement group settings.
+- [x] **[Meazi]** Implement group administrator permissions.
+- [x] **[Meazi]** Implement group statuses.
+- [x] **[Meazi]** Implement group dates and deadlines.
+- [x] **[Meazi]** Implement gift budget configuration.
+- [x] **[Meazi]** Implement participation fee configuration.
+- [x] **[Meazi]** Implement group visibility.
 
 ### Participant management
 
-- [ ] **[Meazi]** Design Participant database model.
-- [ ] **[Meazi]** Implement participant registration.
-- [ ] **[Meazi]** Implement individual participant creation.
-- [ ] **[Meazi]** Implement participant updates.
-- [ ] **[Meazi]** Implement participant removal.
-- [ ] **[Meazi]** Implement participant listing.
-- [ ] **[Meazi]** Implement participant search.
-- [ ] **[Meazi]** Implement participant filtering.
-- [ ] **[Meazi]** Implement participant sorting.
-- [ ] **[Meazi]** Validate unique participant IDs per group.
-- [ ] **[Meazi]** Implement registration status.
-- [ ] **[Meazi]** Implement payment status.
+- [x] **[Meazi]** Design Participant database model.
+- [x] **[Meazi]** Implement participant registration.
+- [x] **[Meazi]** Implement individual participant creation.
+- [x] **[Meazi]** Implement participant updates.
+- [x] **[Meazi]** Implement participant removal.
+- [x] **[Meazi]** Implement participant listing.
+- [x] **[Meazi]** Implement participant search.
+- [x] **[Meazi]** Implement participant filtering.
+- [x] **[Meazi]** Implement participant sorting.
+- [x] **[Meazi]** Validate unique participant IDs per group.
+- [x] **[Meazi]** Implement registration status.
+- [x] **[Meazi]** Implement payment status.
 
 ### Bulk imports
 
-- [ ] **[Meazi]** Implement CSV upload.
-- [ ] **[Meazi]** Implement Excel upload.
-- [ ] **[Meazi]** Validate uploaded file type.
-- [ ] **[Meazi]** Validate uploaded file size.
-- [ ] **[Meazi]** Parse uploaded files.
-- [ ] **[Meazi]** Validate required columns.
-- [ ] **[Meazi]** Validate participant records.
-- [ ] **[Meazi]** Detect duplicates within uploaded files.
-- [ ] **[Meazi]** Detect duplicates in existing groups.
-- [ ] **[Meazi]** Return import preview.
-- [ ] **[Meazi]** Implement confirmed bulk import.
-- [ ] **[Meazi]** Return import summary.
+- [x] **[Meazi]** Implement CSV upload.
+- [x] **[Meazi]** Implement Excel upload.
+- [x] **[Meazi]** Validate uploaded file type.
+- [x] **[Meazi]** Validate uploaded file size.
+- [x] **[Meazi]** Parse uploaded files.
+- [x] **[Meazi]** Validate required columns.
+- [x] **[Meazi]** Validate participant records.
+- [x] **[Meazi]** Detect duplicates within uploaded files.
+- [x] **[Meazi]** Detect duplicates in existing groups.
+- [x] **[Meazi]** Return import preview.
+- [x] **[Meazi]** Implement confirmed bulk import.
+- [x] **[Meazi]** Return import summary.
 
 ### Invitations
 
-- [ ] **[Meazi]** Design Invitation database model.
-- [ ] **[Meazi]** Generate unique invitation codes.
-- [ ] **[Meazi]** Generate invitation links.
-- [ ] **[Meazi]** Implement invitation creation.
-- [ ] **[Meazi]** Implement invitation listing.
-- [ ] **[Meazi]** Implement invitation validation.
-- [ ] **[Meazi]** Implement invitation acceptance.
-- [ ] **[Meazi]** Implement invitation decline.
-- [ ] **[Meazi]** Implement invitation revocation.
-- [ ] **[Meazi]** Implement invitation expiration.
-- [ ] **[Meazi]** Prevent duplicate memberships.
-- [ ] **[Meazi]** Test invitation permissions.
-- [ ] **[Meazi]** Complete Phase 3 review.
+- [x] **[Meazi]** Design Invitation database model.
+- [x] **[Meazi]** Generate unique invitation codes.
+- [x] **[Meazi]** Generate invitation links.
+- [x] **[Meazi]** Implement invitation creation.
+- [x] **[Meazi]** Implement invitation listing.
+- [x] **[Meazi]** Implement invitation validation.
+- [x] **[Meazi]** Implement invitation acceptance.
+- [x] **[Meazi]** Implement invitation decline.
+- [x] **[Meazi]** Implement invitation revocation.
+- [x] **[Meazi]** Implement invitation expiration.
+- [x] **[Meazi]** Prevent duplicate memberships.
+- [x] **[Meazi]** Test invitation permissions.
+- [x] **[Meazi]** Complete Phase 3 review.
 
 ---
 
@@ -237,40 +210,40 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Draw management
 
-- [ ] **[Mahi]** Design Draw database model.
-- [ ] **[Mahi]** Design Assignment database model.
-- [ ] **[Mahi]** Implement draw eligibility validation.
-- [ ] **[Mahi]** Validate administrator permissions.
-- [ ] **[Mahi]** Validate registration status.
-- [ ] **[Mahi]** Validate minimum participant count.
-- [ ] **[Mahi]** Prevent duplicate draw execution.
+- [x] **[Mahi]** Design Draw database model.
+- [x] **[Mahi]** Design Assignment database model.
+- [x] **[Mahi]** Implement draw eligibility validation.
+- [x] **[Mahi]** Validate administrator permissions.
+- [x] **[Mahi]** Validate registration status.
+- [x] **[Mahi]** Validate minimum participant count.
+- [x] **[Mahi]** Prevent duplicate draw execution.
 
 ### Matching algorithm
 
-- [ ] **[Mahi]** Implement randomized matching algorithm.
-- [ ] **[Mahi]** Prevent self-assignment.
-- [ ] **[Mahi]** Ensure every participant gives exactly once.
-- [ ] **[Mahi]** Ensure every participant receives exactly once.
-- [ ] **[Mahi]** Maximize male/female cross-gender matches where mathematically possible.
-- [ ] **[Mahi]** Support same-gender matches when necessary.
-- [ ] **[Mahi]** Handle non-binary and undisclosed gender categories without assumptions.
-- [ ] **[Mahi]** Implement randomized tie-breaking.
-- [ ] **[Mahi]** Write algorithm unit tests.
-- [ ] **[Mahi]** Test edge cases and impossible configurations.
+- [x] **[Mahi]** Implement randomized matching algorithm.
+- [x] **[Mahi]** Prevent self-assignment.
+- [x] **[Mahi]** Ensure every participant gives exactly once.
+- [x] **[Mahi]** Ensure every participant receives exactly once.
+- [x] **[Mahi]** Maximize male/female cross-gender matches where mathematically possible.
+- [x] **[Mahi]** Support same-gender matches when necessary.
+- [x] **[Mahi]** Handle non-binary and undisclosed gender categories without assumptions.
+- [x] **[Mahi]** Implement randomized tie-breaking.
+- [x] **[Mahi]** Write algorithm unit tests.
+- [x] **[Mahi]** Test edge cases and impossible configurations.
 
 ### Assignment storage and privacy
 
-- [ ] **[Mahi]** Persist assignments transactionally.
-- [ ] **[Mahi]** Enforce unique giver per draw.
-- [ ] **[Mahi]** Enforce unique recipient per draw.
-- [ ] **[Mahi]** Implement draw completion status.
-- [ ] **[Mahi]** Implement personal assignment retrieval.
-- [ ] **[Mahi]** Prevent participants from retrieving other assignments.
-- [ ] **[Mahi]** Prevent general endpoints from exposing assignments.
-- [ ] **[Mahi]** Restrict administrative assignment access.
-- [ ] **[Mahi]** Implement assignment reveal timing.
-- [ ] **[Mahi]** Implement draw history.
-- [ ] **[Mahi]** Complete Phase 4 review.
+- [x] **[Mahi]** Persist assignments transactionally.
+- [x] **[Mahi]** Enforce unique giver per draw.
+- [x] **[Mahi]** Enforce unique recipient per draw.
+- [x] **[Mahi]** Implement draw completion status.
+- [x] **[Mahi]** Implement personal assignment retrieval.
+- [x] **[Mahi]** Prevent participants from retrieving other assignments.
+- [x] **[Mahi]** Prevent general endpoints from exposing assignments.
+- [x] **[Mahi]** Restrict administrative assignment access.
+- [x] **[Mahi]** Implement assignment reveal timing.
+- [x] **[Mahi]** Implement draw history.
+- [x] **[Mahi]** Complete Phase 4 review.
 
 ---
 
@@ -387,15 +360,14 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ## CURRENT STATUS
 
-- **Current phase:** Phases 1–6 (Mahi: Phase 1 review & migration pending; Keri: 46 / 64 independent tasks completed with 25/25 Vitest tests passing)
-- **Completed phases:** 0/6 (vertical slices by Keri ready to connect to Prisma once Phase 2–4 models land)
-- **Overall status:** In progress (88 / 233 tasks completed: Mahi 42, Keri 46; 145 remaining: Mahi 63, Meazi 64, Keri 18)
-- **Last updated:** 2026-12-14
+- **Current phase:** Phases 1, 2, 3 & 4 merged and verified (`20261215074935_participants_columns_to_text` latest migration on Supabase) — Ready for Phase 5 (Keri) & Phase 6
+- **Completed phases:** 4/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28)
+- **Overall status:** In progress (151 / 233 tasks completed: Mahi 100, Meazi 51; 82 remaining: Mahi 5, Meazi 13, Keri 64)
+- **Last updated:** 2026-12-15
 
 ## BLOCKERS
 
-1. **Initial Prisma migration & Phase 1 review pending:** Supabase connection is now configured and verified by Mahi; run `npm run prisma:migrate -- --name init` (or apply alongside Phase 2 `User` model) and complete Phase 1 review before merging Phase 2.
-2. **Schema & Auth Dependencies for Keri's Remaining 18 Tasks:** Keri's Phase 5–6 Prisma models (`GiftPreference`, `Conversation`, `Message`, `Notification`, `Payment`) are drafted in `prisma/keri.phase5-6.prisma.draft`. Merging them into `prisma/schema.prisma`, swapping `requireKeriAuth` to Mahi's `auth.middleware.ts`, and connecting Prisma repositories / live frontend integration await Mahi (Phases 2 & 4) and Meazi (Phase 3).
+- **Swagger/OpenAPI documentation:** Scheduled for Phase 6 under Keri; Phases 1–4 endpoints are documented in `server/README.md` and `server/postman/`.
 
 ## ARCHITECTURAL DECISIONS
 
@@ -409,7 +381,13 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 4. **Express 5 Application/Server Separation:** Separated `src/app.ts` (`createApp` + `app`) from `src/server.ts` (env validation, database connection, HTTP server startup, and `SIGINT`/`SIGTERM` graceful shutdown) so Supertest can exercise the Express app without binding a port or requiring a live database.
 5. **Security & Error Handling:** Configured Helmet, CORS restricted to `FRONTEND_URL`, `1mb` JSON/URL-encoded body size limits, Zod env validation that rejects placeholder database URLs, and centralized error handling that maps `AppError`, `ZodError`, malformed JSON, and Prisma errors while redacting connection strings and suppressing stack traces in production.
 6. **Merge-Friendly Vertical Slice Division (Mahi / Meazi / Keri):** Remaining tasks are divided by self-contained domain modules so each developer works in dedicated route/controller/service/validator/test files with minimal shared-file overlap.
-7. **Keri Phase 5–6 Independent Slices & Direct Node.js Production Packaging:**
-   - **Repository pattern + `keri-context.middleware.ts`:** Chat, Gift Preferences, Notifications, and Payments define clean repository interfaces (with in-memory adapters for immediate Vitest/Supertest runs) and `requireKeriAuth` (defers to `req.user` once Mahi's auth middleware runs upstream), allowing full REST + Socket.IO verification before Mahi/Meazi merge Phases 2–4.
-   - **Privacy enforcement:** Recipient chat and notification views project `"Your Secret Santa"` and strip giver IDs/names across both REST endpoints and role-targeted Socket.IO user rooms (`user:<id>`).
-   - **Direct Node.js deployment (`docs/deployment.md`):** Build and run directly via `npm ci && npm run prisma:generate && npm run build` and `npm start` on any Node.js hosting platform.
+7. **Phase 2 Authentication & Token Security:**
+   - **Email-verification policy (`REQUIRE_EMAIL_VERIFICATION=true`):** Unverified accounts are rejected at login (`403`) only after password verification succeeds, preventing account enumeration.
+   - **HTTP-only Refresh Cookies + Double-Submit CSRF:** Refresh tokens are delivered via `HttpOnly` `refresh_token` cookies scoped to `/api/v1/auth` alongside a readable `csrf_token` cookie; `/refresh` and `/logout` verify `Origin`/`Referer` against `FRONTEND_URL` and validate `X-CSRF-Token` via `crypto.timingSafeEqual`.
+   - **Hashed Token Storage & Reuse Detection:** Refresh, email-verification, and password-reset tokens are generated with `crypto.randomBytes` and stored strictly as SHA-256 hashes; refresh rotation uses atomic `updateMany(..., where: { revokedAt: null })` and revokes all active user sessions if a revoked token is replayed.
+   - **Reusable Email Provider Interface:** `EmailService` uses Nodemailer SMTP in production (`EMAIL_PROVIDER=smtp`), Brevo HTTPS API (`EMAIL_PROVIDER=brevo`), and a non-token-logging `DevConsoleEmailProvider` in development (`delivered: false`, never claiming fake delivery).
+8. **Phase 4 Weighted Bipartite Matching, Privacy & Phase 3 Decoupling:**
+   - **Matching Engine (`src/services/matching.service.ts`):** Uses Fisher-Yates pre-shuffling + $O(N^3)$ Hungarian minimum-cost matching with sub-tier random tie-breaking so self-assignments are forbidden, `male<->female` pairs are maximized mathematically, same-gender pairs act as configurable fallback, and `non_binary`/`other`/`undisclosed` are weighted neutrally without binary assumptions.
+   - **Database Uniqueness & Transactional Persistence:** `Draw.groupId` is unique to prevent duplicate/concurrent draws, and `Assignment` enforces `@@unique([drawId, giverParticipantId])` and `@@unique([drawId, recipientParticipantId])` inside `prisma.$transaction`.
+   - **Strict Assignment Privacy & Reveal Timing:** No endpoint lists all assignments (even for group admins). Personal retrieval (`GET /my-assignment`) filters strictly by `giverUserId = req.user.id` and withholds recipient details until `revealAt` has passed and `POST /my-assignment/reveal` is executed.
+   - **Phase 3 Merge Boundary (`DrawContextProvider`):** Phase 4 decouples `Group`/`Participant` lookups via `DrawContextProvider` (`src/services/draw-context.service.ts`) so Phase 4 models and migrations live cleanly in Supabase before Meazi merges Phase 3.

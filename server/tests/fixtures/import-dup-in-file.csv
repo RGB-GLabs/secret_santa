@@ -1,0 +1,5 @@
+firstName,lastName,email,phone,gender
+Unique,Person,unique@test.com,+251911000020,MALE
+Duplicate,One,dup@test.com,+251911000021,FEMALE
+Duplicate,Two,dup@test.com,+251911000022,FEMALE
+Another,Unique,another@test.com,,MALE
