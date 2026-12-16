@@ -155,7 +155,7 @@ class PrismaDrawContextProvider implements DrawContextProvider {
       status: mapGroupStatus(group.status),
       paymentRequired,
       exchangeDate: group.revealDate ?? group.drawDate ?? group.createdAt,
-      drawDate: group.drawDate ?? group.createdAt,
+      drawDate: group.drawDate,
       revealAt: group.revealDate,
       participants: mappedParticipants,
     };

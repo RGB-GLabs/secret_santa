@@ -45,7 +45,7 @@ export interface DrawGroupContext {
   status: GroupStatusValue;
   paymentRequired: boolean;
   exchangeDate: Date;
-  drawDate: Date;
+  drawDate: Date | null;
   revealAt: Date | null;
   participants: DrawParticipant[];
 }
@@ -62,6 +62,7 @@ export interface DrawWarning {
   code:
     | "already_drawn"
     | "group_in_draft"
+    | "draw_date_not_reached"
     | "insufficient_participants"
     | "recommended_minimum"
     | "pending_registrations"

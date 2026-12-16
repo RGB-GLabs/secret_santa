@@ -140,6 +140,14 @@ export function assessDrawReadiness(
     });
   }
 
+  if (group.drawDate && new Date() < group.drawDate) {
+    warnings.push({
+      code: "draw_date_not_reached",
+      severity: "blocker",
+      message: `Draw cannot be executed before the scheduled draw date (${group.drawDate.toISOString()}).`,
+    });
+  }
+
   if (eligible.length < 2) {
     warnings.push({
       code: "insufficient_participants",
@@ -264,7 +272,7 @@ export async function executeGroupDraw(
 
   const crossGenderMatches = matches.filter((m) => m.isCrossGender).length;
   const sameGenderMatches = matches.length - crossGenderMatches;
-  const revealAt = options?.revealAt !== undefined ? options.revealAt : group.revealAt;
+  const revealAt = options?.revealAt ?? group.revealAt;
 
   try {
     const createdDraw = await prisma.$transaction(async (tx) => {
