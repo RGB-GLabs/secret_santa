@@ -51,6 +51,12 @@ model User {
   givenAssignments    Assignment[] @relation("AssignmentGiverUser")
   receivedAssignments Assignment[] @relation("AssignmentRecipientUser")
 
+  // Phase 5 relations (Keri)
+  giftPreference         GiftPreference?
+  giverConversations     Conversation[]  @relation("GiverConversations")
+  recipientConversations Conversation[]  @relation("RecipientConversations")
+  notifications          Notification[]
+
   @@index([isActive])
   @@map("users")
 }
@@ -148,6 +154,10 @@ model Group {
   memberships  GroupMembership[]
   participants Participant[]
   invitations  Invitation[]
+
+  // Phase 5 relations (Keri)
+  conversations Conversation[]
+  notifications Notification[]
 
   @@map("groups")
 }
@@ -262,10 +272,106 @@ model Assignment {
   giverUser     User? @relation("AssignmentGiverUser", fields: [giverUserId], references: [id], onDelete: SetNull)
   recipientUser User? @relation("AssignmentRecipientUser", fields: [recipientUserId], references: [id], onDelete: SetNull)
 
+  // Phase 5 relations (Keri)
+  conversation Conversation?
+
   @@unique([drawId, giverParticipantId])
   @@unique([drawId, recipientParticipantId])
   @@index([drawId])
   @@index([groupId, giverUserId])
   @@index([giverUserId])
   @@map("assignments")
+}
+
+// --- Phase 5: Anonymous Chat, Gift Preferences & Notifications (Keri) ---
+
+enum ChatSenderRole {
+  GIVER
+  RECIPIENT
+}
+
+enum NotificationType {
+  GROUP_INVITATION
+  GROUP_JOINED
+  DEADLINE_APPROACHING
+  DRAW_COMPLETE
+  ASSIGNMENT_READY
+  NEW_MESSAGE
+  PAYMENT_SUBMITTED
+  PAYMENT_VERIFIED
+  PAYMENT_REJECTED
+  EXCHANGE_APPROACHING
+}
+
+model GiftPreference {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @unique @map("user_id") @db.Uuid
+  favoriteColors     String[] @default([]) @map("favorite_colors")
+  hobbies            String   @default("")
+  favoriteCategories String[] @default([]) @map("favorite_categories")
+  loveToReceive      String   @default("") @map("love_to_receive")
+  avoidReceiving     String   @default("") @map("avoid_receiving")
+  dietaryNotes       String   @default("") @map("dietary_notes")
+  additionalNotes    String   @default("") @map("additional_notes")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("gift_preferences")
+}
+
+model Conversation {
+  id              String   @id @default(uuid()) @db.Uuid
+  groupId         String   @map("group_id") @db.Uuid
+  assignmentId    String   @unique @map("assignment_id") @db.Uuid
+  giverUserId     String   @map("giver_user_id") @db.Uuid
+  recipientUserId String   @map("recipient_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  group      Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  giver      User       @relation("GiverConversations", fields: [giverUserId], references: [id], onDelete: Cascade)
+  recipient  User       @relation("RecipientConversations", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  messages   Message[]
+
+  @@index([groupId])
+  @@index([giverUserId])
+  @@index([recipientUserId])
+  @@map("conversations")
+}
+
+model Message {
+  id              String         @id @default(uuid()) @db.Uuid
+  conversationId  String         @map("conversation_id") @db.Uuid
+  senderRole      ChatSenderRole @map("sender_role")
+  body            String
+  readByGiver     Boolean        @default(false) @map("read_by_giver")
+  readByRecipient Boolean        @default(false) @map("read_by_recipient")
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  groupId   String?          @map("group_id") @db.Uuid
+  type      NotificationType
+  title     String
+  message   String
+  actionUrl String?          @map("action_url")
+  read      Boolean          @default(false)
+  emailSent Boolean          @default(false) @map("email_sent")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@index([userId, read, createdAt])
+  @@map("notifications")
 }

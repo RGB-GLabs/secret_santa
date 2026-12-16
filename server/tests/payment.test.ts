@@ -1,37 +1,70 @@
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { signAccessToken } from "../src/utils/jwt.js";
+import type { createInMemoryPrismaStore } from "./helpers/mock-prisma.js";
+
+const mockStore = vi.hoisted(() => ({
+  instance: null as ReturnType<typeof createInMemoryPrismaStore> | null,
+}));
+
+vi.mock("../src/config/database.js", async () => {
+  const { createInMemoryPrismaStore } = await import("./helpers/mock-prisma.js");
+  const store = createInMemoryPrismaStore();
+  mockStore.instance = store;
+  return {
+    prisma: store.client,
+    connectDatabase: vi.fn(),
+    disconnectDatabase: vi.fn(),
+    checkDatabaseConnection: vi.fn().mockResolvedValue(true),
+  };
+});
+
 import { app } from "../src/app.js";
-import { signActorToken } from "../src/middleware/keri-context.middleware.js";
-import { defaultNotificationRepo } from "../src/services/notification.service.js";
 import {
   PayoProviderAdapter,
   defaultPaymentRepo,
 } from "../src/services/payment.service.js";
 
 describe("Payments API & Verification Rules (Keri — Phase 6)", () => {
-  const adminToken = signActorToken({
-    id: "usr-admin",
-    email: "admin@example.com",
-    role: "admin",
-  });
-  const memberToken = signActorToken({
-    id: "usr-member",
-    email: "member@example.com",
-    role: "participant",
-  });
-  const otherToken = signActorToken({
-    id: "usr-other",
-    email: "other@example.com",
-    role: "participant",
-  });
+  const adminId = "91919191-9191-4191-8191-919191919191";
+  const memberId = "92929292-9292-4292-8292-929292929292";
+  const otherId = "93939393-9393-4393-8393-939393939393";
+  const groupId = "94949494-9494-4494-8494-949494949494";
+
+  const adminToken = signAccessToken(adminId, "ADMIN");
+  const memberToken = signAccessToken(memberId, "USER");
+  const otherToken = signAccessToken(otherId, "USER");
 
   beforeEach(() => {
+    const store = mockStore.instance!;
+    store.reset();
     defaultPaymentRepo.clear();
-    defaultNotificationRepo.clear();
+
+    const now = new Date();
+    for (const [id, email, role] of [
+      [adminId, "admin@example.com", "ADMIN"],
+      [memberId, "member@example.com", "USER"],
+      [otherId, "other@example.com", "USER"],
+    ] as const) {
+      store.tables.users.set(id, {
+        id,
+        email,
+        passwordHash: "hash",
+        firstName: role,
+        lastName: "User",
+        profilePicture: null,
+        role,
+        isEmailVerified: true,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
     defaultPaymentRepo.seedGroup({
-      groupId: "grp-pay-1",
+      groupId,
       groupName: "Office Exchange",
-      ownerUserId: "usr-admin",
+      ownerUserId: adminId,
       paymentRequired: true,
     });
   });
@@ -44,11 +77,11 @@ describe("Payments API & Verification Rules (Keri — Phase 6)", () => {
   it("prevents unverified payment approval and enforces submit -> reject/approve workflow", async () => {
     // Admin creates record
     const created = await request(app)
-      .post("/api/v1/payments/groups/grp-pay-1")
+      .post(`/api/v1/payments/groups/${groupId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({
         participantId: "prt-1",
-        userId: "usr-member",
+        userId: memberId,
         amount: 50,
       });
     expect(created.status).toBe(201);
@@ -56,24 +89,24 @@ describe("Payments API & Verification Rules (Keri — Phase 6)", () => {
 
     // Duplicate record blocked
     const dup = await request(app)
-      .post("/api/v1/payments/groups/grp-pay-1")
+      .post(`/api/v1/payments/groups/${groupId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({
         participantId: "prt-1",
-        userId: "usr-member",
+        userId: memberId,
         amount: 50,
       });
     expect(dup.status).toBe(409);
 
     // Cannot approve an UNPAID record before submission
     const prematureApprove = await request(app)
-      .post(`/api/v1/payments/groups/grp-pay-1/${paymentId}/approve`)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/approve`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(prematureApprove.status).toBe(400);
 
     // Invalid receipt MIME rejected
     const badReceipt = await request(app)
-      .post(`/api/v1/payments/groups/grp-pay-1/${paymentId}/submit`)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
       .set("Authorization", `Bearer ${memberToken}`)
       .send({
         transactionReference: "PAYO-12345",
@@ -83,14 +116,14 @@ describe("Payments API & Verification Rules (Keri — Phase 6)", () => {
 
     // Other user cannot submit on behalf of member
     const wrongUserSubmit = await request(app)
-      .post(`/api/v1/payments/groups/grp-pay-1/${paymentId}/submit`)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
       .set("Authorization", `Bearer ${otherToken}`)
       .send({ transactionReference: "PAYO-12345" });
     expect(wrongUserSubmit.status).toBe(403);
 
     // Member submits valid Payo receipt
     const submitted = await request(app)
-      .post(`/api/v1/payments/groups/grp-pay-1/${paymentId}/submit`)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
       .set("Authorization", `Bearer ${memberToken}`)
       .send({
         transactionReference: "PAYO-998877",
@@ -104,13 +137,13 @@ describe("Payments API & Verification Rules (Keri — Phase 6)", () => {
 
     // Non-admin cannot view group summary or approve
     const forbiddenSummary = await request(app)
-      .get("/api/v1/payments/groups/grp-pay-1/summary")
+      .get(`/api/v1/payments/groups/${groupId}/summary`)
       .set("Authorization", `Bearer ${memberToken}`);
     expect(forbiddenSummary.status).toBe(403);
 
     // Admin rejects with reason
     const rejected = await request(app)
-      .post(`/api/v1/payments/groups/grp-pay-1/${paymentId}/reject`)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/reject`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ reason: "Blurry screenshot" });
     expect(rejected.status).toBe(200);
@@ -119,25 +152,25 @@ describe("Payments API & Verification Rules (Keri — Phase 6)", () => {
 
     // Cannot approve a REJECTED record until resubmitted
     const approveRejected = await request(app)
-      .post(`/api/v1/payments/groups/grp-pay-1/${paymentId}/approve`)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/approve`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(approveRejected.status).toBe(400);
 
     // Member resubmits & admin approves
     await request(app)
-      .post(`/api/v1/payments/groups/grp-pay-1/${paymentId}/submit`)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
       .set("Authorization", `Bearer ${memberToken}`)
       .send({ transactionReference: "PAYO-998878" });
 
     const approved = await request(app)
-      .post(`/api/v1/payments/groups/grp-pay-1/${paymentId}/approve`)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/approve`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(approved.status).toBe(200);
     expect(approved.body.data.payment.status).toBe("VERIFIED");
 
     // Summary & history reflect verified 50 ETB
     const summary = await request(app)
-      .get("/api/v1/payments/groups/grp-pay-1/summary")
+      .get(`/api/v1/payments/groups/${groupId}/summary`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(summary.status).toBe(200);
     expect(summary.body.data.summary).toMatchObject({

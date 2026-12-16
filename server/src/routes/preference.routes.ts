@@ -5,11 +5,11 @@ import {
   getRecipientPreferencesController,
   updateMyPreferencesController,
 } from "../controllers/preference.controller.js";
-import { requireKeriAuth } from "../middleware/keri-context.middleware.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 
 const preferenceRouter = Router();
 
-preferenceRouter.use(requireKeriAuth);
+preferenceRouter.use(authenticate);
 
 preferenceRouter.get("/me", getMyPreferencesController);
 preferenceRouter.post("/me", createMyPreferencesController);

@@ -1,10 +1,13 @@
 import crypto from "node:crypto";
 import {
+  type ChatSenderRole,
   type DrawStatus,
   type Gender,
   type GroupStatus,
   type GroupVisibility,
+  type InvitationStatus,
   type MemberRole,
+  type NotificationType,
   Prisma,
   type UserRole,
 } from "../../src/generated/prisma/client.js";
@@ -123,6 +126,66 @@ export interface MockParticipantRow {
   updatedAt: Date;
 }
 
+export interface MockGiftPreferenceRow {
+  id: string;
+  userId: string;
+  favoriteColors: string[];
+  hobbies: string;
+  favoriteCategories: string[];
+  loveToReceive: string;
+  avoidReceiving: string;
+  dietaryNotes: string;
+  additionalNotes: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockConversationRow {
+  id: string;
+  groupId: string;
+  assignmentId: string;
+  giverUserId: string;
+  recipientUserId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockMessageRow {
+  id: string;
+  conversationId: string;
+  senderRole: ChatSenderRole;
+  body: string;
+  readByGiver: boolean;
+  readByRecipient: boolean;
+  createdAt: Date;
+}
+
+export interface MockNotificationRow {
+  id: string;
+  userId: string;
+  groupId: string | null;
+  type: NotificationType;
+  title: string;
+  message: string;
+  actionUrl: string | null;
+  read: boolean;
+  emailSent: boolean;
+  createdAt: Date;
+}
+
+export interface MockInvitationRow {
+  id: string;
+  groupId: string;
+  invitedByUserId: string;
+  code: string;
+  email: string | null;
+  status: InvitationStatus;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 function pickFields<T extends Record<string, unknown>>(
   row: T,
   select?: Record<string, boolean>,
@@ -149,6 +212,11 @@ export function createInMemoryPrismaStore() {
   const groups = new Map<string, MockGroupRow>();
   const groupMemberships = new Map<string, MockGroupMembershipRow>();
   const participants = new Map<string, MockParticipantRow>();
+  const giftPreferences = new Map<string, MockGiftPreferenceRow>();
+  const conversations = new Map<string, MockConversationRow>();
+  const messages = new Map<string, MockMessageRow>();
+  const notifications = new Map<string, MockNotificationRow>();
+  const invitations = new Map<string, MockInvitationRow>();
 
   const reset = () => {
     users.clear();
@@ -160,6 +228,48 @@ export function createInMemoryPrismaStore() {
     groups.clear();
     groupMemberships.clear();
     participants.clear();
+    giftPreferences.clear();
+    conversations.clear();
+    messages.clear();
+    notifications.clear();
+    invitations.clear();
+  };
+
+  const enrichConversation = (
+    row: MockConversationRow,
+    include?: {
+      group?: { select?: Record<string, boolean> };
+      assignment?: { select?: Record<string, boolean> };
+      giver?: { select?: Record<string, boolean> };
+      recipient?: { select?: Record<string, boolean> };
+    },
+  ) => {
+    const out: Record<string, unknown> = { ...row };
+    if (include?.group) {
+      const grp = groups.get(row.groupId);
+      out.group = grp
+        ? pickFields(grp as unknown as Record<string, unknown>, include.group.select)
+        : { name: "Secret Santa Group" };
+    }
+    if (include?.assignment) {
+      const asg = assignments.get(row.assignmentId);
+      out.assignment = asg
+        ? pickFields(asg as unknown as Record<string, unknown>, include.assignment.select)
+        : { recipientName: "Recipient" };
+    }
+    if (include?.giver) {
+      const giver = users.get(row.giverUserId);
+      out.giver = giver
+        ? pickFields(giver as unknown as Record<string, unknown>, include.giver.select)
+        : null;
+    }
+    if (include?.recipient) {
+      const recipient = users.get(row.recipientUserId);
+      out.recipient = recipient
+        ? pickFields(recipient as unknown as Record<string, unknown>, include.recipient.select)
+        : null;
+    }
+    return out;
   };
 
   const client = {
@@ -241,6 +351,21 @@ export function createInMemoryPrismaStore() {
         };
         users.set(updated.id, updated);
         return pickFields(updated as unknown as Record<string, unknown>, select);
+      },
+
+      findMany: async ({
+        where,
+        select,
+      }: {
+        where?: { id?: { in?: string[] } };
+        select?: Record<string, boolean>;
+      } = {}) => {
+        let rows = Array.from(users.values());
+        if (where?.id?.in) {
+          const allowed = new Set(where.id.in);
+          rows = rows.filter((u) => allowed.has(u.id));
+        }
+        return rows.map((u) => pickFields(u as unknown as Record<string, unknown>, select));
       },
     },
 
@@ -572,7 +697,12 @@ export function createInMemoryPrismaStore() {
         include,
         orderBy,
       }: {
-        where?: { giverUserId?: string; drawId?: string };
+        where?: {
+          giverUserId?: string;
+          drawId?: string;
+          groupId?: string;
+          OR?: Array<{ giverUserId?: string; recipientUserId?: string }>;
+        };
         include?: { draw?: { select?: Record<string, boolean> } };
         orderBy?: { createdAt?: "asc" | "desc" };
       }) => {
@@ -582,6 +712,18 @@ export function createInMemoryPrismaStore() {
         }
         if (where?.drawId !== undefined) {
           rows = rows.filter((a) => a.drawId === where.drawId);
+        }
+        if (where?.groupId !== undefined) {
+          rows = rows.filter((a) => a.groupId === where.groupId);
+        }
+        if (where?.OR) {
+          rows = rows.filter((a) =>
+            where.OR!.some(
+              (clause) =>
+                (clause.giverUserId !== undefined && a.giverUserId === clause.giverUserId) ||
+                (clause.recipientUserId !== undefined && a.recipientUserId === clause.recipientUserId),
+            ),
+          );
         }
         if (orderBy?.createdAt) {
           rows.sort((a, b) =>
@@ -704,6 +846,519 @@ export function createInMemoryPrismaStore() {
       },
     },
 
+    giftPreference: {
+      findUnique: async ({ where }: { where: { userId?: string; id?: string } }) => {
+        const found = where.id
+          ? giftPreferences.get(where.id)
+          : Array.from(giftPreferences.values()).find((p) => p.userId === where.userId);
+        return found ? { ...found, favoriteColors: [...found.favoriteColors], favoriteCategories: [...found.favoriteCategories] } : null;
+      },
+
+      create: async ({
+        data,
+      }: {
+        data: Omit<MockGiftPreferenceRow, "id" | "createdAt" | "updatedAt"> & { id?: string };
+      }) => {
+        const dup = Array.from(giftPreferences.values()).find((p) => p.userId === data.userId);
+        if (dup) {
+          throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+            code: "P2002",
+            clientVersion: "7.10.1",
+          });
+        }
+        const now = new Date();
+        const row: MockGiftPreferenceRow = {
+          id: data.id ?? crypto.randomUUID(),
+          userId: data.userId,
+          favoriteColors: [...(data.favoriteColors ?? [])],
+          hobbies: data.hobbies ?? "",
+          favoriteCategories: [...(data.favoriteCategories ?? [])],
+          loveToReceive: data.loveToReceive ?? "",
+          avoidReceiving: data.avoidReceiving ?? "",
+          dietaryNotes: data.dietaryNotes ?? "",
+          additionalNotes: data.additionalNotes ?? "",
+          createdAt: now,
+          updatedAt: now,
+        };
+        giftPreferences.set(row.id, row);
+        return { ...row };
+      },
+
+      upsert: async ({
+        where,
+        create,
+        update,
+      }: {
+        where: { userId: string };
+        create: Omit<MockGiftPreferenceRow, "id" | "createdAt" | "updatedAt">;
+        update: Partial<Omit<MockGiftPreferenceRow, "id" | "userId" | "createdAt" | "updatedAt">>;
+      }) => {
+        const existing = Array.from(giftPreferences.values()).find((p) => p.userId === where.userId);
+        if (!existing) {
+          const now = new Date();
+          const row: MockGiftPreferenceRow = {
+            id: crypto.randomUUID(),
+            userId: create.userId,
+            favoriteColors: [...(create.favoriteColors ?? [])],
+            hobbies: create.hobbies ?? "",
+            favoriteCategories: [...(create.favoriteCategories ?? [])],
+            loveToReceive: create.loveToReceive ?? "",
+            avoidReceiving: create.avoidReceiving ?? "",
+            dietaryNotes: create.dietaryNotes ?? "",
+            additionalNotes: create.additionalNotes ?? "",
+            createdAt: now,
+            updatedAt: now,
+          };
+          giftPreferences.set(row.id, row);
+          return { ...row };
+        }
+        const updated: MockGiftPreferenceRow = {
+          ...existing,
+          ...update,
+          favoriteColors: update.favoriteColors ? [...update.favoriteColors] : [...existing.favoriteColors],
+          favoriteCategories: update.favoriteCategories
+            ? [...update.favoriteCategories]
+            : [...existing.favoriteCategories],
+          updatedAt: new Date(),
+        };
+        giftPreferences.set(updated.id, updated);
+        return { ...updated };
+      },
+    },
+
+    conversation: {
+      findUnique: async ({
+        where,
+        include,
+      }: {
+        where: { id?: string; assignmentId?: string };
+        include?: Parameters<typeof enrichConversation>[1];
+      }) => {
+        const found = where.id
+          ? conversations.get(where.id)
+          : Array.from(conversations.values()).find((c) => c.assignmentId === where.assignmentId);
+        return found ? enrichConversation(found, include) : null;
+      },
+
+      findMany: async ({
+        where,
+        include,
+        orderBy,
+      }: {
+        where?: {
+          groupId?: string;
+          OR?: Array<{ giverUserId?: string; recipientUserId?: string }>;
+        };
+        include?: Parameters<typeof enrichConversation>[1];
+        orderBy?: { updatedAt?: "asc" | "desc" };
+      }) => {
+        let rows = Array.from(conversations.values());
+        if (where?.groupId !== undefined) {
+          rows = rows.filter((c) => c.groupId === where.groupId);
+        }
+        if (where?.OR) {
+          rows = rows.filter((c) =>
+            where.OR!.some(
+              (clause) =>
+                (clause.giverUserId !== undefined && c.giverUserId === clause.giverUserId) ||
+                (clause.recipientUserId !== undefined &&
+                  c.recipientUserId === clause.recipientUserId),
+            ),
+          );
+        }
+        if (orderBy?.updatedAt) {
+          rows.sort((a, b) =>
+            orderBy.updatedAt === "desc"
+              ? b.updatedAt.getTime() - a.updatedAt.getTime()
+              : a.updatedAt.getTime() - b.updatedAt.getTime(),
+          );
+        }
+        return rows.map((r) => enrichConversation(r, include));
+      },
+
+      upsert: async ({
+        where,
+        create,
+        update,
+        include,
+      }: {
+        where: { assignmentId: string };
+        create: Omit<MockConversationRow, "id" | "createdAt" | "updatedAt">;
+        update: Partial<MockConversationRow>;
+        include?: Parameters<typeof enrichConversation>[1];
+      }) => {
+        const existing = Array.from(conversations.values()).find(
+          (c) => c.assignmentId === where.assignmentId,
+        );
+        if (existing) {
+          const updated = { ...existing, ...update, updatedAt: update.updatedAt ?? existing.updatedAt };
+          conversations.set(updated.id, updated);
+          return enrichConversation(updated, include);
+        }
+        const now = new Date();
+        const row: MockConversationRow = {
+          id: crypto.randomUUID(),
+          groupId: create.groupId,
+          assignmentId: create.assignmentId,
+          giverUserId: create.giverUserId,
+          recipientUserId: create.recipientUserId,
+          createdAt: now,
+          updatedAt: now,
+        };
+        conversations.set(row.id, row);
+        return enrichConversation(row, include);
+      },
+
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<MockConversationRow>;
+      }) => {
+        const existing = conversations.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Conversation not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        const updated: MockConversationRow = {
+          ...existing,
+          ...data,
+          updatedAt: data.updatedAt ?? new Date(),
+        };
+        conversations.set(updated.id, updated);
+        return { ...updated };
+      },
+    },
+
+    message: {
+      findMany: async ({
+        where,
+        orderBy,
+        take,
+      }: {
+        where?: { conversationId?: string };
+        orderBy?: { createdAt?: "asc" | "desc" };
+        take?: number;
+      }) => {
+        let rows = Array.from(messages.values());
+        if (where?.conversationId !== undefined) {
+          rows = rows.filter((m) => m.conversationId === where.conversationId);
+        }
+        if (orderBy?.createdAt) {
+          rows.sort((a, b) =>
+            orderBy.createdAt === "desc"
+              ? b.createdAt.getTime() - a.createdAt.getTime()
+              : a.createdAt.getTime() - b.createdAt.getTime(),
+          );
+        }
+        if (typeof take === "number") {
+          rows = rows.slice(0, take);
+        }
+        return rows.map((m) => ({ ...m }));
+      },
+
+      create: async ({
+        data,
+      }: {
+        data: Omit<MockMessageRow, "id" | "createdAt"> & { id?: string };
+      }) => {
+        const row: MockMessageRow = {
+          id: data.id ?? crypto.randomUUID(),
+          conversationId: data.conversationId,
+          senderRole: data.senderRole,
+          body: data.body,
+          readByGiver: data.readByGiver,
+          readByRecipient: data.readByRecipient,
+          createdAt: new Date(),
+        };
+        messages.set(row.id, row);
+        return { ...row };
+      },
+
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { conversationId?: string; readByGiver?: boolean; readByRecipient?: boolean };
+        data: { readByGiver?: boolean; readByRecipient?: boolean };
+      }) => {
+        let count = 0;
+        for (const [id, msg] of messages.entries()) {
+          if (where.conversationId !== undefined && msg.conversationId !== where.conversationId) continue;
+          if (where.readByGiver !== undefined && msg.readByGiver !== where.readByGiver) continue;
+          if (where.readByRecipient !== undefined && msg.readByRecipient !== where.readByRecipient) continue;
+          messages.set(id, {
+            ...msg,
+            ...(data.readByGiver !== undefined ? { readByGiver: data.readByGiver } : {}),
+            ...(data.readByRecipient !== undefined ? { readByRecipient: data.readByRecipient } : {}),
+          });
+          count += 1;
+        }
+        return { count };
+      },
+
+      count: async ({
+        where,
+      }: {
+        where?: {
+          conversationId?: string;
+          readByGiver?: boolean;
+          readByRecipient?: boolean;
+          senderRole?: ChatSenderRole;
+        };
+      }) => {
+        return Array.from(messages.values()).filter((msg) => {
+          if (where?.conversationId !== undefined && msg.conversationId !== where.conversationId) return false;
+          if (where?.readByGiver !== undefined && msg.readByGiver !== where.readByGiver) return false;
+          if (where?.readByRecipient !== undefined && msg.readByRecipient !== where.readByRecipient) return false;
+          if (where?.senderRole !== undefined && msg.senderRole !== where.senderRole) return false;
+          return true;
+        }).length;
+      },
+    },
+
+    notification: {
+      create: async ({
+        data,
+      }: {
+        data: Omit<MockNotificationRow, "id" | "read" | "createdAt"> & { id?: string; read?: boolean };
+      }) => {
+        const row: MockNotificationRow = {
+          id: data.id ?? crypto.randomUUID(),
+          userId: data.userId,
+          groupId: data.groupId ?? null,
+          type: data.type,
+          title: data.title,
+          message: data.message,
+          actionUrl: data.actionUrl ?? null,
+          read: data.read ?? false,
+          emailSent: data.emailSent ?? false,
+          createdAt: new Date(),
+        };
+        notifications.set(row.id, row);
+        return { ...row };
+      },
+
+      findMany: async ({
+        where,
+        orderBy,
+        take,
+      }: {
+        where?: { userId?: string; read?: boolean; type?: NotificationType };
+        orderBy?: { createdAt?: "asc" | "desc" };
+        take?: number;
+      }) => {
+        let rows = Array.from(notifications.values()).filter((n) => {
+          if (where?.userId !== undefined && n.userId !== where.userId) return false;
+          if (where?.read !== undefined && n.read !== where.read) return false;
+          if (where?.type !== undefined && n.type !== where.type) return false;
+          return true;
+        });
+        if (orderBy?.createdAt) {
+          rows.sort((a, b) =>
+            orderBy.createdAt === "desc"
+              ? b.createdAt.getTime() - a.createdAt.getTime()
+              : a.createdAt.getTime() - b.createdAt.getTime(),
+          );
+        }
+        if (typeof take === "number") {
+          rows = rows.slice(0, take);
+        }
+        return rows.map((n) => ({ ...n }));
+      },
+
+      count: async ({ where }: { where?: { userId?: string; read?: boolean } }) => {
+        return Array.from(notifications.values()).filter((n) => {
+          if (where?.userId !== undefined && n.userId !== where.userId) return false;
+          if (where?.read !== undefined && n.read !== where.read) return false;
+          return true;
+        }).length;
+      },
+
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        const found = notifications.get(where.id);
+        return found ? { ...found } : null;
+      },
+
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<MockNotificationRow>;
+      }) => {
+        const existing = notifications.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Notification not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        const updated: MockNotificationRow = { ...existing, ...data };
+        notifications.set(updated.id, updated);
+        return { ...updated };
+      },
+
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { userId?: string; read?: boolean };
+        data: { read?: boolean };
+      }) => {
+        let count = 0;
+        for (const [id, n] of notifications.entries()) {
+          if (where.userId !== undefined && n.userId !== where.userId) continue;
+          if (where.read !== undefined && n.read !== where.read) continue;
+          notifications.set(id, { ...n, ...(data.read !== undefined ? { read: data.read } : {}) });
+          count += 1;
+        }
+        return { count };
+      },
+
+      delete: async ({ where }: { where: { id: string } }) => {
+        const existing = notifications.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Notification not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        notifications.delete(where.id);
+        return { ...existing };
+      },
+    },
+
+    groupMembership: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { id?: string; groupId_userId?: { groupId: string; userId: string } };
+      }) => {
+        if (where.id) {
+          const found = groupMemberships.get(where.id);
+          return found ? { ...found } : null;
+        }
+        if (where.groupId_userId) {
+          const { groupId, userId } = where.groupId_userId;
+          const found = Array.from(groupMemberships.values()).find(
+            (m) => m.groupId === groupId && m.userId === userId,
+          );
+          return found ? { ...found } : null;
+        }
+        return null;
+      },
+
+      create: async ({
+        data,
+      }: {
+        data: Omit<MockGroupMembershipRow, "id" | "joinedAt"> & { id?: string };
+      }) => {
+        const row: MockGroupMembershipRow = {
+          id: data.id ?? crypto.randomUUID(),
+          groupId: data.groupId,
+          userId: data.userId,
+          role: data.role,
+          joinedAt: new Date(),
+        };
+        groupMemberships.set(row.id, row);
+        return { ...row };
+      },
+    },
+
+    invitation: {
+      findFirst: async ({
+        where,
+      }: {
+        where: {
+          groupId?: string;
+          email?: string | null;
+          status?: InvitationStatus;
+          expiresAt?: { gt?: Date };
+        };
+      }) => {
+        const found = Array.from(invitations.values()).find((inv) => {
+          if (where.groupId !== undefined && inv.groupId !== where.groupId) return false;
+          if (where.email !== undefined && inv.email !== where.email) return false;
+          if (where.status !== undefined && inv.status !== where.status) return false;
+          if (where.expiresAt?.gt && !(inv.expiresAt > where.expiresAt.gt)) return false;
+          return true;
+        });
+        return found ? { ...found } : null;
+      },
+
+      findUnique: async ({
+        where,
+      }: {
+        where: { id?: string; code?: string };
+      }) => {
+        const found = where.id
+          ? invitations.get(where.id)
+          : Array.from(invitations.values()).find((inv) => inv.code === where.code);
+        return found ? { ...found } : null;
+      },
+
+      findMany: async ({
+        where,
+      }: {
+        where?: { groupId?: string };
+      }) => {
+        let rows = Array.from(invitations.values());
+        if (where?.groupId !== undefined) {
+          rows = rows.filter((inv) => inv.groupId === where.groupId);
+        }
+        return rows.map((inv) => ({ ...inv }));
+      },
+
+      create: async ({
+        data,
+      }: {
+        data: Omit<MockInvitationRow, "id" | "status" | "acceptedAt" | "createdAt" | "updatedAt"> & {
+          id?: string;
+          status?: InvitationStatus;
+          acceptedAt?: Date | null;
+        };
+      }) => {
+        const now = new Date();
+        const row: MockInvitationRow = {
+          id: data.id ?? crypto.randomUUID(),
+          groupId: data.groupId,
+          invitedByUserId: data.invitedByUserId,
+          code: data.code,
+          email: data.email ?? null,
+          status: data.status ?? "PENDING",
+          expiresAt: data.expiresAt,
+          acceptedAt: data.acceptedAt ?? null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        invitations.set(row.id, row);
+        return { ...row };
+      },
+
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<MockInvitationRow>;
+      }) => {
+        const existing = invitations.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Invitation not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        const updated: MockInvitationRow = { ...existing, ...data, updatedAt: new Date() };
+        invitations.set(updated.id, updated);
+        return { ...updated };
+      },
+    },
+
     $transaction: async <T>(fn: (tx: typeof client) => Promise<T>): Promise<T> => {
       const usersSnap = new Map(users);
       const refreshSnap = new Map(refreshTokens);
@@ -714,6 +1369,11 @@ export function createInMemoryPrismaStore() {
       const groupsSnap = new Map(groups);
       const membershipsSnap = new Map(groupMemberships);
       const participantsSnap = new Map(participants);
+      const prefsSnap = new Map(giftPreferences);
+      const convsSnap = new Map(conversations);
+      const msgsSnap = new Map(messages);
+      const notifsSnap = new Map(notifications);
+      const invsSnap = new Map(invitations);
 
       try {
         return await fn(client);
@@ -736,6 +1396,16 @@ export function createInMemoryPrismaStore() {
         membershipsSnap.forEach((v, k) => groupMemberships.set(k, v));
         participants.clear();
         participantsSnap.forEach((v, k) => participants.set(k, v));
+        giftPreferences.clear();
+        prefsSnap.forEach((v, k) => giftPreferences.set(k, v));
+        conversations.clear();
+        convsSnap.forEach((v, k) => conversations.set(k, v));
+        messages.clear();
+        msgsSnap.forEach((v, k) => messages.set(k, v));
+        notifications.clear();
+        notifsSnap.forEach((v, k) => notifications.set(k, v));
+        invitations.clear();
+        invsSnap.forEach((v, k) => invitations.set(k, v));
         throw error;
       }
     },
@@ -753,6 +1423,11 @@ export function createInMemoryPrismaStore() {
       groups,
       groupMemberships,
       participants,
+      giftPreferences,
+      conversations,
+      messages,
+      notifications,
+      invitations,
     },
     reset,
   };

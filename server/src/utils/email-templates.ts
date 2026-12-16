@@ -234,3 +234,35 @@ export function buildPasswordResetEmail(params: {
     }),
   };
 }
+
+export function buildNotificationEmail(params: {
+  title: string;
+  message: string;
+  actionUrl: string;
+}): BrandedEmailContent {
+  return {
+    subject: params.title,
+    text: [
+      params.title,
+      "",
+      params.message,
+      "",
+      `Open Secret Santa: ${params.actionUrl}`,
+      "",
+      "— The Secret Santa Workshop",
+    ].join("\n"),
+    html: renderBrandedLayout({
+      preheader: params.message,
+      eyebrow: "Secret Santa Update",
+      heading: params.title,
+      bodyParagraphs: [params.message],
+      ctaLabel: "Open Secret Santa",
+      ctaUrl: params.actionUrl,
+      ctaColor: BRAND_COLORS.wine,
+      calloutText:
+        "Log in to your Secret Santa account to view group details, messages, or next steps.",
+      footerNote:
+        "You are receiving this email because you participate in a Secret Santa gift exchange.",
+    }),
+  };
+}

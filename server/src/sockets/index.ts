@@ -1,7 +1,8 @@
 import type { Server as HttpServer } from "node:http";
 import { Server as SocketIOServer } from "socket.io";
+import { prisma } from "../config/database.js";
 import { env } from "../config/env.js";
-import { verifyActorToken } from "../middleware/keri-context.middleware.js";
+import { verifyAccessToken } from "../utils/jwt.js";
 import type { SafeMessageView } from "../services/chat.service.js";
 import {
   emitNewChatMessageToUsers,
@@ -34,7 +35,7 @@ export function attachSocketServer(httpServer: HttpServer): SocketIOServer {
     },
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = extractSocketToken(
       socket.handshake.auth?.token,
       socket.handshake.headers.authorization,
@@ -45,8 +46,28 @@ export function attachSocketServer(httpServer: HttpServer): SocketIOServer {
     }
 
     try {
-      const actor = verifyActorToken(token);
-      (socket as SocketWithActor).data.actor = actor;
+      const payload = verifyAccessToken(token);
+      const user = await prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          isEmailVerified: true,
+          isActive: true,
+        },
+      });
+      if (!user || !user.isActive) {
+        next(new Error("Invalid or inactive user session"));
+        return;
+      }
+
+      (socket as SocketWithActor).data.actor = {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+      };
       next();
     } catch {
       next(new Error("Invalid or expired authentication token"));

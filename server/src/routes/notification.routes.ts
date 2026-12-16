@@ -6,11 +6,11 @@ import {
   markAllNotificationsReadController,
   markNotificationReadController,
 } from "../controllers/notification.controller.js";
-import { requireKeriAuth } from "../middleware/keri-context.middleware.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 
 const notificationRouter = Router();
 
-notificationRouter.use(requireKeriAuth);
+notificationRouter.use(authenticate);
 
 notificationRouter.get("/", listNotificationsController);
 notificationRouter.get("/unread-count", getUnreadNotificationCountController);

@@ -96,6 +96,12 @@ const envSchema = z
     SMTP_SECURE: booleanStringSchema(false),
     SMTP_USER: z.string().trim().optional(),
     SMTP_PASS: z.string().optional(),
+
+    // --- Phase 5-6: Sockets, Notifications & Payments (Keri) ---
+    SOCKET_CORS_ORIGIN: z.string().trim().default("http://localhost:5173"),
+    PAYMENT_PROVIDER: z.enum(["mock", "payo"]).default("mock"),
+    PAYMENT_WEBHOOK_SECRET: z.string().trim().default("dev-payment-webhook-secret-change-in-production"),
+    MAX_RECEIPT_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" && data.BCRYPT_SALT_ROUNDS < 10) {

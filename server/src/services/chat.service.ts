@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { prisma } from "../config/database.js";
+import type { Message as PrismaMessage } from "../generated/prisma/client.js";
 import { AppError } from "../utils/app-error.js";
 import { notificationService } from "./notification.service.js";
 
@@ -14,6 +16,8 @@ export interface ConversationRecord {
   giverUserId: string;
   recipientUserId: string;
   recipientName: string;
+  giverEmail?: string | null;
+  recipientEmail?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -84,6 +88,7 @@ export interface ChatRepository {
     conversationId: string,
     viewerRole: ChatSenderRole,
   ): Promise<number>;
+  ensureForGroup?(groupId: string): Promise<void>;
 }
 
 export class InMemoryChatRepository implements ChatRepository {
@@ -231,6 +236,12 @@ export class ChatService {
     return this.repo.createConversation(input);
   }
 
+  async ensureConversationsForGroup(groupId: string): Promise<void> {
+    if (this.repo.ensureForGroup) {
+      await this.repo.ensureForGroup(groupId);
+    }
+  }
+
   private resolveViewerRole(
     conversation: ConversationRecord,
     userId: string,
@@ -357,9 +368,14 @@ export class ChatService {
       viewerRole === "GIVER"
         ? conversation.recipientUserId
         : conversation.giverUserId;
+    const peerEmail =
+      viewerRole === "GIVER"
+        ? conversation.recipientEmail ?? undefined
+        : conversation.giverEmail ?? undefined;
 
     await notificationService.notifyNewAnonymousMessage({
       recipientUserId: peerUserId,
+      recipientEmail: peerEmail,
       groupId: conversation.groupId,
       senderLabel:
         viewerRole === "GIVER"
@@ -412,5 +428,229 @@ export class ChatService {
   }
 }
 
-export const defaultChatRepo = new InMemoryChatRepository();
+interface PrismaConversationRow {
+  id: string;
+  groupId: string;
+  assignmentId: string;
+  giverUserId: string;
+  recipientUserId: string;
+  createdAt: Date;
+  updatedAt: Date;
+  group: { name: string };
+  assignment: { recipientName: string };
+  giver?: { email: string } | null;
+  recipient?: { email: string } | null;
+}
+
+function toConversationRecord(row: PrismaConversationRow): ConversationRecord {
+  return {
+    id: row.id,
+    groupId: row.groupId,
+    groupName: row.group.name,
+    assignmentId: row.assignmentId,
+    giverUserId: row.giverUserId,
+    recipientUserId: row.recipientUserId,
+    recipientName: row.assignment.recipientName,
+    giverEmail: row.giver?.email ?? null,
+    recipientEmail: row.recipient?.email ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toMessageRecord(row: PrismaMessage): MessageRecord {
+  return {
+    id: row.id,
+    conversationId: row.conversationId,
+    senderRole: row.senderRole,
+    body: row.body,
+    readByGiver: row.readByGiver,
+    readByRecipient: row.readByRecipient,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+const conversationInclude = {
+  group: { select: { name: true } },
+  assignment: { select: { recipientName: true } },
+  giver: { select: { email: true } },
+  recipient: { select: { email: true } },
+} as const;
+
+export class PrismaChatRepository implements ChatRepository {
+  async ensureForGroup(groupId: string): Promise<void> {
+    const assignments = await prisma.assignment.findMany({
+      where: { groupId },
+      select: {
+        id: true,
+        groupId: true,
+        giverUserId: true,
+        recipientUserId: true,
+      },
+    });
+
+    for (const assignment of assignments) {
+      if (!assignment.giverUserId || !assignment.recipientUserId) continue;
+      await prisma.conversation.upsert({
+        where: { assignmentId: assignment.id },
+        update: {},
+        create: {
+          groupId: assignment.groupId,
+          assignmentId: assignment.id,
+          giverUserId: assignment.giverUserId,
+          recipientUserId: assignment.recipientUserId,
+        },
+      });
+    }
+  }
+
+  async findConversationsForUser(
+    userId: string,
+    groupId?: string,
+  ): Promise<ConversationRecord[]> {
+    const assignments = await prisma.assignment.findMany({
+      where: {
+        OR: [{ giverUserId: userId }, { recipientUserId: userId }],
+        ...(groupId ? { groupId } : {}),
+      },
+      select: {
+        id: true,
+        groupId: true,
+        giverUserId: true,
+        recipientUserId: true,
+      },
+    });
+
+    for (const assignment of assignments) {
+      if (!assignment.giverUserId || !assignment.recipientUserId) continue;
+      await prisma.conversation.upsert({
+        where: { assignmentId: assignment.id },
+        update: {},
+        create: {
+          groupId: assignment.groupId,
+          assignmentId: assignment.id,
+          giverUserId: assignment.giverUserId,
+          recipientUserId: assignment.recipientUserId,
+        },
+      });
+    }
+
+    const rows = await prisma.conversation.findMany({
+      where: {
+        OR: [{ giverUserId: userId }, { recipientUserId: userId }],
+        ...(groupId ? { groupId } : {}),
+      },
+      include: conversationInclude,
+      orderBy: { updatedAt: "desc" },
+    });
+
+    return rows.map((row) => toConversationRecord(row as PrismaConversationRow));
+  }
+
+  async findConversationById(
+    conversationId: string,
+  ): Promise<ConversationRecord | null> {
+    const row = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: conversationInclude,
+    });
+    return row ? toConversationRecord(row as PrismaConversationRow) : null;
+  }
+
+  async createConversation(
+    input: Omit<ConversationRecord, "id" | "createdAt" | "updatedAt">,
+  ): Promise<ConversationRecord> {
+    const row = await prisma.conversation.upsert({
+      where: { assignmentId: input.assignmentId },
+      update: {},
+      create: {
+        groupId: input.groupId,
+        assignmentId: input.assignmentId,
+        giverUserId: input.giverUserId,
+        recipientUserId: input.recipientUserId,
+      },
+      include: conversationInclude,
+    });
+    return toConversationRecord(row as PrismaConversationRow);
+  }
+
+  async listMessages(
+    conversationId: string,
+    limit: number,
+  ): Promise<MessageRecord[]> {
+    const rows = await prisma.message.findMany({
+      where: { conversationId },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+    return rows.reverse().map(toMessageRecord);
+  }
+
+  async createMessage(
+    conversationId: string,
+    senderRole: ChatSenderRole,
+    body: string,
+  ): Promise<MessageRecord> {
+    const created = await prisma.$transaction(async (tx) => {
+      const msg = await tx.message.create({
+        data: {
+          conversationId,
+          senderRole,
+          body,
+          readByGiver: senderRole === "GIVER",
+          readByRecipient: senderRole === "RECIPIENT",
+        },
+      });
+
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: { updatedAt: new Date() },
+      });
+
+      return msg;
+    });
+
+    return toMessageRecord(created);
+  }
+
+  async markConversationRead(
+    conversationId: string,
+    viewerRole: ChatSenderRole,
+  ): Promise<number> {
+    const result =
+      viewerRole === "GIVER"
+        ? await prisma.message.updateMany({
+            where: { conversationId, readByGiver: false },
+            data: { readByGiver: true },
+          })
+        : await prisma.message.updateMany({
+            where: { conversationId, readByRecipient: false },
+            data: { readByRecipient: true },
+          });
+    return result.count;
+  }
+
+  async countUnreadForConversation(
+    conversationId: string,
+    viewerRole: ChatSenderRole,
+  ): Promise<number> {
+    return viewerRole === "GIVER"
+      ? prisma.message.count({
+          where: {
+            conversationId,
+            readByGiver: false,
+            senderRole: "RECIPIENT",
+          },
+        })
+      : prisma.message.count({
+          where: {
+            conversationId,
+            readByRecipient: false,
+            senderRole: "GIVER",
+          },
+        });
+  }
+}
+
+export const defaultChatRepo = new PrismaChatRepository();
 export const chatService = new ChatService(defaultChatRepo);

@@ -5,9 +5,9 @@
 - **Database:** Supabase PostgreSQL
 - **ORM:** Prisma (`7.10.1` with `@prisma/adapter-pg` and `prisma.config.ts`)
 - **Backend stack:** Node.js, Express 5, TypeScript, Prisma, Zod, Helmet, CORS, Morgan, Vitest, Supertest, ESLint, Prettier, tsx
-- **Current phase:** Phases 1, 2, 3 & 4 Complete — Ready for Phase 5 (Keri) & Phase 6
-- **Overall project completion status:** 151 / 233 tasks completed (64.8%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 3: 51 / 51; Phase 4: 28 / 28; Phases 5–6: 0 / 82
-- **Remaining work:** 82 tasks (**Mahi** 5, **Meazi** 13, **Keri** 64)
+- **Current phase:** Phases 1, 2, 3, 4 & 5 Complete — Phase 6 In Progress
+- **Overall project completion status:** 201 / 233 tasks completed (86.3%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 3: 51 / 51; Phase 4: 28 / 28; Phase 5: 30 / 30; Phase 6: 20 / 52
+- **Remaining work:** 32 tasks (**Mahi** 5, **Meazi** 13, **Keri** 14)
 
 ---
 
@@ -15,11 +15,11 @@
 
 To minimize Git merge conflicts when merging everyone's branches back to `main`, each developer owns **complete vertical slices** (dedicated route, controller, service, validator, and test files) rather than sharing files inside a feature:
 
-| Developer | Completed            | Remaining | Owned Domains & Phases                                                                                                                                              | Exclusive Module Files (`server/src/` & `server/tests/`)                                                                                                                                                                                                           |
-| --------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Mahi**  | 100 (Phases 1, 2, 4) | **5**     | Phase 6 Auth/Draw/Assignment Integration & Security (5)                                                                                                             | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
-| **Meazi** | 51 (Phase 3)         | **13**    | Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                                                                                           | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
-| **Keri**  | 0                    | **64**    | Phase 5 Anonymous Chat, Gift Preferences & Notifications (30), Phase 6 Payments, API Docs/Swagger, Chat/Notif/Payment Integration, Privacy Review & Deployment (34) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
+| Developer | Completed                     | Remaining | Owned Domains & Phases                                                                                                                                              | Exclusive Module Files (`server/src/` & `server/tests/`)                                                                                                                                                                                                           |
+| --------- | ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Mahi**  | 100 (Phases 1, 2, 4)          | **5**     | Phase 6 Auth/Draw/Assignment Integration & Security (5)                                                                                                             | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
+| **Meazi** | 51 (Phase 3)                  | **13**    | Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                                                                                           | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
+| **Keri**  | 50 (Phase 5 + Phase 6 slices) | **14**    | Phase 6 Payment Prisma model, Frontend Integration (Chat/Notif/Payment/Socket), QA Bugfix/Review & Production Deployment (14)                                       | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
 
 ### Merge Conflict Prevention Rules
 
@@ -251,14 +251,14 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Anonymous chat
 
-- [ ] **[Keri]** Design Conversation database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi/Meazi schema merge)_
-- [ ] **[Keri]** Design Message database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi/Meazi schema merge)_
+- [x] **[Keri]** Design Conversation database model. _(Added to `prisma/schema.prisma`, validated & generated Prisma client; backed by `PrismaChatRepository`)_
+- [x] **[Keri]** Design Message database model. _(Added to `prisma/schema.prisma`, validated & generated Prisma client; backed by `PrismaChatRepository`)_
 - [x] **[Keri]** Configure Socket.IO.
 - [x] **[Keri]** Implement authenticated socket connections.
 - [x] **[Keri]** Implement conversation authorization.
 - [x] **[Keri]** Implement message sending.
 - [x] **[Keri]** Implement real-time message delivery.
-- [x] **[Keri]** Persist messages. _(Via `ChatRepository` + `InMemoryChatRepository`; ready to swap to Prisma after schema merge)_
+- [x] **[Keri]** Persist messages. _(Via `PrismaChatRepository` in `src/services/chat.service.ts`)_
 - [x] **[Keri]** Implement message history retrieval.
 - [x] **[Keri]** Implement read status.
 - [x] **[Keri]** Implement unread counts.
@@ -268,7 +268,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Gift preferences
 
-- [ ] **[Keri]** Design GiftPreference database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi `User` merge)_
+- [x] **[Keri]** Design GiftPreference database model. _(Added to `prisma/schema.prisma`, validated & generated Prisma client; backed by `PrismaPreferenceRepository`)_
 - [x] **[Keri]** Implement gift preference creation.
 - [x] **[Keri]** Implement gift preference updates.
 - [x] **[Keri]** Implement preference retrieval.
@@ -276,7 +276,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Notifications
 
-- [ ] **[Keri]** Design Notification database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi/Meazi schema merge)_
+- [x] **[Keri]** Design Notification database model. _(Added to `prisma/schema.prisma`, validated & generated Prisma client; backed by `PrismaNotificationRepository`)_
 - [x] **[Keri]** Implement notification creation.
 - [x] **[Keri]** Implement notification listing.
 - [x] **[Keri]** Implement marking notifications as read.
@@ -286,7 +286,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [x] **[Keri]** Implement chat notifications.
 - [x] **[Keri]** Implement payment notifications.
 - [x] **[Keri]** Implement email notifications.
-- [ ] **[Keri]** Complete Phase 5 review. _(Pending Prisma model wiring after Mahi/Meazi merge)_
+- [x] **[Keri]** Complete Phase 5 review. _(All Phase 5 models, Prisma repositories, JWT/Socket.IO auth, cross-phase hooks & tests verified green)_
 
 ---
 
@@ -360,10 +360,10 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ## CURRENT STATUS
 
-- **Current phase:** Phases 1, 2, 3 & 4 merged and verified (`20261215074935_participants_columns_to_text` latest migration on Supabase) — Ready for Phase 5 (Keri) & Phase 6
-- **Completed phases:** 4/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28)
-- **Overall status:** In progress (151 / 233 tasks completed: Mahi 100, Meazi 51; 82 remaining: Mahi 5, Meazi 13, Keri 64)
-- **Last updated:** 2026-12-15
+- **Current phase:** Phases 1, 2, 3, 4 & 5 Complete (`prisma/schema.prisma` includes Phase 5 models; run `npx prisma migrate dev --name add_phase5_chat_preferences_notifications` when connected to Supabase) — Phase 6 In Progress
+- **Completed phases:** 5/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28, Phase 5: 30/30, Phase 6: 20/52)
+- **Overall status:** In progress (201 / 233 tasks completed: Mahi 100, Meazi 51, Keri 50; 32 remaining: Mahi 5, Meazi 13, Keri 14)
+- **Last updated:** 2026-12-16
 
 ## BLOCKERS
 

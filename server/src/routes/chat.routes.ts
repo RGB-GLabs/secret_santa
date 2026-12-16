@@ -6,11 +6,11 @@ import {
   markConversationReadController,
   sendMessageController,
 } from "../controllers/chat.controller.js";
-import { requireKeriAuth } from "../middleware/keri-context.middleware.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 
 const chatRouter = Router();
 
-chatRouter.use(requireKeriAuth);
+chatRouter.use(authenticate);
 
 chatRouter.get("/conversations", listConversationsController);
 chatRouter.get("/unread-count", getUnreadChatCountController);

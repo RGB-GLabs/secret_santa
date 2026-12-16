@@ -1,5 +1,5 @@
 import type { Server as SocketIOServer, Socket } from "socket.io";
-import type { AuthenticatedActor } from "../middleware/keri-context.middleware.js";
+import type { AuthenticatedUser } from "../types/auth.types.js";
 import {
   ANONYMOUS_SANTA_LABEL,
   chatService,
@@ -9,7 +9,7 @@ import { sendMessageSchema } from "../validators/chat.validator.js";
 
 export interface SocketWithActor extends Socket {
   data: {
-    actor: AuthenticatedActor;
+    actor: AuthenticatedUser;
   };
 }
 

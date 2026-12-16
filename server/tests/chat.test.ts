@@ -2,46 +2,116 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { io as ioClient, type Socket as ClientSocket } from "socket.io-client";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { signAccessToken } from "../src/utils/jwt.js";
+import type { createInMemoryPrismaStore } from "./helpers/mock-prisma.js";
+
+const mockStore = vi.hoisted(() => ({
+  instance: null as ReturnType<typeof createInMemoryPrismaStore> | null,
+}));
+
+vi.mock("../src/config/database.js", async () => {
+  const { createInMemoryPrismaStore } = await import("./helpers/mock-prisma.js");
+  const store = createInMemoryPrismaStore();
+  mockStore.instance = store;
+  return {
+    prisma: store.client,
+    connectDatabase: vi.fn(),
+    disconnectDatabase: vi.fn(),
+    checkDatabaseConnection: vi.fn().mockResolvedValue(true),
+  };
+});
+
 import { app } from "../src/app.js";
-import { signActorToken } from "../src/middleware/keri-context.middleware.js";
-import {
-  ANONYMOUS_SANTA_LABEL,
-  chatService,
-  defaultChatRepo,
-} from "../src/services/chat.service.js";
-import { defaultNotificationRepo } from "../src/services/notification.service.js";
+import { ANONYMOUS_SANTA_LABEL, chatService } from "../src/services/chat.service.js";
 import { attachSocketServer, clearSocketServer } from "../src/sockets/index.js";
 
 describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
   const giverUser = {
-    id: "usr-oliver-secret",
+    id: "10101010-1010-4010-8010-101010101010",
     email: "oliver.secret@example.com",
-    role: "admin" as const,
-    fullName: "Oliver SecretName",
+    role: "ADMIN" as const,
+    firstName: "Oliver",
+    lastName: "SecretName",
   };
   const recipientUser = {
-    id: "usr-emma-recv",
+    id: "20202020-2020-4020-8020-202020202020",
     email: "emma@example.com",
-    role: "participant" as const,
-    fullName: "Emma Participant",
+    role: "USER" as const,
+    firstName: "Emma",
+    lastName: "Participant",
   };
   const intruderUser = {
-    id: "usr-intruder",
+    id: "30303030-3030-4030-8030-303030303030",
     email: "intruder@example.com",
-    role: "participant" as const,
+    role: "USER" as const,
+    firstName: "Intruder",
+    lastName: "Snooper",
   };
+  const groupId = "40404040-4040-4040-8040-404040404040";
+  const assignmentId = "50505050-5050-4050-8050-505050505050";
 
-  const giverToken = signActorToken(giverUser);
-  const recipientToken = signActorToken(recipientUser);
-  const intruderToken = signActorToken(intruderUser);
+  const giverToken = signAccessToken(giverUser.id, giverUser.role);
+  const recipientToken = signAccessToken(recipientUser.id, recipientUser.role);
+  const intruderToken = signAccessToken(intruderUser.id, intruderUser.role);
 
   let httpServer: Server | null = null;
   const openClients: ClientSocket[] = [];
 
+  function seedChatContext() {
+    const store = mockStore.instance!;
+    const now = new Date();
+    for (const u of [giverUser, recipientUser, intruderUser]) {
+      store.tables.users.set(u.id, {
+        id: u.id,
+        email: u.email,
+        passwordHash: "hash",
+        firstName: u.firstName,
+        lastName: u.lastName,
+        profilePicture: null,
+        role: u.role,
+        isEmailVerified: true,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    store.tables.groups.set(groupId, {
+      id: groupId,
+      name: "Winter Warmth",
+      description: null,
+      status: "DRAWN",
+      visibility: "PRIVATE",
+      budget: 500,
+      participationFee: null,
+      currency: "ETB",
+      registrationDeadline: null,
+      drawDate: null,
+      revealDate: null,
+      createdById: giverUser.id,
+      createdAt: now,
+      updatedAt: now,
+    });
+    store.tables.assignments.set(assignmentId, {
+      id: assignmentId,
+      drawId: "60606060-6060-4060-8060-606060606060",
+      groupId,
+      giverParticipantId: "70707070-7070-4070-8070-707070707070",
+      giverUserId: giverUser.id,
+      recipientParticipantId: "80808080-8080-4080-8080-808080808080",
+      recipientUserId: recipientUser.id,
+      recipientName: "Emma Participant",
+      recipientGender: "female",
+      isCrossGender: true,
+      isRevealed: false,
+      revealedAt: null,
+      createdAt: now,
+    });
+  }
+
   beforeEach(() => {
-    defaultChatRepo.clear();
-    defaultNotificationRepo.clear();
+    mockStore.instance!.reset();
+    seedChatContext();
   });
 
   afterEach(async () => {
@@ -57,34 +127,33 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
   });
 
   it("enforces conversation authorization and hides giver identity from recipient in REST API", async () => {
-    const conv = await chatService.ensureConversationForAssignment({
-      groupId: "grp-winter",
-      groupName: "Winter Warmth",
-      assignmentId: "asg-1",
-      giverUserId: giverUser.id,
-      recipientUserId: recipientUser.id,
-      recipientName: "Emma Participant",
-    });
-
     // Unauthenticated rejected
     const noAuth = await request(app).get("/api/v1/chat/conversations");
     expect(noAuth.status).toBe(401);
 
+    // Listing auto-discovers conversations from assignments cleanly
+    const giverConvs = await request(app)
+      .get("/api/v1/chat/conversations")
+      .set("Authorization", `Bearer ${giverToken}`);
+    expect(giverConvs.status).toBe(200);
+    expect(giverConvs.body.data.conversations).toHaveLength(1);
+    const convId = giverConvs.body.data.conversations[0].id as string;
+
     // Unauthorized user blocked from reading or sending
     const readBlocked = await request(app)
-      .get(`/api/v1/chat/conversations/${conv.id}/messages`)
+      .get(`/api/v1/chat/conversations/${convId}/messages`)
       .set("Authorization", `Bearer ${intruderToken}`);
     expect(readBlocked.status).toBe(403);
 
     const sendBlocked = await request(app)
-      .post(`/api/v1/chat/conversations/${conv.id}/messages`)
+      .post(`/api/v1/chat/conversations/${convId}/messages`)
       .set("Authorization", `Bearer ${intruderToken}`)
       .send({ body: "Snooping" });
     expect(sendBlocked.status).toBe(403);
 
     // Giver sends anonymous message
     const sent = await request(app)
-      .post(`/api/v1/chat/conversations/${conv.id}/messages`)
+      .post(`/api/v1/chat/conversations/${convId}/messages`)
       .set("Authorization", `Bearer ${giverToken}`)
       .send({ body: "Do you prefer tea or coffee?" });
     expect(sent.status).toBe(201);
@@ -103,7 +172,7 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
     expect(JSON.stringify(recvConvs.body)).not.toContain("Oliver");
 
     const recvHistory = await request(app)
-      .get(`/api/v1/chat/conversations/${conv.id}/messages`)
+      .get(`/api/v1/chat/conversations/${convId}/messages`)
       .set("Authorization", `Bearer ${recipientToken}`);
     expect(recvHistory.status).toBe(200);
     expect(recvHistory.body.data.conversation.peerLabel).toBe(
@@ -116,7 +185,7 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
 
     // Mark as read clears unread count
     const readRes = await request(app)
-      .patch(`/api/v1/chat/conversations/${conv.id}/read`)
+      .patch(`/api/v1/chat/conversations/${convId}/read`)
       .set("Authorization", `Bearer ${recipientToken}`);
     expect(readRes.status).toBe(200);
     expect(readRes.body.data.markedCount).toBe(1);
@@ -128,14 +197,11 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
   });
 
   it("authenticates Socket.IO connections and delivers anonymous real-time messages without leaking giver identity", async () => {
-    const conv = await chatService.ensureConversationForAssignment({
-      groupId: "grp-winter",
-      groupName: "Winter Warmth",
-      assignmentId: "asg-socket-1",
-      giverUserId: giverUser.id,
-      recipientUserId: recipientUser.id,
-      recipientName: "Emma Participant",
-    });
+    await chatService.ensureConversationsForGroup(groupId);
+    const listRes = await request(app)
+      .get("/api/v1/chat/conversations")
+      .set("Authorization", `Bearer ${giverToken}`);
+    const convId = listRes.body.data.conversations[0].id as string;
 
     httpServer = createServer(app);
     attachSocketServer(httpServer);
@@ -186,7 +252,7 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
       (resolve) => {
         intruderClient.emit(
           "chat:join",
-          { conversationId: conv.id },
+          { conversationId: convId },
           resolve,
         );
       },
@@ -202,7 +268,7 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
     });
 
     giverClient.emit("chat:typing", {
-      conversationId: conv.id,
+      conversationId: convId,
       isTyping: true,
     });
     const typingEvent = await typingPromise;
@@ -211,7 +277,7 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
     const sendAck = await new Promise<{ ok: boolean }>((resolve) => {
       giverClient.emit(
         "chat:send",
-        { conversationId: conv.id, body: "Real-time gift hint!" },
+        { conversationId: convId, body: "Real-time gift hint!" },
         resolve,
       );
     });

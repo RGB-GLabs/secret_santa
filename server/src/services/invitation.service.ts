@@ -3,6 +3,7 @@ import { InvitationStatus, MemberRole } from "../generated/prisma/enums.js";
 import { prisma as db } from "../config/database.js";
 import { AppError } from "../utils/app-error.js";
 import { env } from "../config/env.js";
+import { notificationService } from "./notification.service.js";
 import type { CreateInvitationBody, InvitationResponse } from "../types/group.types.js";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -106,6 +107,26 @@ export const invitationService = {
         expiresAt,
       },
     });
+
+    if (body.email) {
+      try {
+        const targetUser = await db.user.findUnique({
+          where: { email: body.email },
+          select: { id: true, email: true },
+        });
+        if (targetUser) {
+          await notificationService.notifyGroupInvitation({
+            userId: targetUser.id,
+            recipientEmail: targetUser.email,
+            groupId: group.id,
+            groupName: group.name,
+            invitationCode: invitation.code,
+          });
+        }
+      } catch {
+        // Notification errors must not fail invitation creation.
+      }
+    }
 
     return formatInvitation(invitation);
   },
@@ -211,6 +232,23 @@ export const invitationService = {
         data: { status: InvitationStatus.ACCEPTED, acceptedAt: new Date() },
       });
     });
+
+    try {
+      const group = await db.group.findUnique({
+        where: { id: inv.groupId },
+        select: { name: true },
+      });
+      await notificationService.createNotification({
+        userId,
+        groupId: inv.groupId,
+        type: "GROUP_JOINED",
+        title: `Joined ${group?.name ?? "Secret Santa group"}`,
+        message: `You successfully joined "${group?.name ?? "your Secret Santa group"}".`,
+        actionUrl: `/groups/${inv.groupId}`,
+      });
+    } catch {
+      // Notification errors must not fail invitation acceptance.
+    }
 
     return formatInvitation(updated);
   },

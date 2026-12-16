@@ -14,6 +14,8 @@ import {
 import { AppError } from "../utils/app-error.js";
 import { getDrawContextProvider } from "./draw-context.service.js";
 import { computeOptimalMatching } from "./matching.service.js";
+import { chatService } from "./chat.service.js";
+import { notificationService } from "./notification.service.js";
 
 function toDrawRunView(draw: Draw): DrawRunView {
   return {
@@ -311,6 +313,59 @@ export async function executeGroupDraw(
 
       return draw;
     });
+
+    // Non-blocking Phase 5 hooks: provision anonymous chat rooms & notify participants.
+    try {
+      await chatService.ensureConversationsForGroup(group.id);
+
+      const userIdsToNotify = Array.from(
+        new Set([
+          actorUserId,
+          ...matches
+            .map((m) => m.giver.userId)
+            .filter((id): id is string => Boolean(id)),
+        ]),
+      );
+      const emailByUserId = new Map<string, string>();
+      if (typeof prisma.user?.findMany === "function") {
+        const users = await prisma.user.findMany({
+          where: { id: { in: userIdsToNotify } },
+          select: { id: true, email: true },
+        });
+        for (const u of users) {
+          emailByUserId.set(u.id, u.email);
+        }
+      }
+
+      await notificationService.notifyDrawComplete({
+        userId: actorUserId,
+        recipientEmail: emailByUserId.get(actorUserId),
+        groupId: group.id,
+        groupName: group.name,
+        isAdmin: true,
+      });
+
+      const uniqueParticipantUserIds = Array.from(
+        new Set(
+          matches
+            .map((m) => m.giver.userId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      );
+      await Promise.all(
+        uniqueParticipantUserIds.map((participantUserId) =>
+          notificationService.notifyDrawComplete({
+            userId: participantUserId,
+            recipientEmail: emailByUserId.get(participantUserId),
+            groupId: group.id,
+            groupName: group.name,
+            isAdmin: false,
+          }),
+        ),
+      );
+    } catch {
+      // Notification/chat provisioning failures must never abort a committed draw.
+    }
 
     return toDrawRunView(createdDraw);
   } catch (error) {

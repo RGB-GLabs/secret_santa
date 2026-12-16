@@ -1,14 +1,18 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/app-error.js";
-import { buildPasswordResetEmail, buildVerificationEmail } from "../utils/email-templates.js";
+import {
+  buildNotificationEmail,
+  buildPasswordResetEmail,
+  buildVerificationEmail,
+} from "../utils/email-templates.js";
 
 export interface EmailMessage {
   to: string;
   subject: string;
   text: string;
   html: string;
-  template: "email_verification" | "password_reset";
+  template: "email_verification" | "password_reset" | "notification";
 }
 
 export interface EmailDeliveryResult {
@@ -221,6 +225,33 @@ export class EmailService {
       to: params.to,
       subject: content.subject,
       template: "password_reset",
+      text: content.text,
+      html: content.html,
+    });
+  }
+
+  public async sendNotificationEmail(params: {
+    to: string;
+    title: string;
+    message: string;
+    actionUrl?: string | null;
+  }): Promise<EmailDeliveryResult> {
+    const resolvedUrl = params.actionUrl
+      ? params.actionUrl.startsWith("http")
+        ? params.actionUrl
+        : `${env.APP_URL}${params.actionUrl.startsWith("/") ? "" : "/"}${params.actionUrl}`
+      : env.APP_URL;
+
+    const content = buildNotificationEmail({
+      title: params.title,
+      message: params.message,
+      actionUrl: resolvedUrl,
+    });
+
+    return this.provider.send({
+      to: params.to,
+      subject: content.subject,
+      template: "notification",
       text: content.text,
       html: content.html,
     });

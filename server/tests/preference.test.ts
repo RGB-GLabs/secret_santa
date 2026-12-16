@@ -1,28 +1,60 @@
+import crypto from "node:crypto";
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { signAccessToken } from "../src/utils/jwt.js";
+import type { createInMemoryPrismaStore } from "./helpers/mock-prisma.js";
+
+const mockStore = vi.hoisted(() => ({
+  instance: null as ReturnType<typeof createInMemoryPrismaStore> | null,
+}));
+
+vi.mock("../src/config/database.js", async () => {
+  const { createInMemoryPrismaStore } = await import("./helpers/mock-prisma.js");
+  const store = createInMemoryPrismaStore();
+  mockStore.instance = store;
+  return {
+    prisma: store.client,
+    connectDatabase: vi.fn(),
+    disconnectDatabase: vi.fn(),
+    checkDatabaseConnection: vi.fn().mockResolvedValue(true),
+  };
+});
+
 import { app } from "../src/app.js";
-import { signActorToken } from "../src/middleware/keri-context.middleware.js";
-import { defaultPreferenceRepo } from "../src/services/preference.service.js";
 
 describe("Gift Preferences API (Keri — Phase 5)", () => {
-  const giverToken = signActorToken({
-    id: "usr-giver-1",
-    email: "giver@example.com",
-    role: "participant",
-  });
-  const recipientToken = signActorToken({
-    id: "usr-recipient-2",
-    email: "recipient@example.com",
-    role: "participant",
-  });
-  const strangerToken = signActorToken({
-    id: "usr-stranger-3",
-    email: "stranger@example.com",
-    role: "participant",
-  });
+  const giverId = "11111111-1111-4111-8111-111111111111";
+  const recipientId = "22222222-2222-4222-8222-222222222222";
+  const strangerId = "33333333-3333-4333-8333-333333333333";
+  const groupId = "44444444-4444-4444-8444-444444444444";
+
+  const giverToken = signAccessToken(giverId, "USER");
+  const recipientToken = signAccessToken(recipientId, "USER");
+  const strangerToken = signAccessToken(strangerId, "USER");
 
   beforeEach(() => {
-    defaultPreferenceRepo.clear();
+    const store = mockStore.instance!;
+    store.reset();
+    const now = new Date();
+    for (const [id, email, firstName] of [
+      [giverId, "giver@example.com", "Giver"],
+      [recipientId, "recipient@example.com", "Emma"],
+      [strangerId, "stranger@example.com", "Stranger"],
+    ] as const) {
+      store.tables.users.set(id, {
+        id,
+        email,
+        passwordHash: "hash",
+        firstName,
+        lastName: "User",
+        profilePicture: null,
+        role: "USER",
+        isEmailVerified: true,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
   });
 
   it("rejects unauthenticated requests with 401", async () => {
@@ -82,22 +114,33 @@ describe("Gift Preferences API (Keri — Phase 5)", () => {
         loveToReceive: "Hardcover mystery book",
       });
 
-    defaultPreferenceRepo.seedAssignment({
-      groupId: "grp-1",
-      giverUserId: "usr-giver-1",
-      recipientUserId: "usr-recipient-2",
+    const store = mockStore.instance!;
+    const drawId = crypto.randomUUID();
+    store.tables.assignments.set("asg-pref-1", {
+      id: "asg-pref-1",
+      drawId,
+      groupId,
+      giverParticipantId: crypto.randomUUID(),
+      giverUserId: giverId,
+      recipientParticipantId: crypto.randomUUID(),
+      recipientUserId: recipientId,
       recipientName: "Emma Participant",
+      recipientGender: "female",
+      isCrossGender: true,
+      isRevealed: false,
+      revealedAt: null,
+      createdAt: new Date(),
     });
 
     // Unassigned user is blocked with 403
     const forbidden = await request(app)
-      .get("/api/v1/preferences/groups/grp-1/recipient")
+      .get(`/api/v1/preferences/groups/${groupId}/recipient`)
       .set("Authorization", `Bearer ${strangerToken}`);
     expect(forbidden.status).toBe(403);
 
     // Assigned Secret Santa retrieves recipient preferences without userId exposure
     const allowed = await request(app)
-      .get("/api/v1/preferences/groups/grp-1/recipient")
+      .get(`/api/v1/preferences/groups/${groupId}/recipient`)
       .set("Authorization", `Bearer ${giverToken}`);
     expect(allowed.status).toBe(200);
     expect(allowed.body.data.recipientName).toBe("Emma Participant");

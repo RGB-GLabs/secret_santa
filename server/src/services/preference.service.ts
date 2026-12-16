@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { prisma } from "../config/database.js";
+import type { GiftPreference as PrismaGiftPreference } from "../generated/prisma/client.js";
 import { AppError } from "../utils/app-error.js";
 import type {
   UpdatePreferenceInput,
@@ -22,7 +24,7 @@ export interface GiftPreferenceRecord {
 export interface AssignmentRecipientLink {
   groupId: string;
   giverUserId: string;
-  recipientUserId: string;
+  recipientUserId: string | null;
   recipientName: string;
 }
 
@@ -173,6 +175,10 @@ export class PreferenceService {
       );
     }
 
+    if (!assignment.recipientUserId) {
+      return { recipientName: assignment.recipientName, preferences: null };
+    }
+
     const prefs = await this.repo.findByUserId(assignment.recipientUserId);
     if (!prefs) {
       return { recipientName: assignment.recipientName, preferences: null };
@@ -186,5 +192,112 @@ export class PreferenceService {
   }
 }
 
-export const defaultPreferenceRepo = new InMemoryPreferenceRepository();
+function toPreferenceRecord(row: PrismaGiftPreference): GiftPreferenceRecord {
+  return {
+    id: row.id,
+    userId: row.userId,
+    favoriteColors: [...row.favoriteColors],
+    hobbies: row.hobbies,
+    favoriteCategories: [...row.favoriteCategories],
+    loveToReceive: row.loveToReceive,
+    avoidReceiving: row.avoidReceiving,
+    dietaryNotes: row.dietaryNotes,
+    additionalNotes: row.additionalNotes,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export class PrismaPreferenceRepository implements PreferenceRepository {
+  async findByUserId(userId: string): Promise<GiftPreferenceRecord | null> {
+    const row = await prisma.giftPreference.findUnique({ where: { userId } });
+    return row ? toPreferenceRecord(row) : null;
+  }
+
+  async create(
+    userId: string,
+    input: UpsertPreferenceInput,
+  ): Promise<GiftPreferenceRecord> {
+    const row = await prisma.giftPreference.create({
+      data: {
+        userId,
+        favoriteColors: input.favoriteColors ?? [],
+        hobbies: input.hobbies ?? "",
+        favoriteCategories: input.favoriteCategories ?? [],
+        loveToReceive: input.loveToReceive ?? "",
+        avoidReceiving: input.avoidReceiving ?? "",
+        dietaryNotes: input.dietaryNotes ?? "",
+        additionalNotes: input.additionalNotes ?? "",
+      },
+    });
+    return toPreferenceRecord(row);
+  }
+
+  async upsert(
+    userId: string,
+    input: UpdatePreferenceInput,
+  ): Promise<GiftPreferenceRecord> {
+    const row = await prisma.giftPreference.upsert({
+      where: { userId },
+      create: {
+        userId,
+        favoriteColors: input.favoriteColors ?? [],
+        hobbies: input.hobbies ?? "",
+        favoriteCategories: input.favoriteCategories ?? [],
+        loveToReceive: input.loveToReceive ?? "",
+        avoidReceiving: input.avoidReceiving ?? "",
+        dietaryNotes: input.dietaryNotes ?? "",
+        additionalNotes: input.additionalNotes ?? "",
+      },
+      update: {
+        ...(input.favoriteColors !== undefined
+          ? { favoriteColors: input.favoriteColors }
+          : {}),
+        ...(input.hobbies !== undefined ? { hobbies: input.hobbies } : {}),
+        ...(input.favoriteCategories !== undefined
+          ? { favoriteCategories: input.favoriteCategories }
+          : {}),
+        ...(input.loveToReceive !== undefined
+          ? { loveToReceive: input.loveToReceive }
+          : {}),
+        ...(input.avoidReceiving !== undefined
+          ? { avoidReceiving: input.avoidReceiving }
+          : {}),
+        ...(input.dietaryNotes !== undefined
+          ? { dietaryNotes: input.dietaryNotes }
+          : {}),
+        ...(input.additionalNotes !== undefined
+          ? { additionalNotes: input.additionalNotes }
+          : {}),
+      },
+    });
+    return toPreferenceRecord(row);
+  }
+
+  async findAssignmentForGiver(
+    giverUserId: string,
+    groupId: string,
+  ): Promise<AssignmentRecipientLink | null> {
+    const assignment = await prisma.assignment.findFirst({
+      where: { groupId, giverUserId },
+      select: {
+        groupId: true,
+        giverUserId: true,
+        recipientUserId: true,
+        recipientName: true,
+      },
+    });
+    if (!assignment) {
+      return null;
+    }
+    return {
+      groupId: assignment.groupId,
+      giverUserId,
+      recipientUserId: assignment.recipientUserId,
+      recipientName: assignment.recipientName,
+    };
+  }
+}
+
+export const defaultPreferenceRepo = new PrismaPreferenceRepository();
 export const preferenceService = new PreferenceService(defaultPreferenceRepo);

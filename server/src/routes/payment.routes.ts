@@ -9,11 +9,11 @@ import {
   rejectPaymentController,
   submitPaymentController,
 } from "../controllers/payment.controller.js";
-import { requireKeriAuth } from "../middleware/keri-context.middleware.js";
+import { authenticate } from "../middleware/auth.middleware.js";
 
 const paymentRouter = Router();
 
-paymentRouter.use(requireKeriAuth);
+paymentRouter.use(authenticate);
 
 paymentRouter.get("/me", getMyPaymentHistoryController);
 paymentRouter.get("/groups/:groupId/me", getMyGroupPaymentController);

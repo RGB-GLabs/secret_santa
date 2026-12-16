@@ -1,5 +1,8 @@
 import crypto from "node:crypto";
+import { prisma } from "../config/database.js";
+import type { Notification as PrismaNotification } from "../generated/prisma/client.js";
 import { AppError } from "../utils/app-error.js";
+import { emailService } from "./email.service.js";
 import type {
   ListNotificationsQuery,
   NotificationType,
@@ -31,6 +34,7 @@ export interface NotificationEmailPayload {
   to: string;
   subject: string;
   text: string;
+  actionUrl?: string | null;
 }
 
 export interface NotificationEmailAdapter {
@@ -168,6 +172,7 @@ export class NotificationService {
           to: options.recipientEmail,
           subject: input.title,
           text: input.message,
+          actionUrl: input.actionUrl ?? null,
         })
         .catch(() => false);
     }
@@ -318,9 +323,128 @@ export class NotificationService {
   }
 }
 
-export const defaultNotificationRepo = new InMemoryNotificationRepository();
+function toNotificationRecord(row: PrismaNotification): NotificationRecord {
+  return {
+    id: row.id,
+    userId: row.userId,
+    groupId: row.groupId,
+    type: row.type,
+    title: row.title,
+    message: row.message,
+    actionUrl: row.actionUrl,
+    read: row.read,
+    emailSent: row.emailSent,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export class PrismaNotificationEmailAdapter implements NotificationEmailAdapter {
+  async sendEmail(payload: NotificationEmailPayload): Promise<boolean> {
+    const result = await emailService.sendNotificationEmail({
+      to: payload.to,
+      title: payload.subject,
+      message: payload.text,
+      actionUrl: payload.actionUrl ?? null,
+    });
+    return result.delivered;
+  }
+}
+
+export class PrismaNotificationRepository implements NotificationRepository {
+  async create(
+    input: CreateNotificationInput,
+    emailSent: boolean,
+  ): Promise<NotificationRecord> {
+    const row = await prisma.notification.create({
+      data: {
+        userId: input.userId,
+        groupId: input.groupId ?? null,
+        type: input.type,
+        title: input.title,
+        message: input.message,
+        actionUrl: input.actionUrl ?? null,
+        emailSent,
+      },
+    });
+    return toNotificationRecord(row);
+  }
+
+  async findByUser(
+    userId: string,
+    query: ListNotificationsQuery,
+  ): Promise<NotificationRecord[]> {
+    const rows = await prisma.notification.findMany({
+      where: {
+        userId,
+        ...(query.unreadOnly ? { read: false } : {}),
+        ...(query.type ? { type: query.type } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: query.limit,
+    });
+    return rows.map(toNotificationRecord);
+  }
+
+  async countUnread(userId: string): Promise<number> {
+    return prisma.notification.count({
+      where: { userId, read: false },
+    });
+  }
+
+  async findById(notificationId: string): Promise<NotificationRecord | null> {
+    const row = await prisma.notification.findUnique({
+      where: { id: notificationId },
+    });
+    return row ? toNotificationRecord(row) : null;
+  }
+
+  async markRead(
+    userId: string,
+    notificationId: string,
+  ): Promise<NotificationRecord> {
+    const found = await prisma.notification.findUnique({
+      where: { id: notificationId },
+    });
+    if (!found) {
+      throw new AppError("Notification not found", 404);
+    }
+    if (found.userId !== userId) {
+      throw new AppError("You cannot modify another user's notification", 403);
+    }
+    const updated = await prisma.notification.update({
+      where: { id: notificationId },
+      data: { read: true },
+    });
+    return toNotificationRecord(updated);
+  }
+
+  async markAllRead(userId: string): Promise<number> {
+    const result = await prisma.notification.updateMany({
+      where: { userId, read: false },
+      data: { read: true },
+    });
+    return result.count;
+  }
+
+  async delete(userId: string, notificationId: string): Promise<void> {
+    const found = await prisma.notification.findUnique({
+      where: { id: notificationId },
+    });
+    if (!found) {
+      throw new AppError("Notification not found", 404);
+    }
+    if (found.userId !== userId) {
+      throw new AppError("You cannot delete another user's notification", 403);
+    }
+    await prisma.notification.delete({
+      where: { id: notificationId },
+    });
+  }
+}
+
+export const defaultNotificationRepo = new PrismaNotificationRepository();
 export const defaultNotificationEmailAdapter =
-  new InMemoryNotificationEmailAdapter();
+  new PrismaNotificationEmailAdapter();
 export const notificationService = new NotificationService(
   defaultNotificationRepo,
   defaultNotificationEmailAdapter,
