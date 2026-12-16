@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { ApiError, USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { AuthError } from "@/services/mock/authService";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
@@ -43,7 +44,9 @@ export default function Login() {
       const from = (location.state as LocationState | null)?.from;
       navigate(from && from !== "/login" ? from : "/dashboard");
     } catch (err) {
-      if (err instanceof AuthError) {
+      if (err instanceof ApiError || err instanceof AuthError) {
+        setServerError(err.message);
+      } else if (err instanceof Error) {
         setServerError(err.message);
       } else {
         setServerError("Something went wrong. Please try again.");
@@ -106,14 +109,16 @@ export default function Login() {
         </Button>
       </form>
 
-      <div className="mt-6 rounded-xl border border-beige-dark/60 bg-beige/40 px-4 py-3.5">
-        <p className="text-xs font-semibold text-charcoal">Development accounts</p>
-        <p className="mt-1 text-xs leading-relaxed text-charcoal-soft">
-          Participant: <code className="text-wine">emma@example.com</code> / password123
-          <br />
-          Admin: <code className="text-wine">oliver@example.com</code> / admin1234
-        </p>
-      </div>
+      {USE_MOCK_SERVICES && (
+        <div className="mt-6 rounded-xl border border-beige-dark/60 bg-beige/40 px-4 py-3.5">
+          <p className="text-xs font-semibold text-charcoal">Development accounts</p>
+          <p className="mt-1 text-xs leading-relaxed text-charcoal-soft">
+            Participant: <code className="text-wine">emma@example.com</code> / password123
+            <br />
+            Admin: <code className="text-wine">oliver@example.com</code> / admin1234
+          </p>
+        </div>
+      )}
 
       <p className="mt-6 text-center text-sm text-charcoal-soft">
         New to Secret Santa?{" "}

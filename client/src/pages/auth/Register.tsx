@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { ApiError } from "@/services/api/apiClient";
 import { AuthError } from "@/services/mock/authService";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
@@ -54,8 +55,9 @@ export default function Register() {
     }
     if (form.password.length === 0) {
       next.password = "Please choose a password.";
-    } else if (strength.score < 4) {
-      next.password = "Password doesn't meet all requirements yet.";
+    } else if (strength.score < 4 || !/[^A-Za-z0-9]/.test(form.password)) {
+      next.password =
+        "Password needs 8+ characters, upper, lower, number, and a special character.";
     }
     if (form.confirmPassword !== form.password) {
       next.confirmPassword = "Passwords don't match.";
@@ -72,15 +74,25 @@ export default function Register() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await register({
+      const result = await register({
         fullName: form.fullName,
         email: form.email,
         password: form.password,
       });
-      toast.success("Welcome aboard!", "Your account has been created.");
+      if (result.registrationStatus === "PENDING_PAYMENT") {
+        toast.info(
+          "Registration initiated",
+          "Complete your 30 ETB Telebirr payment and verification to log in."
+        );
+      } else {
+        toast.success(
+          "Account created!",
+          "Check your email to verify your address before signing in."
+        );
+      }
       navigate("/verify-email");
     } catch (err) {
-      if (err instanceof AuthError && err.code === "email_taken") {
+      if (err instanceof ApiError || err instanceof AuthError) {
         setServerError(err.message);
       } else {
         setServerError("Something went wrong. Please try again.");
@@ -135,7 +147,7 @@ export default function Register() {
           hint={
             form.password
               ? undefined
-              : "At least 8 characters with upper, lower, and a number."
+              : "At least 8 characters with upper, lower, number, and a special character."
           }
           onChange={(e) => set("password", e.target.value)}
         />

@@ -1,7 +1,11 @@
 /**
- * HTTP client foundation for future backend integration (post-Phase 6).
- * During the frontend phases, all operations use `src/services/mock/*`.
+ * HTTP client for the Express v1 backend (`server/`).
+ * Supports JWT Bearer access tokens (in-memory), HTTP-only refresh cookies,
+ * single-flight 401 token rotation, and double-submit `X-CSRF-Token` headers.
  */
+
+export const USE_MOCK_SERVICES =
+  import.meta.env.VITE_USE_MOCK_SERVICES === "true";
 
 export class ApiError extends Error {
   constructor(
@@ -15,30 +19,113 @@ export class ApiError extends Error {
   }
 }
 
+export interface ApiSuccessEnvelope<T> {
+  success: true;
+  message: string;
+  data: T;
+}
+
 export interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   token?: string | null;
+  /** Attach X-CSRF-Token read from the csrf_token cookie. */
+  csrf?: boolean;
+  /** Skip automatic 401 refresh + retry (e.g. for /auth/* endpoints). */
+  skipAuthRefresh?: boolean;
 }
 
 const DEFAULT_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000/api";
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api/v1";
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+let inMemoryAccessToken: string | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setAccessToken(token: string | null): void {
+  inMemoryAccessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
+export function onUnauthorizedSession(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+function deriveErrorCode(status: number, payload: unknown): string {
+  if (payload && typeof payload === "object" && "code" in payload && payload.code) {
+    return String((payload as { code: unknown }).code);
+  }
+  if (status === 401) return "invalid_credentials";
+  if (status === 403) return "forbidden";
+  if (status === 404) return "not_found";
+  if (status === 409) return "conflict";
+  if (status === 429) return "rate_limited";
+  if (status === 400) return "validation_error";
+  return "api_error";
+}
+
+function extractErrorMessage(status: number, payload: unknown): string {
+  if (payload && typeof payload === "object") {
+    const obj = payload as {
+      message?: unknown;
+      errors?: Array<{ message?: unknown }>;
+    };
+    if (Array.isArray(obj.errors) && obj.errors.length > 0 && obj.errors[0]?.message) {
+      return String(obj.errors[0].message);
+    }
+    if (typeof obj.message === "string" && obj.message.trim().length > 0) {
+      return obj.message;
+    }
+  }
+  return `Request failed (${status})`;
+}
 
 export class ApiClient {
   constructor(private readonly baseUrl: string = DEFAULT_BASE_URL) {}
 
-  async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const { body, headers, token, ...rest } = options;
+  private async executeFetch<T>(
+    path: string,
+    options: RequestOptions = {}
+  ): Promise<T> {
+    const {
+      body,
+      headers,
+      token,
+      csrf = false,
+      skipAuthRefresh: _skipAuthRefresh,
+      ...rest
+    } = options;
+
     const mergedHeaders = new Headers(headers);
 
     if (body !== undefined && !(body instanceof FormData)) {
       mergedHeaders.set("Content-Type", "application/json");
     }
-    if (token) {
-      mergedHeaders.set("Authorization", `Bearer ${token}`);
+
+    const effectiveToken = token === undefined ? inMemoryAccessToken : token;
+    if (effectiveToken) {
+      mergedHeaders.set("Authorization", `Bearer ${effectiveToken}`);
+    }
+
+    if (csrf) {
+      const csrfToken = readCookie("csrf_token");
+      if (csrfToken) {
+        mergedHeaders.set("X-CSRF-Token", csrfToken);
+      }
     }
 
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...rest,
+      credentials: "include",
       headers: mergedHeaders,
       body:
         body === undefined
@@ -54,18 +141,77 @@ export class ApiClient {
       : await response.text().catch(() => null);
 
     if (!response.ok) {
-      const msg =
-        (payload && typeof payload === "object" && "message" in payload
-          ? String((payload as { message: unknown }).message)
-          : null) ?? `Request failed (${response.status})`;
-      const code =
-        (payload && typeof payload === "object" && "code" in payload
-          ? String((payload as { code: unknown }).code)
-          : null) ?? "api_error";
-      throw new ApiError(response.status, code, msg, payload);
+      throw new ApiError(
+        response.status,
+        deriveErrorCode(response.status, payload),
+        extractErrorMessage(response.status, payload),
+        payload
+      );
     }
 
     return payload as T;
+  }
+
+  async refreshAccessToken(): Promise<string | null> {
+    if (refreshInFlight) {
+      return refreshInFlight;
+    }
+
+    refreshInFlight = (async () => {
+      try {
+        const res = await this.executeFetch<
+          ApiSuccessEnvelope<{ accessToken: string }>
+        >("/auth/refresh", {
+          method: "POST",
+          token: null,
+          csrf: true,
+          skipAuthRefresh: true,
+        });
+        const nextToken = res?.data?.accessToken ?? null;
+        setAccessToken(nextToken);
+        return nextToken;
+      } catch {
+        setAccessToken(null);
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+
+    return refreshInFlight;
+  }
+
+  async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    try {
+      return await this.executeFetch<T>(path, options);
+    } catch (error) {
+      const shouldRetry =
+        error instanceof ApiError &&
+        error.status === 401 &&
+        !options.skipAuthRefresh &&
+        options.token === undefined;
+
+      if (!shouldRetry) {
+        throw error;
+      }
+
+      const nextToken = await this.refreshAccessToken();
+      if (!nextToken) {
+        unauthorizedHandler?.();
+        throw error;
+      }
+
+      return this.executeFetch<T>(path, {
+        ...options,
+        token: nextToken,
+        skipAuthRefresh: true,
+      });
+    }
+  }
+
+  async requestData<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const envelope = await this.request<ApiSuccessEnvelope<T>>(path, options);
+    return envelope.data;
   }
 
   get<T>(path: string, options?: RequestOptions): Promise<T> {

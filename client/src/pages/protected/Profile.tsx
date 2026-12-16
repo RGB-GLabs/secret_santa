@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { GiftPreferencesForm } from "@/components/preferences/GiftPreferencesForm";
 import { GENDER_LABELS, type Gender } from "@/types/participant";
+import { USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
 import { formatDate } from "@/lib/format";
@@ -36,6 +37,7 @@ export default function Profile() {
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const changePassword = useAuthStore((s) => s.changePassword);
   const logout = useAuthStore((s) => s.logout);
+  const logoutAll = useAuthStore((s) => s.logoutAll);
   const navigate = useNavigate();
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -95,13 +97,20 @@ export default function Profile() {
 
     setSavingProfile(true);
     try {
-      await updateProfile({
-        fullName,
-        email,
-        phone: phone.trim() || null,
-        gender,
-        avatarUrl,
-      });
+      if (USE_MOCK_SERVICES) {
+        await updateProfile({
+          fullName,
+          email,
+          phone: phone.trim() || null,
+          gender,
+          avatarUrl,
+        });
+      } else {
+        await updateProfile({
+          fullName,
+          avatarUrl,
+        });
+      }
       toast.success("Profile updated", "Your personal details have been saved.");
     } catch (err) {
       toast.error(
@@ -120,8 +129,16 @@ export default function Profile() {
       setPasswordError("Please enter your current password.");
       return;
     }
-    if (newPassword.length < 8) {
-      setPasswordError("New password must be at least 8 characters.");
+    if (
+      newPassword.length < 8 ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/\d/.test(newPassword) ||
+      !/[^A-Za-z0-9]/.test(newPassword)
+    ) {
+      setPasswordError(
+        "New password needs 8+ characters, upper, lower, number, and a special character."
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -135,7 +152,15 @@ export default function Profile() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("Password changed", "Your password has been updated.");
+      if (USE_MOCK_SERVICES) {
+        toast.success("Password changed", "Your password has been updated.");
+      } else {
+        toast.success(
+          "Password changed",
+          "All active sessions were signed out. Please sign in with your new password."
+        );
+        navigate("/login");
+      }
     } catch (err) {
       setPasswordError(
         err instanceof Error ? err.message : "Could not change password."
@@ -145,9 +170,15 @@ export default function Profile() {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     toast.info("Signed out", "You have been logged out.");
+    navigate("/login");
+  };
+
+  const handleLogoutAll = async () => {
+    await logoutAll();
+    toast.info("Signed out everywhere", "All active sessions have been revoked.");
     navigate("/login");
   };
 
@@ -173,6 +204,15 @@ export default function Profile() {
             >
               Sign out
             </Button>
+            {!USE_MOCK_SERVICES && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLogoutAll}
+              >
+                Sign out all
+              </Button>
+            )}
           </div>
         }
       />
@@ -306,7 +346,9 @@ export default function Profile() {
             Change password
           </h2>
           <p className="mt-0.5 text-xs text-charcoal-soft">
-            Update your mock account password anytime.
+            {USE_MOCK_SERVICES
+              ? "Update your mock account password anytime."
+              : "Update your account password. Existing sessions will be signed out."}
           </p>
         </CardHeader>
         <CardBody>

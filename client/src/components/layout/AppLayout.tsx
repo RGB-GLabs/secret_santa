@@ -106,8 +106,8 @@ export function AppLayout() {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     toast.info("Signed out", "You have been logged out successfully.");
     navigate("/login");
   };

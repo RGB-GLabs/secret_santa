@@ -1,42 +1,116 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { MailOpen, RefreshCw, ArrowRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  MailOpen,
+  RefreshCw,
+  ArrowRight,
+  CheckCircle2,
+  AlertTriangle,
+} from "lucide-react";
 import { motion } from "motion/react";
+import { USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 export default function VerifyEmail() {
+  const [params] = useSearchParams();
+  const tokenFromUrl = params.get("token")?.trim() ?? "";
+
   const user = useAuthStore((s) => s.user);
+  const pendingEmail = useAuthStore((s) => s.pendingVerificationEmail);
+  const pendingStatus = useAuthStore((s) => s.pendingRegistrationStatus);
   const verifyEmail = useAuthStore((s) => s.verifyEmail);
   const resendVerification = useAuthStore((s) => s.resendVerification);
   const navigate = useNavigate();
 
+  const [emailInput, setEmailInput] = useState(
+    pendingEmail ?? user?.email ?? ""
+  );
+  const [verifying, setVerifying] = useState(Boolean(tokenFromUrl));
+  const [verified, setVerified] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [resendCount, setResendCount] = useState(0);
 
-  const handleVerify = async () => {
+  useEffect(() => {
+    if (USE_MOCK_SERVICES || !tokenFromUrl) {
+      return;
+    }
+
+    let cancelled = false;
+    setVerifying(true);
+    setVerifyError(null);
+
+    verifyEmail(tokenFromUrl)
+      .then(() => {
+        if (cancelled) return;
+        setVerified(true);
+        toast.success(
+          "Email verified",
+          "Your email is confirmed. You can sign in now."
+        );
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setVerifyError(
+          err instanceof Error
+            ? err.message
+            : "This verification link is invalid or has expired."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setVerifying(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tokenFromUrl, verifyEmail]);
+
+  const handleMockContinue = async () => {
     try {
       await verifyEmail();
       toast.success("Email verified", "Thanks for confirming your address.");
       navigate("/dashboard");
     } catch {
-      // Mock: treat as verified and continue.
       toast.info("Already verified", "This account is already confirmed.");
       navigate("/dashboard");
     }
   };
 
   const handleResend = async () => {
+    const target = emailInput.trim() || pendingEmail || user?.email;
+    if (!USE_MOCK_SERVICES && !target) {
+      toast.error(
+        "Email required",
+        "Enter the email address you registered with."
+      );
+      return;
+    }
+
     setResending(true);
-    await resendVerification();
-    setResending(false);
-    setResendCount((c) => c + 1);
-    toast.success(
-      "Verification email resent",
-      user ? `Another email is on its way to ${user.email}.` : undefined
-    );
+    try {
+      await resendVerification(target);
+      setResendCount((c) => c + 1);
+      toast.success(
+        "Verification email sent",
+        target
+          ? `If an unverified account exists for ${target}, a link has been sent.`
+          : undefined
+      );
+    } catch (err) {
+      toast.error(
+        "Could not resend",
+        err instanceof Error ? err.message : "Please try again later."
+      );
+    } finally {
+      setResending(false);
+    }
   };
+
+  const displayEmail = pendingEmail ?? user?.email;
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-cream px-5 py-12">
@@ -49,49 +123,132 @@ export default function VerifyEmail() {
         <motion.span
           initial={{ scale: 0.8, rotate: -6 }}
           animate={{ scale: 1, rotate: 0 }}
-          transition={{ type: "spring", stiffness: 200, damping: 16, delay: 0.15 }}
+          transition={{
+            type: "spring",
+            stiffness: 200,
+            damping: 16,
+            delay: 0.15,
+          }}
           className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-beige-dark/60 bg-beige/50 text-wine shadow-soft"
         >
-          <MailOpen size={36} strokeWidth={1.4} aria-hidden="true" />
+          {verified ? (
+            <CheckCircle2
+              size={36}
+              strokeWidth={1.5}
+              className="text-forest"
+              aria-hidden="true"
+            />
+          ) : verifyError ? (
+            <AlertTriangle size={36} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <MailOpen size={36} strokeWidth={1.4} aria-hidden="true" />
+          )}
         </motion.span>
 
         <h1 className="mt-7 font-display text-2xl font-semibold text-charcoal">
-          Verify your email
+          {verified
+            ? "Email verified"
+            : verifying
+              ? "Verifying your email…"
+              : verifyError
+                ? "Verification failed"
+                : "Verify your email"}
         </h1>
+
         <p className="mt-3 text-sm leading-relaxed text-charcoal-soft">
-          {user ? (
+          {verified ? (
+            "Your email address has been confirmed. Sign in to access your Secret Santa groups."
+          ) : verifying ? (
+            "Hang tight while we confirm your verification link."
+          ) : verifyError ? (
+            verifyError
+          ) : USE_MOCK_SERVICES && user ? (
             <>
               One more step, {user.fullName.split(" ")[0]} — in a real build
-              we'd ask you to confirm{" "}
+              we&apos;d ask you to confirm{" "}
               <strong className="text-charcoal">{user.email}</strong>. For this
               mock demo, just continue below.
             </>
+          ) : pendingStatus === "PENDING_PAYMENT" ? (
+            <>
+              Your registration for{" "}
+              <strong className="text-charcoal">{displayEmail}</strong> is
+              pending the 30 ETB Telebirr registration verification. Once
+              approved, use the verification link emailed to you.
+            </>
+          ) : displayEmail ? (
+            <>
+              We sent a verification link to{" "}
+              <strong className="text-charcoal">{displayEmail}</strong>. Open
+              the link in your inbox to activate your account.
+            </>
           ) : (
-            "Confirm your email address to finish setting up your account."
+            "Open the verification link from your inbox, or enter your email below to request a new one."
           )}
         </p>
 
-        <div className="mt-8 flex flex-col gap-3">
-          <Button size="lg" onClick={handleVerify} iconRight={<ArrowRight size={17} />}>
-            Continue
-          </Button>
-          <Button
-            variant="outline"
-            loading={resending}
-            disabled={resendCount >= 3}
-            onClick={handleResend}
-            icon={<RefreshCw size={16} />}
-          >
-            {resendCount >= 3
-              ? "Email resent — check your inbox"
-              : "Resend verification email"}
-          </Button>
+        <div className="mt-7 flex flex-col gap-3 text-left">
+          {verified ? (
+            <Button
+              size="lg"
+              className="w-full"
+              onClick={() => navigate("/login")}
+              iconRight={<ArrowRight size={17} />}
+            >
+              Sign in to continue
+            </Button>
+          ) : USE_MOCK_SERVICES ? (
+            <>
+              <Button
+                size="lg"
+                onClick={handleMockContinue}
+                iconRight={<ArrowRight size={17} />}
+              >
+                Continue
+              </Button>
+              <Button
+                variant="outline"
+                loading={resending}
+                disabled={resendCount >= 3}
+                onClick={handleResend}
+                icon={<RefreshCw size={16} />}
+              >
+                {resendCount >= 3
+                  ? "Email resent — check your inbox"
+                  : "Resend verification email"}
+              </Button>
+            </>
+          ) : (
+            <>
+              {!displayEmail && (
+                <Input
+                  label="Registered email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                />
+              )}
+              <Button
+                variant="outline"
+                loading={resending}
+                disabled={verifying || resendCount >= 3}
+                onClick={handleResend}
+                icon={<RefreshCw size={16} />}
+              >
+                {resendCount >= 3
+                  ? "Email resent — check your inbox"
+                  : "Resend verification email"}
+              </Button>
+              <Link
+                to="/login"
+                className="mt-1 block text-center text-sm font-medium text-wine hover:underline"
+              >
+                Back to sign in
+              </Link>
+            </>
+          )}
         </div>
-
-        <p className="mt-6 text-xs leading-relaxed text-charcoal-faint">
-          This is a frontend demonstration — no real email is sent and the
-          continue button simply simulates a successful verification.
-        </p>
       </motion.div>
     </div>
   );
