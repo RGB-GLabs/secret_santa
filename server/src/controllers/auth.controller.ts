@@ -15,13 +15,12 @@ import type {
 
 export async function register(req: Request, res: Response): Promise<void> {
   const result = await authService.registerUser(req.body as RegisterInput);
+  const message =
+    result.registrationStatus === "PENDING_PAYMENT"
+      ? "Registration initiated. Send 30 ETB via Telebirr and submit your transaction ID for admin verification."
+      : "Registration successful. Please verify your email address to activate login.";
 
-  sendSuccess(
-    res,
-    201,
-    "Registration successful. Please verify your email address to activate login.",
-    result,
-  );
+  sendSuccess(res, 201, message, result);
 }
 
 export async function login(req: Request, res: Response): Promise<void> {

@@ -1,4 +1,9 @@
 import crypto from "node:crypto";
+import { prisma } from "../config/database.js";
+import {
+  Prisma,
+  type Payment as PrismaPayment,
+} from "../generated/prisma/client.js";
 import { AppError } from "../utils/app-error.js";
 import type {
   CreatePaymentRecordInput,
@@ -45,54 +50,8 @@ export interface GroupPaymentContext {
   groupId: string;
   groupName: string;
   ownerUserId: string;
+  adminUserIds?: string[];
   paymentRequired: boolean;
-}
-
-/**
- * Future payment provider adapter contract (e.g., Payo API / webhooks).
- */
-export interface PaymentProviderAdapter {
-  readonly providerName: string;
-  verifyWebhookSignature(payload: string, signature: string): boolean;
-  createCheckoutReference(params: {
-    groupId: string;
-    participantId: string;
-    amount: number;
-    currency: string;
-  }): Promise<{ reference: string; instructions: string }>;
-}
-
-export class PayoProviderAdapter implements PaymentProviderAdapter {
-  readonly providerName = "Payo";
-
-  constructor(private readonly webhookSecret: string = "") {}
-
-  verifyWebhookSignature(payload: string, signature: string): boolean {
-    if (!this.webhookSecret || !signature) return false;
-    const expected = crypto
-      .createHmac("sha256", this.webhookSecret)
-      .update(payload)
-      .digest("hex");
-    const sigBuf = Buffer.from(signature, "utf8");
-    const expBuf = Buffer.from(expected, "utf8");
-    return (
-      sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)
-    );
-  }
-
-  async createCheckoutReference(params: {
-    groupId: string;
-    participantId: string;
-    amount: number;
-    currency: string;
-  }): Promise<{ reference: string; instructions: string }> {
-    const token = crypto.randomBytes(3).toString("hex").toUpperCase();
-    const reference = `PAYO-${token}`;
-    return {
-      reference,
-      instructions: `Send ${params.amount} ${params.currency} via Payo using reference ${reference}.`,
-    };
-  }
 }
 
 export interface PaymentRepository {
@@ -105,6 +64,9 @@ export interface PaymentRepository {
   findByGroupAndUser(
     groupId: string,
     userId: string,
+  ): Promise<PaymentRecord | null>;
+  findByTransactionReference(
+    transactionReference: string,
   ): Promise<PaymentRecord | null>;
   listByGroup(
     groupId: string,
@@ -161,6 +123,16 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     );
   }
 
+  async findByTransactionReference(
+    transactionReference: string,
+  ): Promise<PaymentRecord | null> {
+    return (
+      Array.from(this.records.values()).find(
+        (r) => r.transactionReference === transactionReference,
+      ) ?? null
+    );
+  }
+
   async listByGroup(
     groupId: string,
     status?: PaymentVerificationStatus,
@@ -198,7 +170,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
       userId: input.userId ?? null,
       amount: input.amount,
       currency: input.currency ?? "ETB",
-      provider: input.provider ?? "Payo",
+      provider: input.provider ?? "telebirr",
       status: "UNPAID",
       transactionReference: null,
       receiptUrl: null,
@@ -225,10 +197,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
 }
 
 export class PaymentService {
-  constructor(
-    private readonly repo: PaymentRepository,
-    public readonly providerAdapter: PaymentProviderAdapter,
-  ) {}
+  constructor(private readonly repo: PaymentRepository) {}
 
   private async requireAdminContext(
     actorUserId: string,
@@ -238,7 +207,10 @@ export class PaymentService {
     if (!group) {
       throw new AppError("Group not found", 404);
     }
-    if (group.ownerUserId !== actorUserId) {
+    if (
+      group.ownerUserId !== actorUserId &&
+      !(group.adminUserIds?.includes(actorUserId) ?? false)
+    ) {
       throw new AppError(
         "Only the group administrator can manage group payments",
         403,
@@ -310,8 +282,17 @@ export class PaymentService {
       throw new AppError("This payment has already been verified", 400);
     }
 
+    const normalizedRef = input.transactionReference.trim().toUpperCase();
+    const existingRef = await this.repo.findByTransactionReference(normalizedRef);
+    if (existingRef && existingRef.id !== record.id) {
+      throw new AppError(
+        "This Telebirr transaction ID has already been submitted",
+        409,
+      );
+    }
+
     record.status = "PENDING_VERIFICATION";
-    record.transactionReference = input.transactionReference.trim();
+    record.transactionReference = normalizedRef;
     record.receiptUrl = input.receiptUrl ?? null;
     record.receiptFileName = input.receiptFileName ?? null;
     record.receiptMimeType = input.receiptMimeType ?? null;
@@ -452,9 +433,196 @@ export class PaymentService {
   }
 }
 
-export const defaultPaymentRepo = new InMemoryPaymentRepository();
-export const payoProviderAdapter = new PayoProviderAdapter();
-export const paymentService = new PaymentService(
-  defaultPaymentRepo,
-  payoProviderAdapter,
-);
+function toPaymentRecord(row: PrismaPayment): PaymentRecord {
+  return {
+    id: row.id,
+    groupId: row.groupId,
+    participantId: row.participantId,
+    userId: row.userId,
+    amount: row.amount,
+    currency: row.currency,
+    provider: row.provider,
+    status: row.status,
+    transactionReference: row.transactionReference,
+    receiptUrl: row.receiptUrl,
+    receiptFileName: row.receiptFileName,
+    receiptMimeType: row.receiptMimeType,
+    receiptSizeBytes: row.receiptSizeBytes,
+    submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
+    verifiedByUserId: row.verifiedByUserId,
+    verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
+    rejectedAt: row.rejectedAt ? row.rejectedAt.toISOString() : null,
+    rejectionReason: row.rejectionReason,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toParticipantPaymentStatus(status: PaymentVerificationStatus): string {
+  switch (status) {
+    case "VERIFIED":
+      return "PAID";
+    case "PENDING_VERIFICATION":
+      return "PENDING";
+    case "REJECTED":
+      return "REJECTED";
+    case "UNPAID":
+    default:
+      return "UNPAID";
+  }
+}
+
+export class PrismaPaymentRepository implements PaymentRepository {
+  async getGroupContext(groupId: string): Promise<GroupPaymentContext | null> {
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+      include: {
+        memberships: {
+          select: { userId: true, role: true },
+        },
+      },
+    });
+    if (!group) return null;
+
+    const adminUserIds = group.memberships
+      .filter((m) => m.role === "ADMIN")
+      .map((m) => m.userId);
+
+    return {
+      groupId: group.id,
+      groupName: group.name,
+      ownerUserId: group.createdById,
+      adminUserIds,
+      paymentRequired:
+        group.participationFee !== null && Number(group.participationFee) > 0,
+    };
+  }
+
+  async findById(paymentId: string): Promise<PaymentRecord | null> {
+    const row = await prisma.payment.findUnique({ where: { id: paymentId } });
+    return row ? toPaymentRecord(row) : null;
+  }
+
+  async findByGroupAndParticipant(
+    groupId: string,
+    participantId: string,
+  ): Promise<PaymentRecord | null> {
+    const row = await prisma.payment.findUnique({
+      where: { groupId_participantId: { groupId, participantId } },
+    });
+    return row ? toPaymentRecord(row) : null;
+  }
+
+  async findByGroupAndUser(
+    groupId: string,
+    userId: string,
+  ): Promise<PaymentRecord | null> {
+    const row = await prisma.payment.findFirst({
+      where: { groupId, userId },
+    });
+    return row ? toPaymentRecord(row) : null;
+  }
+
+  async findByTransactionReference(
+    transactionReference: string,
+  ): Promise<PaymentRecord | null> {
+    const row = await prisma.payment.findUnique({
+      where: { transactionReference },
+    });
+    return row ? toPaymentRecord(row) : null;
+  }
+
+  async listByGroup(
+    groupId: string,
+    status?: PaymentVerificationStatus,
+  ): Promise<PaymentRecord[]> {
+    const rows = await prisma.payment.findMany({
+      where: {
+        groupId,
+        ...(status ? { status } : {}),
+      },
+      orderBy: { updatedAt: "desc" },
+    });
+    return rows.map(toPaymentRecord);
+  }
+
+  async listByUser(userId: string): Promise<PaymentRecord[]> {
+    const rows = await prisma.payment.findMany({
+      where: { userId },
+      orderBy: { updatedAt: "desc" },
+    });
+    return rows.map(toPaymentRecord);
+  }
+
+  async create(
+    groupId: string,
+    input: CreatePaymentRecordInput,
+  ): Promise<PaymentRecord> {
+    const participant = await prisma.participant.findUnique({
+      where: { id: input.participantId },
+      select: { id: true, groupId: true, userId: true },
+    });
+    if (!participant || participant.groupId !== groupId) {
+      throw new AppError("Participant not found in this group", 404);
+    }
+
+    try {
+      const created = await prisma.payment.create({
+        data: {
+          groupId,
+          participantId: input.participantId,
+          userId: input.userId ?? participant.userId ?? null,
+          amount: input.amount,
+          currency: input.currency ?? "ETB",
+          provider: input.provider ?? "telebirr",
+          status: "UNPAID",
+        },
+      });
+      return toPaymentRecord(created);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new AppError(
+          "Payment record already exists for this participant",
+          409,
+        );
+      }
+      throw error;
+    }
+  }
+
+  async save(record: PaymentRecord): Promise<PaymentRecord> {
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.payment.update({
+        where: { id: record.id },
+        data: {
+          status: record.status,
+          transactionReference: record.transactionReference,
+          receiptUrl: record.receiptUrl,
+          receiptFileName: record.receiptFileName,
+          receiptMimeType: record.receiptMimeType,
+          receiptSizeBytes: record.receiptSizeBytes,
+          submittedAt: record.submittedAt ? new Date(record.submittedAt) : null,
+          verifiedByUserId: record.verifiedByUserId,
+          verifiedAt: record.verifiedAt ? new Date(record.verifiedAt) : null,
+          rejectedAt: record.rejectedAt ? new Date(record.rejectedAt) : null,
+          rejectionReason: record.rejectionReason,
+        },
+      });
+
+      await tx.participant.update({
+        where: { id: record.participantId },
+        data: { paymentStatus: toParticipantPaymentStatus(record.status) },
+      });
+
+      return saved;
+    });
+
+    return toPaymentRecord(updated);
+  }
+}
+
+export const defaultPaymentRepo = new PrismaPaymentRepository();
+export const paymentService = new PaymentService(defaultPaymentRepo);

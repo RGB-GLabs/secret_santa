@@ -103,6 +103,17 @@ Run inside `server/`:
 - `GET /api/v1/draws/my-assignments` — List all personal assignments belonging to the signed-in user (`200`).
 - `GET /api/v1/draws/history` — List aggregate draw history across the signed-in user's groups without exposing pairings (`200`).
 
+### Manual Telebirr Payments (Phase 6)
+
+> Controlled via `REQUIRE_REGISTRATION_PAYMENT=true` (`false` bypasses the registration fee). All payment verification is manual by an administrator after checking the submitted Telebirr transaction ID directly in Telebirr — there are no third-party payment gateways, webhooks, or automated verifications.
+
+- `GET /api/v1/payments/registration/status` — Check pending registration payment status via opaque `statusToken` (`?token=...` or `x-registration-token`).
+- `POST /api/v1/payments/registration/submit` — Submit a Telebirr transaction ID (`PENDING` / `REJECTED` → `PENDING_VERIFICATION`).
+- `POST /api/v1/payments/registration/resume` — Resume an unpaid registration and retrieve manual Telebirr instructions.
+- `GET /api/v1/payments/admin/registration`, `/pending`, `/approved`, `/rejected`, `/:paymentId` — _(Admin only)_ Review and filter manual Telebirr registration payments.
+- `POST /api/v1/payments/admin/registration/:paymentId/approve` & `/reject` — _(Admin only)_ Explicitly approve (activates user and sends verification email) or reject (allows resubmission) a registration payment.
+- `GET /POST /api/v1/payments/groups/:groupId...` & `GET /api/v1/payments/me` — Group participation payment submission and admin verification.
+
 ### Standard Response & Error Format
 
 - **Success:** `{ "success": true, "message": "...", "data": ... }`

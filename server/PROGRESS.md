@@ -19,7 +19,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 | --------- | ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Mahi**  | 100 (Phases 1, 2, 4)          | **5**     | Phase 6 Auth/Draw/Assignment Integration & Security (5)                                                                                                             | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
 | **Meazi** | 51 (Phase 3)                  | **13**    | Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                                                                                           | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
-| **Keri**  | 50 (Phase 5 + Phase 6 slices) | **14**    | Phase 6 Payment Prisma model, Frontend Integration (Chat/Notif/Payment/Socket), QA Bugfix/Review & Production Deployment (14)                                       | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
+| **Keri**  | 51 (Phase 5 + Phase 6 slices) | **13**    | Phase 6 Frontend Integration (Chat/Notif/Payment/Socket), QA Bugfix/Review & Production Deployment (13)                                                           | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
 
 ### Merge Conflict Prevention Rules
 
@@ -294,7 +294,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Payments
 
-- [ ] **[Keri]** Design Payment database model. _(Drafted in `prisma/keri.phase5-6.prisma.draft`; awaiting Mahi/Meazi schema merge)_
+- [x] **[Keri]** Design Payment database model. _(Promoted `Payment` model to `prisma/schema.prisma`, generated `20261216180000_add_phase6_group_payment_model` and `20261216193000_switch_to_manual_telebirr_payments` migrations, upgraded `PrismaPaymentRepository` syncing `Participant.paymentStatus`; registration fee uses `RegistrationPayment` in `prisma/schema.prisma`)_
 - [x] **[Keri]** Implement payment record creation.
 - [x] **[Keri]** Implement payment submission.
 - [x] **[Keri]** Implement receipt upload.
@@ -305,7 +305,18 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [x] **[Keri]** Implement group payment summaries.
 - [x] **[Keri]** Enforce payment authorization.
 - [x] **[Keri]** Prevent unverified payment approval.
-- [x] **[Keri]** Prepare architecture for future payment provider integration.
+- [x] **[Keri]** Prepare architecture for future payment provider integration. _(Payo removed; backend standardized on manual Telebirr transaction ID verification)_
+
+### Manual Telebirr Verification (30 ETB Registration & Admin Review — Backend)
+
+- **Status summary:**
+  - **Payo Removal:** Completed — removed `payo.service.ts`, webhook routes, `rawBody` parser, and all Payo env variables/tests.
+  - **Database Schema & Migrations (`prisma/schema.prisma`, `20261216193000_switch_to_manual_telebirr_payments`):** Completed locally (validated & Prisma client regenerated); live Supabase push pending `prisma migrate deploy`. `RegistrationPayment` stores `paymentMethod = "telebirr"`, `@unique` `transactionId`, `PENDING | PENDING_VERIFICATION | PAID | REJECTED`, `submittedAt`, `verifiedAt`, `rejectedAt`, `reviewedByAdminId`, `rejectionReason`, and `verificationNotes`.
+  - **Environment Control (`REQUIRE_REGISTRATION_PAYMENT=true|false`, `TELEBIRR_ACCOUNT_NUMBER`, `TELEBIRR_ACCOUNT_NAME`):** Completed in `src/config/env.ts`, `.env.example`, `.env`, and `tests/setup.ts`.
+  - **Manual Telebirr Submission & Retry (`POST /api/v1/payments/registration/submit`, `GET /registration/status`, `POST /registration/resume`):** Completed & tested (format validation, duplicate TXN ID protection, `PAID` lock, resubmission after `REJECTED`, abandoned-registration TTL cleanup).
+  - **Admin Verification Endpoints (`GET /api/v1/payments/admin/registration`, `/pending`, `/approved`, `/rejected`, `/:paymentId`, `POST /:paymentId/approve`, `POST /:paymentId/reject`):** Completed & tested (`ADMIN` role enforcement, self-approval block, atomic transaction activation, concurrent approval guard, post-commit verification email, audit logs).
+  - **Documentation & Postman (`docs/registration-payment.md`, `docs/deployment.md`, `README.md`, `src/docs/swagger.ts`, `postman/secret-santa-phase6.postman_collection.json`):** Completed.
+  - **Remaining Tasks / Limitations:** Apply pending Phase 5–6 migrations to live Supabase DB (`npx prisma migrate deploy`), configure actual administrator Telebirr account details (`TELEBIRR_ACCOUNT_NUMBER`, `TELEBIRR_ACCOUNT_NAME`) in `.env`, and integrate frontend pages in Phase 6 UI work.
 
 ### Frontend integration
 
@@ -360,14 +371,15 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ## CURRENT STATUS
 
-- **Current phase:** Phases 1, 2, 3, 4 & 5 Complete (`prisma/schema.prisma` includes Phase 5 models; run `npx prisma migrate dev --name add_phase5_chat_preferences_notifications` when connected to Supabase) — Phase 6 In Progress
-- **Completed phases:** 5/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28, Phase 5: 30/30, Phase 6: 20/52)
-- **Overall status:** In progress (201 / 233 tasks completed: Mahi 100, Meazi 51, Keri 50; 32 remaining: Mahi 5, Meazi 13, Keri 14)
+- **Current phase:** Phases 1, 2, 3, 4 & 5 Complete; Phase 6 Manual Telebirr Verification (30 ETB registration + group payments + `.env` `REQUIRE_REGISTRATION_PAYMENT` toggle) backend implementation & unit/integration tests complete (`prisma/migrations/20261216193000_switch_to_manual_telebirr_payments` ready for `prisma migrate deploy`)
+- **Completed phases:** 5/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28, Phase 5: 30/30, Phase 6: 21/52 checklist items + Manual Telebirr backend complete)
+- **Overall status:** In progress (202 / 233 checklist tasks completed: Mahi 100, Meazi 51, Keri 51; 31 remaining: Mahi 5, Meazi 13, Keri 13; 11 / 11 test files passing locally with `mock-prisma.ts`)
 - **Last updated:** 2026-12-16
 
 ## BLOCKERS
 
-- **Swagger/OpenAPI documentation:** Scheduled for Phase 6 under Keri; Phases 1–4 endpoints are documented in `server/README.md` and `server/postman/`.
+- **Live Supabase Migration Apply:** Run `npx prisma migrate deploy` (or `npx prisma migrate dev`) in `secret_santa/server` against your active Supabase connection so Phase 5 and Phase 6 (`20261216193000_switch_to_manual_telebirr_payments`) tables and columns are applied to PostgreSQL.
+- **Administrator Telebirr Config:** Set your live `TELEBIRR_ACCOUNT_NUMBER` and `TELEBIRR_ACCOUNT_NAME` in `server/.env` before collecting real 30 ETB transfers.
 
 ## ARCHITECTURAL DECISIONS
 

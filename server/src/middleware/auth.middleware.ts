@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../config/database.js";
+import { env } from "../config/env.js";
 import type { UserRole } from "../generated/prisma/client.js";
 import { AppError } from "../utils/app-error.js";
 import { verifyAccessToken } from "../utils/jwt.js";
@@ -35,8 +36,19 @@ export async function authenticate(
         role: true,
         isEmailVerified: true,
         isActive: true,
+        registrationPaymentStatus: true,
       },
     });
+
+    if (
+      env.REQUIRE_REGISTRATION_PAYMENT &&
+      user?.registrationPaymentStatus === "PENDING"
+    ) {
+      throw new AppError(
+        "Please complete the 30 ETB registration payment before accessing your account",
+        403,
+      );
+    }
 
     if (!user || !user.isActive) {
       throw new AppError("Authentication failed: account is unavailable", 401);

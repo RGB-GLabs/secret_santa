@@ -12,7 +12,7 @@ Configure these variables in your hosting platform (never commit `server/.env`):
 - `DIRECT_URL` — Supabase **Direct Connection** URL (port `5432`) for migrations
 - `JWT_ACCESS_SECRET` — strong random 32+ byte secret
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` — production email provider
-- `PAYMENT_PROVIDER=Payo` & `PAYMENT_WEBHOOK_SECRET` — webhook HMAC verification secret
+- `REQUIRE_REGISTRATION_PAYMENT=true`, `REGISTRATION_FEE_ETB=30`, `TELEBIRR_ACCOUNT_NUMBER`, `TELEBIRR_ACCOUNT_NAME` — manual Telebirr registration fee configuration
 
 ## 2. Database Migrations & Backups
 

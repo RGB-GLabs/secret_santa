@@ -23,18 +23,25 @@ enum UserRole {
   ADMIN
 }
 
+enum AccountRegistrationPaymentStatus {
+  NOT_REQUIRED
+  PENDING
+  VERIFIED
+}
+
 model User {
-  id              String   @id @default(uuid()) @db.Uuid
-  email           String   @unique
-  passwordHash    String   @map("password_hash")
-  firstName       String   @map("first_name")
-  lastName        String   @map("last_name")
-  profilePicture  String?  @map("profile_picture")
-  role            UserRole @default(USER)
-  isEmailVerified Boolean  @default(false) @map("is_email_verified")
-  isActive        Boolean  @default(true) @map("is_active")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id                        String                           @id @default(uuid()) @db.Uuid
+  email                     String                           @unique
+  passwordHash              String                           @map("password_hash")
+  firstName                 String                           @map("first_name")
+  lastName                  String                           @map("last_name")
+  profilePicture            String?                          @map("profile_picture")
+  role                      UserRole                         @default(USER)
+  isEmailVerified           Boolean                          @default(false) @map("is_email_verified")
+  isActive                  Boolean                          @default(true) @map("is_active")
+  registrationPaymentStatus AccountRegistrationPaymentStatus @default(NOT_REQUIRED) @map("registration_payment_status")
+  createdAt                 DateTime                         @default(now()) @map("created_at")
+  updatedAt                 DateTime                         @updatedAt @map("updated_at")
 
   refreshTokens           RefreshToken[]
   emailVerificationTokens EmailVerificationToken[]
@@ -56,6 +63,12 @@ model User {
   giverConversations     Conversation[]  @relation("GiverConversations")
   recipientConversations Conversation[]  @relation("RecipientConversations")
   notifications          Notification[]
+
+  // Phase 6 relations (Keri)
+  registrationPayments         RegistrationPayment[] @relation("UserRegistrationPayments")
+  reviewedRegistrationPayments RegistrationPayment[] @relation("ReviewedRegistrationPayments")
+  payments                     Payment[]             @relation("UserPayments")
+  verifiedPayments             Payment[]             @relation("VerifiedPayments")
 
   @@index([isActive])
   @@map("users")
@@ -159,6 +172,9 @@ model Group {
   conversations Conversation[]
   notifications Notification[]
 
+  // Phase 6 relations (Keri)
+  payments Payment[]
+
   @@map("groups")
 }
 
@@ -192,6 +208,9 @@ model Participant {
 
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // Phase 6 relations (Keri)
+  payment Payment?
 
   @@unique([groupId, email])
   @@map("participants")
@@ -374,4 +393,83 @@ model Notification {
 
   @@index([userId, read, createdAt])
   @@map("notifications")
+}
+
+// --- Phase 6: Mandatory Manual Telebirr Registration Payment (Keri) ---
+
+enum RegistrationPaymentStatus {
+  PENDING
+  PENDING_VERIFICATION
+  PAID
+  REJECTED
+}
+
+model RegistrationPayment {
+  id                String                    @id @default(uuid()) @db.Uuid
+  userId            String                    @map("user_id") @db.Uuid
+  statusTokenHash   String                    @unique @map("status_token_hash")
+  amount            Int
+  currency          String                    @default("ETB")
+  paymentMethod     String                    @default("telebirr") @map("payment_method")
+  transactionId     String?                   @unique @map("transaction_id")
+  status            RegistrationPaymentStatus @default(PENDING)
+  submittedAt       DateTime?                 @map("submitted_at")
+  verifiedAt        DateTime?                 @map("verified_at")
+  rejectedAt        DateTime?                 @map("rejected_at")
+  reviewedByAdminId String?                   @map("reviewed_by_admin_id") @db.Uuid
+  rejectionReason   String?                   @map("rejection_reason")
+  verificationNotes String?                   @map("verification_notes")
+  createdAt         DateTime                  @default(now()) @map("created_at")
+  updatedAt         DateTime                  @updatedAt @map("updated_at")
+
+  user            User  @relation("UserRegistrationPayments", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedByAdmin User? @relation("ReviewedRegistrationPayments", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, submittedAt])
+  @@index([createdAt])
+  @@map("registration_payments")
+}
+
+// --- Phase 6: Group Participation Payments (Keri) ---
+
+enum PaymentVerificationStatus {
+  UNPAID
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+}
+
+model Payment {
+  id                   String                    @id @default(uuid()) @db.Uuid
+  groupId              String                    @map("group_id") @db.Uuid
+  participantId        String                    @unique @map("participant_id") @db.Uuid
+  userId               String?                   @map("user_id") @db.Uuid
+  amount               Int
+  currency             String                    @default("ETB")
+  provider             String                    @default("telebirr")
+  status               PaymentVerificationStatus @default(UNPAID)
+  transactionReference String?                   @unique @map("transaction_reference")
+  receiptUrl           String?                   @map("receipt_url")
+  receiptFileName      String?                   @map("receipt_file_name")
+  receiptMimeType      String?                   @map("receipt_mime_type")
+  receiptSizeBytes     Int?                      @map("receipt_size_bytes")
+  submittedAt          DateTime?                 @map("submitted_at")
+  verifiedByUserId     String?                   @map("verified_by_user_id") @db.Uuid
+  verifiedAt           DateTime?                 @map("verified_at")
+  rejectedAt           DateTime?                 @map("rejected_at")
+  rejectionReason      String?                   @map("rejection_reason")
+  verificationNotes    String?                   @map("verification_notes")
+  createdAt            DateTime                  @default(now()) @map("created_at")
+  updatedAt            DateTime                  @updatedAt @map("updated_at")
+
+  group       Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  user        User?       @relation("UserPayments", fields: [userId], references: [id], onDelete: SetNull)
+  verifiedBy  User?       @relation("VerifiedPayments", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([groupId, participantId])
+  @@index([groupId, status])
+  @@index([userId])
+  @@map("payments")
 }

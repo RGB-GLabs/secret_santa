@@ -55,9 +55,15 @@ export function attachSocketServer(httpServer: HttpServer): SocketIOServer {
           role: true,
           isEmailVerified: true,
           isActive: true,
+          registrationPaymentStatus: true,
         },
       });
-      if (!user || !user.isActive) {
+      if (
+        !user ||
+        !user.isActive ||
+        (env.REQUIRE_REGISTRATION_PAYMENT &&
+          user.registrationPaymentStatus === "PENDING")
+      ) {
         next(new Error("Invalid or inactive user session"));
         return;
       }

@@ -63,3 +63,11 @@ export const invitationRateLimit = createAuthRateLimiter({
   limit: 20,
   message: "Too many requests, please try again later",
 });
+
+// --- Phase 6: Registration payment status & retry endpoints (Keri) ---
+
+export const registrationPaymentLimiter = createAuthRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  message: "Too many registration payment requests, please try again later",
+});

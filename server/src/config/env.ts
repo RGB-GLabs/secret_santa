@@ -99,9 +99,14 @@ const envSchema = z
 
     // --- Phase 5-6: Sockets, Notifications & Payments (Keri) ---
     SOCKET_CORS_ORIGIN: z.string().trim().default("http://localhost:5173"),
-    PAYMENT_PROVIDER: z.enum(["mock", "payo"]).default("mock"),
-    PAYMENT_WEBHOOK_SECRET: z.string().trim().default("dev-payment-webhook-secret-change-in-production"),
     MAX_RECEIPT_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+
+    // --- Phase 6: Manual Telebirr Registration Payment (Keri) ---
+    REQUIRE_REGISTRATION_PAYMENT: booleanStringSchema(true),
+    REGISTRATION_FEE_ETB: z.coerce.number().int().positive().default(30),
+    REGISTRATION_PENDING_USER_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(24),
+    TELEBIRR_ACCOUNT_NUMBER: z.string().trim().min(4).default("0900000000"),
+    TELEBIRR_ACCOUNT_NAME: z.string().trim().min(2).default("Secret Santa Admin"),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" && data.BCRYPT_SALT_ROUNDS < 10) {

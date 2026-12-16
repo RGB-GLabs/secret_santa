@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import {
+  type AccountRegistrationPaymentStatus,
   type ChatSenderRole,
   type DrawStatus,
   type Gender,
@@ -8,7 +9,9 @@ import {
   type InvitationStatus,
   type MemberRole,
   type NotificationType,
+  type PaymentVerificationStatus,
   Prisma,
+  type RegistrationPaymentStatus,
   type UserRole,
 } from "../../src/generated/prisma/client.js";
 
@@ -22,6 +25,50 @@ export interface MockUserRow {
   role: UserRole;
   isEmailVerified: boolean;
   isActive: boolean;
+  registrationPaymentStatus?: AccountRegistrationPaymentStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockRegistrationPaymentRow {
+  id: string;
+  userId: string;
+  statusTokenHash: string;
+  amount: number;
+  currency: string;
+  paymentMethod: string;
+  transactionId: string | null;
+  status: RegistrationPaymentStatus;
+  submittedAt: Date | null;
+  verifiedAt: Date | null;
+  rejectedAt: Date | null;
+  reviewedByAdminId: string | null;
+  rejectionReason: string | null;
+  verificationNotes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockPaymentRow {
+  id: string;
+  groupId: string;
+  participantId: string;
+  userId: string | null;
+  amount: number;
+  currency: string;
+  provider: string;
+  status: PaymentVerificationStatus;
+  transactionReference: string | null;
+  receiptUrl: string | null;
+  receiptFileName: string | null;
+  receiptMimeType: string | null;
+  receiptSizeBytes: number | null;
+  submittedAt: Date | null;
+  verifiedByUserId: string | null;
+  verifiedAt: Date | null;
+  rejectedAt: Date | null;
+  rejectionReason: string | null;
+  verificationNotes: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -217,6 +264,8 @@ export function createInMemoryPrismaStore() {
   const messages = new Map<string, MockMessageRow>();
   const notifications = new Map<string, MockNotificationRow>();
   const invitations = new Map<string, MockInvitationRow>();
+  const registrationPayments = new Map<string, MockRegistrationPaymentRow>();
+  const payments = new Map<string, MockPaymentRow>();
 
   const reset = () => {
     users.clear();
@@ -233,6 +282,8 @@ export function createInMemoryPrismaStore() {
     messages.clear();
     notifications.clear();
     invitations.clear();
+    registrationPayments.clear();
+    payments.clear();
   };
 
   const enrichConversation = (
@@ -287,7 +338,16 @@ export function createInMemoryPrismaStore() {
         } else if (where.email) {
           found = Array.from(users.values()).find((u) => u.email === where.email);
         }
-        return found ? pickFields(found as unknown as Record<string, unknown>, select) : null;
+        const normalized = found
+          ? {
+              registrationPaymentStatus:
+                found.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
+              ...found,
+            }
+          : null;
+        return normalized
+          ? pickFields(normalized as unknown as Record<string, unknown>, select)
+          : null;
       },
 
       create: async ({
@@ -321,6 +381,7 @@ export function createInMemoryPrismaStore() {
           role: data.role ?? "USER",
           isEmailVerified: data.isEmailVerified ?? false,
           isActive: data.isActive ?? true,
+          registrationPaymentStatus: data.registrationPaymentStatus ?? "NOT_REQUIRED",
           createdAt: data.createdAt ?? now,
           updatedAt: data.updatedAt ?? now,
         };
@@ -366,6 +427,27 @@ export function createInMemoryPrismaStore() {
           rows = rows.filter((u) => allowed.has(u.id));
         }
         return rows.map((u) => pickFields(u as unknown as Record<string, unknown>, select));
+      },
+
+      delete: async ({ where }: { where: { id: string } }) => {
+        const existing = users.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Record not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        users.delete(where.id);
+        for (const [k, row] of registrationPayments.entries()) {
+          if (row.userId === where.id) registrationPayments.delete(k);
+        }
+        for (const [k, row] of emailVerificationTokens.entries()) {
+          if (row.userId === where.id) emailVerificationTokens.delete(k);
+        }
+        for (const [k, row] of refreshTokens.entries()) {
+          if (row.userId === where.id) refreshTokens.delete(k);
+        }
+        return { ...existing };
       },
     },
 
@@ -561,7 +643,16 @@ export function createInMemoryPrismaStore() {
         } else if (where.groupId) {
           found = Array.from(draws.values()).find((d) => d.groupId === where.groupId);
         }
-        return found ? pickFields(found as unknown as Record<string, unknown>, select) : null;
+        const normalized = found
+          ? {
+              registrationPaymentStatus:
+                found.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
+              ...found,
+            }
+          : null;
+        return normalized
+          ? pickFields(normalized as unknown as Record<string, unknown>, select)
+          : null;
       },
 
       findMany: async ({
@@ -1359,6 +1450,484 @@ export function createInMemoryPrismaStore() {
       },
     },
 
+    registrationPayment: {
+      findUnique: async ({
+        where,
+        select,
+        include,
+      }: {
+        where: { id?: string; transactionId?: string; statusTokenHash?: string };
+        select?: Record<string, boolean>;
+        include?: {
+          user?: boolean | { select?: Record<string, boolean> };
+          reviewedByAdmin?: boolean | { select?: Record<string, boolean> };
+        };
+      }) => {
+        let found: MockRegistrationPaymentRow | undefined;
+        if (where.id) {
+          found = registrationPayments.get(where.id);
+        } else if (where.transactionId) {
+          found = Array.from(registrationPayments.values()).find(
+            (p) => p.transactionId === where.transactionId,
+          );
+        } else if (where.statusTokenHash) {
+          found = Array.from(registrationPayments.values()).find(
+            (p) => p.statusTokenHash === where.statusTokenHash,
+          );
+        }
+        if (!found) return null;
+        const base = select
+          ? pickFields(found as unknown as Record<string, unknown>, select)
+          : { ...found };
+        if (include?.user) {
+          const u = users.get(found.userId);
+          const normalizedUser = u
+            ? {
+                registrationPaymentStatus: u.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
+                ...u,
+              }
+            : null;
+          base.user =
+            normalizedUser && typeof include.user === "object" && include.user.select
+              ? pickFields(normalizedUser as unknown as Record<string, unknown>, include.user.select)
+              : normalizedUser
+                ? { ...normalizedUser }
+                : null;
+        }
+        if (include?.reviewedByAdmin) {
+          const admin = found.reviewedByAdminId ? users.get(found.reviewedByAdminId) : null;
+          base.reviewedByAdmin =
+            admin && typeof include.reviewedByAdmin === "object" && include.reviewedByAdmin.select
+              ? pickFields(admin as unknown as Record<string, unknown>, include.reviewedByAdmin.select)
+              : admin
+                ? { ...admin }
+                : null;
+        }
+        return base;
+      },
+
+      findFirst: async ({
+        where,
+        orderBy,
+      }: {
+        where?: {
+          userId?: string;
+          status?: RegistrationPaymentStatus | { in?: RegistrationPaymentStatus[] };
+        };
+        orderBy?: { createdAt?: "asc" | "desc" };
+      }) => {
+        const rows = Array.from(registrationPayments.values()).filter((p) => {
+          if (where?.userId !== undefined && p.userId !== where.userId) return false;
+          if (where?.status !== undefined) {
+            if (typeof where.status === "string" && p.status !== where.status) return false;
+            if (typeof where.status === "object" && where.status.in && !where.status.in.includes(p.status)) {
+              return false;
+            }
+          }
+          return true;
+        });
+        if (orderBy?.createdAt) {
+          rows.sort((a, b) =>
+            orderBy.createdAt === "desc"
+              ? b.createdAt.getTime() - a.createdAt.getTime()
+              : a.createdAt.getTime() - b.createdAt.getTime(),
+          );
+        }
+        return rows[0] ? { ...rows[0] } : null;
+      },
+
+      findMany: async ({
+        where,
+        include,
+        orderBy,
+        take,
+      }: {
+        where?: {
+          status?: RegistrationPaymentStatus;
+          createdAt?: { gte?: Date; lte?: Date };
+        };
+        include?: {
+          user?: boolean | { select?: Record<string, boolean> };
+          reviewedByAdmin?: boolean | { select?: Record<string, boolean> };
+        };
+        orderBy?: { createdAt?: "asc" | "desc"; submittedAt?: "asc" | "desc" };
+        take?: number;
+      }) => {
+        let rows = Array.from(registrationPayments.values()).filter((p) => {
+          if (where?.status !== undefined && p.status !== where.status) return false;
+          if (where?.createdAt?.gte && p.createdAt < where.createdAt.gte) return false;
+          if (where?.createdAt?.lte && p.createdAt > where.createdAt.lte) return false;
+          return true;
+        });
+        if (orderBy?.submittedAt) {
+          rows.sort((a, b) => {
+            const ta = a.submittedAt?.getTime() ?? a.createdAt.getTime();
+            const tb = b.submittedAt?.getTime() ?? b.createdAt.getTime();
+            return orderBy.submittedAt === "desc" ? tb - ta : ta - tb;
+          });
+        } else if (orderBy?.createdAt) {
+          rows.sort((a, b) =>
+            orderBy.createdAt === "desc"
+              ? b.createdAt.getTime() - a.createdAt.getTime()
+              : a.createdAt.getTime() - b.createdAt.getTime(),
+          );
+        }
+        if (typeof take === "number") {
+          rows = rows.slice(0, take);
+        }
+        return rows.map((row) => {
+          const out: Record<string, unknown> = { ...row };
+          if (include?.user) {
+            const u = users.get(row.userId);
+            const normalizedUser = u
+              ? {
+                  registrationPaymentStatus: u.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
+                  ...u,
+                }
+              : null;
+            out.user =
+              normalizedUser && typeof include.user === "object" && include.user.select
+                ? pickFields(normalizedUser as unknown as Record<string, unknown>, include.user.select)
+                : normalizedUser
+                  ? { ...normalizedUser }
+                  : null;
+          }
+          if (include?.reviewedByAdmin) {
+            const admin = row.reviewedByAdminId ? users.get(row.reviewedByAdminId) : null;
+            out.reviewedByAdmin =
+              admin && typeof include.reviewedByAdmin === "object" && include.reviewedByAdmin.select
+                ? pickFields(admin as unknown as Record<string, unknown>, include.reviewedByAdmin.select)
+                : admin
+                  ? { ...admin }
+                  : null;
+          }
+          return out;
+        });
+      },
+
+      count: async ({
+        where,
+      }: {
+        where?: { userId?: string; status?: RegistrationPaymentStatus };
+      }) => {
+        return Array.from(registrationPayments.values()).filter((p) => {
+          if (where?.userId !== undefined && p.userId !== where.userId) return false;
+          if (where?.status !== undefined && p.status !== where.status) return false;
+          return true;
+        }).length;
+      },
+
+      create: async ({
+        data,
+      }: {
+        data: {
+          id?: string;
+          userId: string;
+          statusTokenHash: string;
+          amount: number;
+          currency?: string;
+          paymentMethod?: string;
+          transactionId?: string | null;
+          status?: RegistrationPaymentStatus;
+          submittedAt?: Date | null;
+          verifiedAt?: Date | null;
+          rejectedAt?: Date | null;
+          reviewedByAdminId?: string | null;
+          rejectionReason?: string | null;
+          verificationNotes?: string | null;
+        };
+      }) => {
+        const dupToken = Array.from(registrationPayments.values()).find(
+          (p) => p.statusTokenHash === data.statusTokenHash,
+        );
+        const dupTxn =
+          data.transactionId != null &&
+          Array.from(registrationPayments.values()).find(
+            (p) => p.transactionId === data.transactionId,
+          );
+        if (dupToken || dupTxn) {
+          throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+            code: "P2002",
+            clientVersion: "7.10.1",
+          });
+        }
+        const now = new Date();
+        const row: MockRegistrationPaymentRow = {
+          id: data.id ?? crypto.randomUUID(),
+          userId: data.userId,
+          statusTokenHash: data.statusTokenHash,
+          amount: data.amount,
+          currency: data.currency ?? "ETB",
+          paymentMethod: data.paymentMethod ?? "telebirr",
+          transactionId: data.transactionId ?? null,
+          status: data.status ?? "PENDING",
+          submittedAt: data.submittedAt ?? null,
+          verifiedAt: data.verifiedAt ?? null,
+          rejectedAt: data.rejectedAt ?? null,
+          reviewedByAdminId: data.reviewedByAdminId ?? null,
+          rejectionReason: data.rejectionReason ?? null,
+          verificationNotes: data.verificationNotes ?? null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        registrationPayments.set(row.id, row);
+        return { ...row };
+      },
+
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<MockRegistrationPaymentRow>;
+      }) => {
+        const existing = registrationPayments.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("RegistrationPayment not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        if (data.transactionId) {
+          const dupTxn = Array.from(registrationPayments.values()).find(
+            (p) => p.id !== where.id && p.transactionId === data.transactionId,
+          );
+          if (dupTxn) {
+            throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed on transaction_id", {
+              code: "P2002",
+              clientVersion: "7.10.1",
+            });
+          }
+        }
+        const updated: MockRegistrationPaymentRow = {
+          ...existing,
+          ...data,
+          updatedAt: new Date(),
+        };
+        registrationPayments.set(updated.id, updated);
+        return { ...updated };
+      },
+
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: {
+          id?: string | { not?: string };
+          userId?: string;
+          status?: RegistrationPaymentStatus;
+        };
+        data: Partial<MockRegistrationPaymentRow>;
+      }) => {
+        let count = 0;
+        for (const [id, row] of registrationPayments.entries()) {
+          if (typeof where.id === "string" && row.id !== where.id) continue;
+          if (typeof where.id === "object" && where.id?.not && row.id === where.id.not) continue;
+          if (where.userId !== undefined && row.userId !== where.userId) continue;
+          if (where.status !== undefined && row.status !== where.status) continue;
+          registrationPayments.set(id, {
+            ...row,
+            ...data,
+            updatedAt: new Date(),
+          });
+          count += 1;
+        }
+        return { count };
+      },
+    },
+
+    participant: {
+      findUnique: async ({
+        where,
+        select,
+      }: {
+        where: { id?: string; groupId_email?: { groupId: string; email: string } };
+        select?: Record<string, boolean>;
+      }) => {
+        let found: MockParticipantRow | undefined;
+        if (where.id) {
+          found = participants.get(where.id);
+        } else if (where.groupId_email) {
+          const { groupId, email } = where.groupId_email;
+          found = Array.from(participants.values()).find(
+            (p) => p.groupId === groupId && p.email === email,
+          );
+        }
+        return found ? pickFields(found as unknown as Record<string, unknown>, select) : null;
+      },
+
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<MockParticipantRow>;
+      }) => {
+        const existing = participants.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Participant not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        const updated: MockParticipantRow = {
+          ...existing,
+          ...data,
+          updatedAt: new Date(),
+        };
+        participants.set(updated.id, updated);
+        return { ...updated };
+      },
+    },
+
+    payment: {
+      findUnique: async ({
+        where,
+      }: {
+        where: {
+          id?: string;
+          participantId?: string;
+          transactionReference?: string;
+          groupId_participantId?: { groupId: string; participantId: string };
+        };
+      }) => {
+        let found: MockPaymentRow | undefined;
+        if (where.id) {
+          found = payments.get(where.id);
+        } else if (where.participantId) {
+          found = Array.from(payments.values()).find(
+            (p) => p.participantId === where.participantId,
+          );
+        } else if (where.transactionReference) {
+          found = Array.from(payments.values()).find(
+            (p) => p.transactionReference === where.transactionReference,
+          );
+        } else if (where.groupId_participantId) {
+          const { groupId, participantId } = where.groupId_participantId;
+          found = Array.from(payments.values()).find(
+            (p) => p.groupId === groupId && p.participantId === participantId,
+          );
+        }
+        return found ? { ...found } : null;
+      },
+
+      findFirst: async ({
+        where,
+      }: {
+        where?: { groupId?: string; userId?: string };
+      }) => {
+        const found = Array.from(payments.values()).find((p) => {
+          if (where?.groupId !== undefined && p.groupId !== where.groupId) return false;
+          if (where?.userId !== undefined && p.userId !== where.userId) return false;
+          return true;
+        });
+        return found ? { ...found } : null;
+      },
+
+      findMany: async ({
+        where,
+        orderBy,
+      }: {
+        where?: {
+          groupId?: string;
+          userId?: string;
+          status?: PaymentVerificationStatus;
+        };
+        orderBy?: { updatedAt?: "asc" | "desc" };
+      }) => {
+        const rows = Array.from(payments.values()).filter((p) => {
+          if (where?.groupId !== undefined && p.groupId !== where.groupId) return false;
+          if (where?.userId !== undefined && p.userId !== where.userId) return false;
+          if (where?.status !== undefined && p.status !== where.status) return false;
+          return true;
+        });
+        if (orderBy?.updatedAt) {
+          rows.sort((a, b) =>
+            orderBy.updatedAt === "desc"
+              ? b.updatedAt.getTime() - a.updatedAt.getTime()
+              : a.updatedAt.getTime() - b.updatedAt.getTime(),
+          );
+        }
+        return rows.map((p) => ({ ...p }));
+      },
+
+      create: async ({
+        data,
+      }: {
+        data: {
+          id?: string;
+          groupId: string;
+          participantId: string;
+          userId?: string | null;
+          amount: number;
+          currency?: string;
+          provider?: string;
+          status?: PaymentVerificationStatus;
+        };
+      }) => {
+        const dup = Array.from(payments.values()).find(
+          (p) =>
+            p.participantId === data.participantId ||
+            (p.groupId === data.groupId && p.participantId === data.participantId),
+        );
+        if (dup) {
+          throw new Prisma.PrismaClientKnownRequestError(
+            "Unique constraint failed on group payment",
+            { code: "P2002", clientVersion: "7.10.1" },
+          );
+        }
+        const now = new Date();
+        const row: MockPaymentRow = {
+          id: data.id ?? crypto.randomUUID(),
+          groupId: data.groupId,
+          participantId: data.participantId,
+          userId: data.userId ?? null,
+          amount: data.amount,
+          currency: data.currency ?? "ETB",
+          provider: data.provider ?? "telebirr",
+          status: data.status ?? "UNPAID",
+          transactionReference: null,
+          receiptUrl: null,
+          receiptFileName: null,
+          receiptMimeType: null,
+          receiptSizeBytes: null,
+          submittedAt: null,
+          verifiedByUserId: null,
+          verifiedAt: null,
+          rejectedAt: null,
+          rejectionReason: null,
+          verificationNotes: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        payments.set(row.id, row);
+        return { ...row };
+      },
+
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<MockPaymentRow>;
+      }) => {
+        const existing = payments.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Payment not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        const updated: MockPaymentRow = {
+          ...existing,
+          ...data,
+          updatedAt: new Date(),
+        };
+        payments.set(updated.id, updated);
+        return { ...updated };
+      },
+    },
+
     $transaction: async <T>(fn: (tx: typeof client) => Promise<T>): Promise<T> => {
       const usersSnap = new Map(users);
       const refreshSnap = new Map(refreshTokens);
@@ -1374,6 +1943,8 @@ export function createInMemoryPrismaStore() {
       const msgsSnap = new Map(messages);
       const notifsSnap = new Map(notifications);
       const invsSnap = new Map(invitations);
+      const regPaysSnap = new Map(registrationPayments);
+      const paymentsSnap = new Map(payments);
 
       try {
         return await fn(client);
@@ -1406,6 +1977,10 @@ export function createInMemoryPrismaStore() {
         notifsSnap.forEach((v, k) => notifications.set(k, v));
         invitations.clear();
         invsSnap.forEach((v, k) => invitations.set(k, v));
+        registrationPayments.clear();
+        regPaysSnap.forEach((v, k) => registrationPayments.set(k, v));
+        payments.clear();
+        paymentsSnap.forEach((v, k) => payments.set(k, v));
         throw error;
       }
     },
@@ -1428,6 +2003,8 @@ export function createInMemoryPrismaStore() {
       messages,
       notifications,
       invitations,
+      registrationPayments,
+      payments,
     },
     reset,
   };

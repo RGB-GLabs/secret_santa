@@ -32,7 +32,7 @@ export const openApiSpec = {
     { name: "Preferences", description: "Gift preferences (Phase 5 — Keri)" },
     { name: "Chat", description: "Anonymous two-way chat & Socket.IO events (Phase 5 — Keri)" },
     { name: "Notifications", description: "In-app and email notifications (Phase 5 — Keri)" },
-    { name: "Payments", description: "Participation fees & manual Payo verification (Phase 6 — Keri)" },
+    { name: "Payments", description: "Manual Telebirr registration & group participation payment verification (Phase 6 — Keri)" },
   ],
   paths: {
     "/health": {
@@ -229,7 +229,7 @@ export const openApiSpec = {
     "/payments/groups/{groupId}/{paymentId}/submit": {
       post: {
         tags: ["Payments"],
-        summary: "Submit Payo transaction reference and optional receipt metadata",
+        summary: "Submit Telebirr transaction reference and optional receipt metadata",
         parameters: [
           { name: "groupId", in: "path", required: true, schema: { type: "string" } },
           { name: "paymentId", in: "path", required: true, schema: { type: "string" } },
@@ -257,6 +257,89 @@ export const openApiSpec = {
           { name: "paymentId", in: "path", required: true, schema: { type: "string" } },
         ],
         responses: { "200": { description: "Rejected" }, "400": { description: "Missing reason or invalid state" } },
+      },
+    },
+    "/payments/registration/status": {
+      get: {
+        tags: ["Payments"],
+        security: [],
+        summary: "Check pending Telebirr registration payment status using opaque statusToken",
+        parameters: [
+          { name: "token", in: "query", required: false, schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Payment & account activation status" }, "404": { description: "Not found" } },
+      },
+    },
+    "/payments/registration/submit": {
+      post: {
+        tags: ["Payments"],
+        security: [],
+        summary: "Submit manual Telebirr transaction ID for 30 ETB registration payment (moves status to PENDING_VERIFICATION)",
+        responses: {
+          "200": { description: "Transaction ID saved for admin verification" },
+          "400": { description: "Invalid transaction ID format" },
+          "409": { description: "Duplicate transaction ID or already approved" },
+        },
+      },
+    },
+    "/payments/registration/resume": {
+      post: {
+        tags: ["Payments"],
+        security: [],
+        summary: "Resume pending 30 ETB Telebirr registration payment and retrieve instructions",
+        responses: { "200": { description: "Payment record ready" }, "401": { description: "Invalid credentials" }, "409": { description: "Already paid" } },
+      },
+    },
+    "/payments/admin/registration": {
+      get: {
+        tags: ["Payments"],
+        summary: "List registration payments with optional status and date filters (Admin only)",
+        responses: { "200": { description: "Filtered registration payments" }, "403": { description: "Admin role required" } },
+      },
+    },
+    "/payments/admin/registration/pending": {
+      get: {
+        tags: ["Payments"],
+        summary: "List registration payments pending manual Telebirr verification (Admin only)",
+        responses: { "200": { description: "Pending registration payments" }, "403": { description: "Admin role required" } },
+      },
+    },
+    "/payments/admin/registration/approved": {
+      get: {
+        tags: ["Payments"],
+        summary: "List approved registration payments (Admin only)",
+        responses: { "200": { description: "Approved registration payments" }, "403": { description: "Admin role required" } },
+      },
+    },
+    "/payments/admin/registration/rejected": {
+      get: {
+        tags: ["Payments"],
+        summary: "List rejected registration payments (Admin only)",
+        responses: { "200": { description: "Rejected registration payments" }, "403": { description: "Admin role required" } },
+      },
+    },
+    "/payments/admin/registration/{paymentId}": {
+      get: {
+        tags: ["Payments"],
+        summary: "Get registration payment details by ID (Admin only)",
+        parameters: [{ name: "paymentId", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "Payment details" }, "403": { description: "Admin role required" }, "404": { description: "Not found" } },
+      },
+    },
+    "/payments/admin/registration/{paymentId}/approve": {
+      post: {
+        tags: ["Payments"],
+        summary: "Approve manual Telebirr registration payment, activate account, and send verification email (Admin only)",
+        parameters: [{ name: "paymentId", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "Approved & account activated" }, "400": { description: "Missing TXN ID or invalid state" }, "403": { description: "Forbidden" }, "409": { description: "Already approved" } },
+      },
+    },
+    "/payments/admin/registration/{paymentId}/reject": {
+      post: {
+        tags: ["Payments"],
+        summary: "Reject manual Telebirr registration payment with reason (Admin only)",
+        parameters: [{ name: "paymentId", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "Rejected" }, "400": { description: "Missing reason or invalid state" }, "403": { description: "Forbidden" } },
       },
     },
   },

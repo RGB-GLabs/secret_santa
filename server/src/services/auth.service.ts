@@ -12,6 +12,10 @@ import type {
   ResetPasswordInput,
 } from "../validators/auth.validator.js";
 import { emailService } from "./email.service.js";
+import {
+  initiatePaidRegistration,
+  type RegistrationInitiationResult,
+} from "./registration-payment.service.js";
 
 // Valid bcrypt hash used for constant-time password check when an account does not exist
 const DUMMY_PASSWORD_HASH = "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
@@ -53,7 +57,13 @@ function getPasswordResetExpirationDate(): Date {
   return new Date(Date.now() + env.PASSWORD_RESET_EXPIRES_MINUTES * 60 * 1000);
 }
 
-export async function registerUser(input: RegisterInput): Promise<{ user: PublicUser }> {
+export async function registerUser(
+  input: RegisterInput,
+): Promise<{ user: PublicUser; registrationStatus: "ACTIVE" } | RegistrationInitiationResult> {
+  if (env.REQUIRE_REGISTRATION_PAYMENT) {
+    return initiatePaidRegistration(input);
+  }
+
   const existing = await prisma.user.findUnique({
     where: { email: input.email },
     select: { id: true },
@@ -80,6 +90,7 @@ export async function registerUser(input: RegisterInput): Promise<{ user: Public
           lastName: input.lastName,
           isEmailVerified: false,
           isActive: true,
+          registrationPaymentStatus: "NOT_REQUIRED",
         },
       });
 
@@ -109,6 +120,7 @@ export async function registerUser(input: RegisterInput): Promise<{ user: Public
 
   return {
     user: toPublicUser(createdUser),
+    registrationStatus: "ACTIVE",
   };
 }
 
@@ -124,6 +136,16 @@ export async function loginUser(input: LoginInput): Promise<AuthSessionResult> {
 
   if (!user || !passwordMatches) {
     throw new AppError("Invalid email or password", 401);
+  }
+
+  if (
+    env.REQUIRE_REGISTRATION_PAYMENT &&
+    user.registrationPaymentStatus === "PENDING"
+  ) {
+    throw new AppError(
+      "Please complete the 30 ETB registration payment before logging in",
+      403,
+    );
   }
 
   if (!user.isActive) {
@@ -182,6 +204,16 @@ export async function refreshUserSession(rawRefreshToken?: string): Promise<Auth
 
   if (existing.expiresAt <= new Date()) {
     throw new AppError("Refresh token has expired", 401);
+  }
+
+  if (
+    env.REQUIRE_REGISTRATION_PAYMENT &&
+    existing.user.registrationPaymentStatus === "PENDING"
+  ) {
+    throw new AppError(
+      "Please complete the 30 ETB registration payment before accessing your account",
+      403,
+    );
   }
 
   if (!existing.user.isActive) {
@@ -286,6 +318,16 @@ export async function verifyEmailToken(rawToken: string): Promise<void> {
     throw new AppError("Verification token has expired", 400);
   }
 
+  if (
+    env.REQUIRE_REGISTRATION_PAYMENT &&
+    record.user.registrationPaymentStatus === "PENDING"
+  ) {
+    throw new AppError(
+      "Please complete registration payment before verifying your email",
+      403,
+    );
+  }
+
   if (!record.user.isActive) {
     throw new AppError("Account is unavailable", 403);
   }
@@ -334,10 +376,17 @@ export async function resendVerificationEmail(email: string): Promise<void> {
       firstName: true,
       isActive: true,
       isEmailVerified: true,
+      registrationPaymentStatus: true,
     },
   });
 
-  if (!user || !user.isActive || user.isEmailVerified) {
+  if (
+    !user ||
+    !user.isActive ||
+    (env.REQUIRE_REGISTRATION_PAYMENT &&
+      user.registrationPaymentStatus === "PENDING") ||
+    user.isEmailVerified
+  ) {
     return;
   }
 
@@ -439,6 +488,16 @@ export async function resetUserPassword(input: ResetPasswordInput): Promise<void
 
   if (record.expiresAt <= new Date()) {
     throw new AppError("Password reset token has expired", 400);
+  }
+
+  if (
+    env.REQUIRE_REGISTRATION_PAYMENT &&
+    record.user.registrationPaymentStatus === "PENDING"
+  ) {
+    throw new AppError(
+      "Please complete registration payment before verifying your email",
+      403,
+    );
   }
 
   if (!record.user.isActive) {
