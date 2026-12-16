@@ -17,6 +17,8 @@ import * as groupService from "@/services/mock/groupService";
 import * as participantService from "@/services/mock/participantService";
 import * as invitationService from "@/services/mock/invitationService";
 import * as assignmentService from "@/services/mock/assignmentService";
+import * as drawApiService from "@/services/api/drawService";
+import * as assignmentApiService from "@/services/api/assignmentService";
 import * as notificationService from "@/services/mock/notificationService";
 import { useAuthStore } from "@/stores/authStore";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -65,14 +67,15 @@ interface GroupState {
 
   executeDraw: (
     groupId: string,
-    policy?: MatchingPolicy
-  ) => {
+    policy?: MatchingPolicy,
+    revealAt?: string | null
+  ) => Promise<{
     draw: DrawRun;
     participantCount: number;
     crossGenderMatches: number;
     sameGenderMatches: number;
-  };
-  revealAssignment: (groupId: string) => MyAssignmentView | null;
+  }>;
+  revealAssignment: (groupId: string) => Promise<MyAssignmentView | null>;
 }
 
 export const useGroupStore = create<GroupState>((set) => {
@@ -241,8 +244,30 @@ export const useGroupStore = create<GroupState>((set) => {
       return result;
     },
 
-    executeDraw: (groupId, policy) => {
+    executeDraw: async (groupId, policy, revealAt) => {
       const user = withUser();
+
+      if (drawApiService.canUseDrawBackend(groupId)) {
+        const group = groupService.getGroupById(groupId) ?? { id: groupId };
+        const result = await drawApiService.executeDraw(
+          user,
+          group,
+          [],
+          policy,
+          revealAt
+        );
+        set((state) => ({
+          groups: state.groups.map((g) =>
+            g.id === groupId ? { ...g, status: "draw_completed" } : g
+          ),
+          userGroups: state.userGroups.map((g) =>
+            g.id === groupId ? { ...g, status: "draw_completed" } : g
+          ),
+          draws: [...state.draws.filter((d) => d.groupId !== groupId), result.draw],
+        }));
+        return result;
+      }
+
       const group = findGroup(groupId);
       const groupParticipants = participantService.getParticipants(groupId);
       const result = assignmentService.executeDraw(
@@ -287,10 +312,15 @@ export const useGroupStore = create<GroupState>((set) => {
       return result;
     },
 
-    revealAssignment: (groupId) => {
+    revealAssignment: async (groupId) => {
       const user = withUser();
-      const revealed = assignmentService.revealMyAssignment(user, groupId);
-      reload();
+      const revealed = await assignmentApiService.revealMyAssignment(
+        user,
+        groupId
+      );
+      if (!drawApiService.canUseDrawBackend(groupId)) {
+        reload();
+      }
       return revealed;
     },
   };

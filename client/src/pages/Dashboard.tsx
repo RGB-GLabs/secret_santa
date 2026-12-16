@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import {
@@ -19,8 +20,9 @@ import { GroupCard } from "@/components/groups/GroupCard";
 import { Countdown } from "@/components/ui/Countdown";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore, selectUserGroups } from "@/stores/groupStore";
+import type { MyAssignmentView } from "@/types";
 import * as groupService from "@/services/mock/groupService";
-import * as assignmentService from "@/services/mock/assignmentService";
+import * as assignmentService from "@/services/api/assignmentService";
 import { formatDate, relativeTime } from "@/lib/format";
 
 export default function Dashboard() {
@@ -30,6 +32,26 @@ export default function Dashboard() {
   const activities = useGroupStore((s) => s.activities);
   const groups = useGroupStore(selectUserGroups);
   const navigate = useNavigate();
+  const [myAssignments, setMyAssignments] = useState<MyAssignmentView[]>([]);
+
+  useEffect(() => {
+    if (!user) {
+      setMyAssignments([]);
+      return;
+    }
+    let cancelled = false;
+    void assignmentService
+      .getMyAssignments(user)
+      .then((list) => {
+        if (!cancelled) setMyAssignments(list);
+      })
+      .catch(() => {
+        if (!cancelled) setMyAssignments([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   if (!user) return null;
 
@@ -54,7 +76,6 @@ export default function Dashboard() {
   };
 
   const upcoming = groupService.getUpcomingEvents(user, 5);
-  const myAssignments = assignmentService.getMyAssignments(user);
 
   const countFor = (groupId: string) =>
     participants.filter(
@@ -234,7 +255,7 @@ export default function Dashboard() {
                     <div>
                       <p className="text-sm font-semibold text-charcoal">
                         {myAssignments[0].isRevealed
-                          ? `You're gifting ${myAssignments[0].recipientName}`
+                          ? `You're gifting ${myAssignments[0].recipientName ?? "your match"}`
                           : "Your Secret Santa assignment is ready to unwrap"}
                       </p>
                       <p className="mt-0.5 text-xs text-charcoal-soft">

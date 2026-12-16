@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -28,12 +28,16 @@ import { GroupTabs } from "@/components/groups/GroupTabs";
 import { GroupStatusBadge } from "@/components/groups/GroupStatusBadge";
 import {
   DEFAULT_MATCHING_POLICY,
+  type DrawHistoryEntry,
+  type DrawReadiness,
+  type DrawRun,
   type MatchingPolicy,
 } from "@/types/assignment";
 import { GENDER_LABELS, type Gender } from "@/types/participant";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
-import * as assignmentService from "@/services/mock/assignmentService";
+import * as drawService from "@/services/api/drawService";
+import { USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { toast } from "@/stores/toastStore";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useGroupContext } from "./useGroup";
@@ -48,26 +52,41 @@ export default function Draw() {
   const [policy, setPolicy] = useState<MatchingPolicy>(DEFAULT_MATCHING_POLICY);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [readiness, setReadiness] = useState<DrawReadiness | null>(null);
+  const [existingDraw, setExistingDraw] = useState<DrawRun | null>(null);
+  const [drawHistory, setDrawHistory] = useState<DrawHistoryEntry[]>([]);
   const [justDrawn, setJustDrawn] = useState<{
     participantCount: number;
     crossGenderMatches: number;
     sameGenderMatches: number;
   } | null>(null);
 
-  const readiness = useMemo(() => {
-    if (!group) return null;
-    return assignmentService.getDrawReadiness(group, participants, policy);
-  }, [group, participants, policy]);
+  useEffect(() => {
+    if (!group) {
+      setReadiness(null);
+      setExistingDraw(null);
+      return;
+    }
 
-  const existingDraw = useMemo(
-    () => (group ? assignmentService.getDrawForGroup(group.id) : null),
-    [group, justDrawn]
-  );
+    let cancelled = false;
 
-  const drawHistory = useMemo(
-    () => (user ? assignmentService.getDrawHistoryForUser(user) : []),
-    [user, justDrawn]
-  );
+    void Promise.all([
+      drawService.getDrawReadiness(group, participants, policy).catch(() => null),
+      drawService.getDrawForGroup(group.id).catch(() => null),
+      user
+        ? drawService.getDrawHistoryForUser(user).catch(() => [])
+        : Promise.resolve([]),
+    ]).then(([nextReadiness, nextDraw, nextHistory]) => {
+      if (cancelled) return;
+      setReadiness(nextReadiness);
+      setExistingDraw(nextDraw);
+      setDrawHistory(nextHistory);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [group, participants, policy, user, justDrawn]);
 
   if (notFound) {
     return (
@@ -85,30 +104,29 @@ export default function Draw() {
   }
   if (!group || !readiness) return null;
 
-  const handleConfirmDraw = () => {
+  const handleConfirmDraw = async () => {
     setProcessing(true);
-    window.setTimeout(() => {
-      try {
-        const result = executeDraw(group.id, policy);
-        setJustDrawn({
-          participantCount: result.participantCount,
-          crossGenderMatches: result.crossGenderMatches,
-          sameGenderMatches: result.sameGenderMatches,
-        });
-        setConfirmOpen(false);
-        toast.success(
-          "Secret Santa draw complete!",
-          `${result.participantCount} participants have been matched.`
-        );
-      } catch (err) {
-        toast.error(
-          "Could not run draw",
-          err instanceof Error ? err.message : "Please check readiness warnings."
-        );
-      } finally {
-        setProcessing(false);
-      }
-    }, 1100);
+    try {
+      const result = await executeDraw(group.id, policy);
+      setJustDrawn({
+        participantCount: result.participantCount,
+        crossGenderMatches: result.crossGenderMatches,
+        sameGenderMatches: result.sameGenderMatches,
+      });
+      setExistingDraw(result.draw);
+      setConfirmOpen(false);
+      toast.success(
+        "Secret Santa draw complete!",
+        `${result.participantCount} participants have been matched.`
+      );
+    } catch (err) {
+      toast.error(
+        "Could not run draw",
+        err instanceof Error ? err.message : "Please check readiness warnings."
+      );
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const genderEntries = (Object.keys(GENDER_LABELS) as Gender[]).filter(
@@ -339,7 +357,9 @@ export default function Draw() {
                   Weighted bipartite matching guarantees fair, conflict-free pairings.
                 </p>
               </div>
-              <Badge variant="beige">Simulation engine</Badge>
+              <Badge variant="beige">
+                {USE_MOCK_SERVICES ? "Simulation engine" : "Matching engine"}
+              </Badge>
             </div>
           </CardHeader>
           <CardBody className="space-y-5">

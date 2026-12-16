@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -22,9 +22,10 @@ import { Modal } from "@/components/ui/Modal";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { GiftPreferencesForm } from "@/components/preferences/GiftPreferencesForm";
 import { GENDER_LABELS } from "@/types/participant";
+import type { MyAssignmentView } from "@/types/assignment";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
-import * as assignmentService from "@/services/mock/assignmentService";
+import * as assignmentService from "@/services/api/assignmentService";
 import * as preferencesService from "@/services/mock/preferencesService";
 import { toast } from "@/stores/toastStore";
 import { formatBudget, formatDate } from "@/lib/format";
@@ -37,13 +38,30 @@ export default function Assignment() {
   const user = useAuthStore((s) => s.user);
   const revealAssignment = useGroupStore((s) => s.revealAssignment);
 
+  const [assignment, setAssignment] = useState<MyAssignmentView | null>(null);
   const [revealing, setRevealing] = useState(false);
   const [justRevealed, setJustRevealed] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
 
-  const assignment = useMemo(() => {
-    if (!group || !user) return null;
-    return assignmentService.getMyAssignment(user, group.id);
+  useEffect(() => {
+    if (!group || !user) {
+      setAssignment(null);
+      return;
+    }
+
+    let cancelled = false;
+    void assignmentService
+      .getMyAssignment(user, group.id)
+      .then((res) => {
+        if (!cancelled) setAssignment(res);
+      })
+      .catch(() => {
+        if (!cancelled) setAssignment(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [group, user, justRevealed]);
 
   const recipientPrefs = useMemo(() => {
@@ -70,19 +88,34 @@ export default function Assignment() {
   const drawDone =
     group.status === "draw_completed" || group.status === "exchange_completed";
 
-  const handleReveal = () => {
+  const revealLockedUntil =
+    assignment &&
+    !assignment.isRevealed &&
+    assignment.revealAvailableAt &&
+    new Date(assignment.revealAvailableAt) > new Date()
+      ? assignment.revealAvailableAt
+      : null;
+
+  const handleReveal = async () => {
     setRevealing(true);
-    window.setTimeout(() => {
-      const updated = revealAssignment(group.id);
-      setRevealing(false);
+    try {
+      const updated = await revealAssignment(group.id);
       if (updated) {
+        setAssignment(updated);
         setJustRevealed(true);
         toast.success(
           "Your Secret Santa match is revealed!",
-          `You're gifting ${updated.recipientName}.`
+          `You're gifting ${updated.recipientName ?? "your match"}.`
         );
       }
-    }, 950);
+    } catch (err) {
+      toast.error(
+        "Cannot reveal assignment yet",
+        err instanceof Error ? err.message : "Please try again later."
+      );
+    } finally {
+      setRevealing(false);
+    }
   };
 
   return (
@@ -174,14 +207,26 @@ export default function Assignment() {
             for <strong className="text-charcoal">{group.name}</strong>.
           </p>
 
-          <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <div className="mt-7 flex flex-col items-center justify-center gap-3">
+            {revealLockedUntil && (
+              <div className="inline-flex items-center gap-2 rounded-xl border border-beige-dark/60 bg-white/80 px-4 py-2 text-xs text-charcoal-soft">
+                <CalendarClock size={14} className="text-wine" aria-hidden="true" />
+                <span>Opens on {formatDate(revealLockedUntil)}:</span>
+                <Countdown target={revealLockedUntil} className="font-semibold text-charcoal" />
+              </div>
+            )}
             <Button
               size="lg"
               loading={revealing}
+              disabled={Boolean(revealLockedUntil)}
               icon={<Sparkles size={17} />}
               onClick={handleReveal}
             >
-              {revealing ? "Unwrapping…" : "Reveal my recipient"}
+              {revealLockedUntil
+                ? "Scheduled reveal locked"
+                : revealing
+                  ? "Unwrapping…"
+                  : "Reveal my recipient"}
             </Button>
           </div>
         </motion.div>
@@ -208,7 +253,7 @@ export default function Assignment() {
                   <div className="flex flex-wrap items-center gap-4 pt-1 text-sm text-charcoal-soft">
                     <span className="inline-flex items-center gap-1.5">
                       <UserRound size={15} className="text-forest" aria-hidden="true" />
-                      {GENDER_LABELS[assignment.recipientGender]}
+                      {GENDER_LABELS[assignment.recipientGender ?? "undisclosed"]}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <Wallet size={15} className="text-wine" aria-hidden="true" />
