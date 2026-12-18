@@ -13,7 +13,7 @@ import { GroupStatusBadge } from "./GroupStatusBadge";
 import { Badge } from "@/components/ui/Badge";
 import { toast } from "@/stores/toastStore";
 import { copyToClipboard, formatBudget, formatDate } from "@/lib/format";
-import { invitationLink } from "@/services/mock/invitationService";
+import { invitationLink } from "@/services/api/invitationService";
 
 interface GroupCardProps {
   group: Group;

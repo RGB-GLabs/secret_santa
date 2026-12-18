@@ -183,7 +183,7 @@ export default function CreateGroup() {
 
     setSubmitting(true);
     try {
-      const group = createGroup({
+      const group = await createGroup({
         name: form.name.trim(),
         description: form.description.trim(),
         avatar: form.avatar,

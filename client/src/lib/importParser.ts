@@ -258,15 +258,23 @@ export function rowToImportInput(row: ImportRow): {
 }
 
 /** Builds and downloads the CSV template. */
-export function downloadTemplate(): void {
-  const csv = [
-    "Name,ID,Gender,Email,Phone",
-    "Sara Bekele,IMP-001,Female,sara.b@example.com,+251911000101",
-    "Daniel Tesfaye,IMP-002,Male,daniel.t@example.com,",
-    "Alex Kim,IMP-003,Non-binary,alex.k@example.com,+251911000103",
-    "Ruth Ayele,IMP-004,Prefer not to say,,+251911000104",
-    "Michael Tadesse,IMP-005,Other,michael.t@example.com,",
-  ].join("\n");
+export function downloadTemplate(backendFormat = false): void {
+  const csv = backendFormat
+    ? [
+        "firstName,lastName,email,phone,gender",
+        "Sara,Bekele,sara.b@example.com,+251911000101,FEMALE",
+        "Daniel,Tesfaye,daniel.t@example.com,,MALE",
+        "Alex,Kim,alex.k@example.com,+251911000103,NON_BINARY",
+        "Ruth,Ayele,ruth.a@example.com,+251911000104,UNDISCLOSED",
+      ].join("\n")
+    : [
+        "Name,ID,Gender,Email,Phone",
+        "Sara Bekele,IMP-001,Female,sara.b@example.com,+251911000101",
+        "Daniel Tesfaye,IMP-002,Male,daniel.t@example.com,",
+        "Alex Kim,IMP-003,Non-binary,alex.k@example.com,+251911000103",
+        "Ruth Ayele,IMP-004,Prefer not to say,,+251911000104",
+        "Michael Tadesse,IMP-005,Other,michael.t@example.com,",
+      ].join("\n");
 
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);

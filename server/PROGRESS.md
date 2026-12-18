@@ -6,8 +6,8 @@
 - **ORM:** Prisma (`7.10.1` with `@prisma/adapter-pg` and `prisma.config.ts`)
 - **Backend stack:** Node.js, Express 5, TypeScript, Prisma, Zod, Helmet, CORS, Morgan, Vitest, Supertest, ESLint, Prettier, tsx
 - **Current phase:** Phases 1, 2, 3, 4 & 5 Complete — Phase 6 In Progress
-- **Overall project completion status:** 207 / 233 tasks completed (88.8%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 3: 51 / 51; Phase 4: 28 / 28; Phase 5: 30 / 30; Phase 6: 26 / 52
-- **Remaining work:** 26 tasks (**Mahi** 0, **Meazi** 13, **Keri** 13)
+- **Overall project completion status:** 220 / 233 tasks completed (94.4%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 3: 51 / 51; Phase 4: 28 / 28; Phase 5: 30 / 30; Phase 6: 39 / 52
+- **Remaining work:** 13 tasks (**Mahi** 0, **Meazi** 0, **Keri** 13)
 
 ---
 
@@ -18,7 +18,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 | Developer | Completed                            | Remaining | Owned Domains & Phases                                                                                  | Exclusive Module Files (`server/src/` & `server/tests/`)                                                                                                                                                                                                           |
 | --------- | ------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Mahi**  | 105 (Phases 1, 2, 4 & Phase 6 slice) | **0**     | Phase 6 Auth/Draw/Assignment Integration & Security (Complete)                                          | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
-| **Meazi** | 51 (Phase 3)                         | **13**    | Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (13)                               | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts` |
+| **Meazi** | 64 (Phase 3 & Phase 6 slice)          | **0**     | Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (Complete)                         | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts`, `tests/phase3-unit-integration.test.ts`, `tests/load.test.ts` |
 | **Keri**  | 51 (Phase 5 + Phase 6 slices)        | **13**    | Phase 6 Frontend Integration (Chat/Notif/Payment/Socket), QA Bugfix/Review & Production Deployment (13) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
 
 ### Merge Conflict Prevention Rules
@@ -324,9 +324,9 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [x] **[Keri]** Document all endpoints.
 - [x] **[Keri]** Configure Swagger/OpenAPI.
 - [x] **[Mahi]** Integrate authentication endpoints with frontend. _(Wired `client/src/services/api/apiClient.ts`, `client/src/services/api/authService.ts`, `useAuthStore`, and Auth/Profile pages to `/api/v1/auth/*` and `/api/v1/users/me*` with in-memory JWT + cookie refresh/CSRF)_
-- [ ] **[Meazi]** Integrate group endpoints with frontend.
-- [ ] **[Meazi]** Integrate participant endpoints with frontend.
-- [ ] **[Meazi]** Integrate invitation endpoints with frontend.
+- [x] **[Meazi]** Integrate group endpoints with frontend. _(Wired `client/src/stores/groupStore.ts`, `useGroup.ts`, `CreateGroup.tsx`, `GroupDetail.tsx`, `GroupSettings.tsx`, `Dashboard.tsx`, `GroupCard.tsx`, and `Payments.tsx` to `/api/v1/groups/*` via `client/src/services/api/groupService.ts` with mock fallback)_
+- [x] **[Meazi]** Integrate participant endpoints with frontend. _(Wired `client/src/stores/groupStore.ts`, `Participants.tsx`, and `BulkUpload.tsx` to `/api/v1/groups/:groupId/participants*` and `/import/{preview,confirm}` via `client/src/services/api/participantService.ts`)_
+- [x] **[Meazi]** Integrate invitation endpoints with frontend. _(Wired `client/src/stores/groupStore.ts`, `Invitations.tsx`, `InvitationsInbox.tsx`, and `Join.tsx` to `/api/v1/groups/:groupId/invitations*` and `/api/v1/invitations/:code*` via `client/src/services/api/invitationService.ts`)_
 - [x] **[Mahi]** Integrate draw endpoints with frontend. _(Wired `client/src/services/api/drawService.ts`, `useGroupStore.executeDraw`, and `Draw.tsx` to `/api/v1/draws/*`)_
 - [x] **[Mahi]** Integrate assignment endpoints with frontend. _(Wired `client/src/services/api/assignmentService.ts`, `Assignment.tsx`, and `Dashboard.tsx` to `/api/v1/draws/groups/:groupId/my-assignment*` and `/api/v1/draws/my-assignments`)_
 - [ ] **[Keri]** Integrate chat with frontend.
@@ -336,19 +336,19 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ### Final testing and security
 
-- [ ] **[Meazi]** Complete unit testing.
-- [ ] **[Meazi]** Complete integration testing.
-- [ ] **[Meazi]** Complete API testing.
-- [ ] **[Meazi]** Test database constraints.
+- [x] **[Meazi]** Complete unit testing. _(Added Zod validator & Phase 3 service unit tests in `tests/phase3-unit-integration.test.ts`)_
+- [x] **[Meazi]** Complete integration testing. _(Added end-to-end Phase 3 lifecycle integration tests in `tests/phase3-unit-integration.test.ts`)_
+- [x] **[Meazi]** Complete API testing. _(Verified across `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, and `tests/phase3-unit-integration.test.ts`)_
+- [x] **[Meazi]** Test database constraints. _(Verified `P2002` uniqueness on `GroupMembership`, `Participant`, and `Invitation.code` in `tests/phase3-unit-integration.test.ts`)_
 - [x] **[Mahi]** Test authentication security. _(Added `Phase 6 — Authentication Security Hardening` in `tests/auth.test.ts`: `alg:none`/tampered JWT rejection, CSRF Origin/Referer/double-submit enforcement, HttpOnly/`path=/` cookie flags, zero hash leakage, mass-assignment rejection, cross-user `logout-all` isolation)_
-- [ ] **[Meazi]** Test authorization.
-- [ ] **[Meazi]** Test IDOR protection.
+- [x] **[Meazi]** Test authorization. _(Verified 401/403 role & membership enforcement across group, participant, import, and invitation endpoints in `tests/security.test.ts`)_
+- [x] **[Meazi]** Test IDOR protection. _(Verified cross-group isolation on private groups, participants, and invitations in `tests/security.test.ts`)_
 - [x] **[Mahi]** Test assignment privacy. _(Added privacy fortress test in `tests/draw.test.ts`: non-leakage on group draw status & history, unrevealed & future-locked getter masking, omitted giver identity, admin restriction, outsider IDOR rejection)_
 - [x] **[Keri]** Test anonymous chat privacy.
-- [ ] **[Meazi]** Test file upload security.
-- [ ] **[Meazi]** Test rate limiting.
-- [ ] **[Meazi]** Test input validation.
-- [ ] **[Meazi]** Perform load testing.
+- [x] **[Meazi]** Test file upload security. _(Verified wrong MIME type, oversized >5 MB, wrong field name, missing file, and empty CSV rejection in `tests/security.test.ts`)_
+- [x] **[Meazi]** Test rate limiting. _(Verified `createAuthRateLimiter` 429 standard JSON envelope & threshold enforcement in `tests/security.test.ts`)_
+- [x] **[Meazi]** Test input validation. _(Verified boundary, date ordering, negative fee, invalid currency, oversized description, and SQLi string handling in `tests/security.test.ts`)_
+- [x] **[Meazi]** Perform load testing. _(Added concurrency bursts, 200-row bulk import benchmark, and race-condition acceptance tests in `tests/load.test.ts`)_
 - [ ] **[Keri]** Fix identified bugs.
 - [ ] **[Keri]** Complete final backend review.
 
@@ -372,9 +372,9 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 ## CURRENT STATUS
 
 - **Current phase:** Phases 1, 2, 3, 4 & 5 Complete; Phase 6 Manual Telebirr Verification (30 ETB registration + group payments + `.env` `REQUIRE_REGISTRATION_PAYMENT` toggle) backend implementation & unit/integration tests complete (`prisma/migrations/20261216193000_switch_to_manual_telebirr_payments` ready for `prisma migrate deploy`)
-- **Completed phases:** 5/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28, Phase 5: 30/30, Phase 6: 26/52 checklist items + Manual Telebirr backend + Mahi Phase 6 slice complete)
-- **Overall status:** In progress (207 / 233 checklist tasks completed: Mahi 105, Meazi 51, Keri 51; 26 remaining: Mahi 0, Meazi 13, Keri 13; 11 / 11 test files / 93 / 93 tests passing locally with `mock-prisma.ts`; `client` typecheck & Vite build passing)
-- **Last updated:** 2026-12-16
+- **Completed phases:** 5/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28, Phase 5: 30/30, Phase 6: 39/52 checklist items + Manual Telebirr backend + Mahi & Meazi Phase 6 slices complete)
+- **Overall status:** In progress (220 / 233 checklist tasks completed: Mahi 105, Meazi 64, Keri 51; 13 remaining: Mahi 0, Meazi 0, Keri 13; 18 / 18 test files / 199 / 199 tests passing locally with `mock-prisma.ts`; `server` typecheck/lint/build & `client` typecheck/Vite build passing)
+- **Last updated:** 2026-12-17
 
 ## BLOCKERS
 

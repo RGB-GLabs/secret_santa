@@ -22,7 +22,7 @@ import { GroupTabs } from "@/components/groups/GroupTabs";
 import { InvitationStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
-import { invitationLink } from "@/services/mock/invitationService";
+import { canUseInvitationBackend, invitationLink } from "@/services/api/invitationService";
 import { copyToClipboard, formatDate } from "@/lib/format";
 import { isEmail } from "@/lib/utils";
 import { useGroupContext } from "./useGroup";
@@ -64,6 +64,7 @@ export default function Invitations() {
   }
   if (!group) return null;
 
+  const useBackend = canUseInvitationBackend(group.id);
   const code = group.invitationCode;
   const link = invitationLink(code);
 
@@ -89,7 +90,7 @@ export default function Invitations() {
     }
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
     if (inviteeName.trim().length < 2) next.name = "Please enter the invitee's name.";
@@ -98,10 +99,12 @@ export default function Invitations() {
     if (Object.keys(next).length > 0) return;
 
     try {
-      createInvitation(group.id, { groupId: group.id, inviteeName, inviteeEmail });
+      await createInvitation(group.id, { groupId: group.id, inviteeName, inviteeEmail });
       toast.success(
-        "Invitation sent (mock)",
-        `${inviteeName} will see it in their Invitations page. No real email is sent.`
+        useBackend ? "Invitation created" : "Invitation sent (mock)",
+        useBackend
+          ? `Invitation created for ${inviteeName}. Share the generated link or code.`
+          : `${inviteeName} will see it in their Invitations page. No real email is sent.`
       );
       setFormOpen(false);
       setInviteeName("");
@@ -112,10 +115,10 @@ export default function Invitations() {
     }
   };
 
-  const confirmRevoke = () => {
+  const confirmRevoke = async () => {
     if (!revoking) return;
     try {
-      revokeInvitation(group.id, revoking);
+      await revokeInvitation(group.id, revoking);
       toast.success("Invitation revoked", "It can no longer be accepted.");
     } catch (err) {
       toast.error("Could not revoke", err instanceof Error ? err.message : undefined);
@@ -214,9 +217,17 @@ export default function Invitations() {
                 index={i}
                 isAdmin={isAdmin}
                 onCopy={() => copy(invitationLink(invitation.code), "Invitation link")}
-                onResend={() => {
-                  resendInvitation(group.id, invitation.id);
-                  toast.success("Invitation resent (mock)", `${invitation.inviteeName} was notified again.`);
+                onResend={async () => {
+                  try {
+                    await resendInvitation(group.id, invitation.id);
+                    if (useBackend) {
+                      await copy(invitationLink(invitation.code), "Invitation link");
+                    } else {
+                      toast.success("Invitation resent (mock)", `${invitation.inviteeName} was notified again.`);
+                    }
+                  } catch (err) {
+                    toast.error("Could not resend", err instanceof Error ? err.message : undefined);
+                  }
                 }}
                 onRevoke={() => setRevoking(invitation.id)}
               />

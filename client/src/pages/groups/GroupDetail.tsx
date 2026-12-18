@@ -23,7 +23,8 @@ import { Badge } from "@/components/ui/Badge";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as groupService from "@/services/mock/groupService";
-import { invitationLink } from "@/services/mock/invitationService";
+import { isBackendGroupId } from "@/services/api/groupService";
+import { invitationLink } from "@/services/api/invitationService";
 import { toast } from "@/stores/toastStore";
 import {
   copyToClipboard,
@@ -93,14 +94,23 @@ export default function GroupDetail() {
     }
   };
 
-  const handleLeave = () => {
+  const handleLeave = async () => {
     if (!userId) return;
-    leaveGroup(group.id);
-    toast.info("You left the group", `You are no longer in “${group.name}”.`);
-    navigate("/groups");
+    try {
+      await leaveGroup(group.id);
+      toast.info("You left the group", `You are no longer in “${group.name}”.`);
+      navigate("/groups");
+    } catch (err) {
+      toast.error(
+        "Could not leave group",
+        err instanceof Error ? err.message : "Please try again."
+      );
+    }
   };
 
-  const activities = groupService.getActivitiesForGroup(group.id, 5);
+  const activities = isBackendGroupId(group.id)
+    ? []
+    : groupService.getActivitiesForGroup(group.id, 5);
   const adminParticipant = participants.find((p) => p.userId === group.ownerId);
 
   return (

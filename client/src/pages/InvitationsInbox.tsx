@@ -37,9 +37,9 @@ export default function InvitationsInbox() {
       );
   }, [invitations, user]);
 
-  const handleAccept = (code: string) => {
+  const handleAccept = async (code: string) => {
     try {
-      const { group } = acceptInvitation(code);
+      const { group } = await acceptInvitation(code);
       toast.success(
         "Invitation accepted",
         `You joined “${group.name}”.`
@@ -53,9 +53,9 @@ export default function InvitationsInbox() {
     }
   };
 
-  const handleDecline = (invitationId: string, groupName: string) => {
+  const handleDecline = async (invitationId: string, groupName: string) => {
     try {
-      declineInvitation(invitationId);
+      await declineInvitation(invitationId);
       toast.info("Invitation declined", `Declined invitation to “${groupName}”.`);
     } catch (err) {
       toast.error(

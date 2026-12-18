@@ -17,14 +17,15 @@ import { Input } from "@/components/ui/Input";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as invitationService from "@/services/mock/invitationService";
+import * as invitationApiService from "@/services/api/invitationService";
 import { toast } from "@/stores/toastStore";
 import { formatBudget, formatDate } from "@/lib/format";
-import type { Group } from "@/types";
+import type { Group, Invitation } from "@/types";
 
 type Verdict =
   | { state: "idle" }
   | { state: "invalid"; reason: string }
-  | { state: "valid"; group: Group };
+  | { state: "valid"; group: Group | null; invitation?: Invitation | null; code: string };
 
 const REASON_MESSAGES: Record<string, string> = {
   not_found: "We couldn't find that invitation code. Double-check and try again.",
@@ -53,31 +54,49 @@ export default function Join() {
     setVerdict({ state: "idle" });
   }, [invitationCode]);
 
-  const validate = (e: FormEvent) => {
+  const validate = async (e: FormEvent) => {
     e.preventDefault();
     if (!user || !code.trim()) return;
+    const trimmed = code.trim();
     setChecking(true);
     try {
-      const result = invitationService.validateInvitationCode(user, code.trim());
-      if (result.valid && result.group) {
-        setVerdict({ state: "valid", group: result.group });
+      if (invitationApiService.canUseInvitationBackend()) {
+        const result = await invitationApiService.validateInvitation(trimmed);
+        if (result.valid) {
+          setVerdict({
+            state: "valid",
+            group: result.group ?? null,
+            invitation: result.invitation ?? null,
+            code: trimmed,
+          });
+        } else {
+          setVerdict({
+            state: "invalid",
+            reason: REASON_MESSAGES[result.reason ?? "not_found"],
+          });
+        }
       } else {
-        setVerdict({
-          state: "invalid",
-          reason: REASON_MESSAGES[result.reason ?? "not_found"],
-        });
+        const result = invitationService.validateInvitationCode(user, trimmed);
+        if (result.valid && result.group) {
+          setVerdict({ state: "valid", group: result.group, code: trimmed });
+        } else {
+          setVerdict({
+            state: "invalid",
+            reason: REASON_MESSAGES[result.reason ?? "not_found"],
+          });
+        }
       }
     } finally {
       setChecking(false);
     }
   };
 
-  const accept = () => {
+  const accept = async () => {
     if (!code.trim()) return;
     setJoining(true);
     try {
-      const result = acceptInvitation(code.trim());
-      refresh();
+      const result = await acceptInvitation(code.trim());
+      await refresh();
       setJoinedGroup(result.group);
       toast.success(
         "Welcome to the group!",
@@ -153,10 +172,9 @@ export default function Join() {
           placeholder="e.g. FAM26X"
           icon={<Search size={16} />}
           value={code}
-          hint="The 6–8 character code from your invitation or the group owner."
-          className="uppercase"
+          hint="The code from your invitation link or group organizer."
           onChange={(e) => {
-            setCode(e.target.value.toUpperCase());
+            setCode(e.target.value);
             setVerdict({ state: "idle" });
           }}
         />
@@ -218,6 +236,55 @@ function VerdictPanel({
           </Link>
         </p>
       </div>
+    );
+  }
+
+  if (verdict.state === "valid" && !group) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="overflow-hidden rounded-2xl border border-beige-dark/60 bg-white/60 shadow-card"
+      >
+        <div className="border-b border-beige-dark/50 bg-beige/30 px-6 py-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-charcoal-soft">
+            Valid invitation
+          </p>
+        </div>
+        <div className="space-y-5 p-6">
+          <div className="flex items-center gap-4">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-beige-dark/60 bg-cream text-2xl" aria-hidden="true">
+              🎁
+            </span>
+            <div>
+              <h2 className="font-display text-xl font-semibold text-charcoal">
+                Private Secret Santa Group
+              </h2>
+              <p className="mt-0.5 text-sm text-charcoal-soft">
+                Accept this invitation to view the group details and join the exchange.
+              </p>
+            </div>
+          </div>
+          {verdict.invitation && (
+            <dl className="grid gap-3 text-sm">
+              <InfoRow
+                icon={<CalendarClock size={15} />}
+                label="Invitation expires"
+                value={formatDate(verdict.invitation.expiresAt)}
+              />
+            </dl>
+          )}
+          <Button
+            size="lg"
+            loading={joining}
+            onClick={onAccept}
+            className="w-full"
+          >
+            {joining ? "Joining…" : "Accept invitation & join"}
+          </Button>
+        </div>
+      </motion.div>
     );
   }
 

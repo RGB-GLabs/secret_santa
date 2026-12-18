@@ -867,23 +867,33 @@ export function createInMemoryPrismaStore() {
       }: {
         where: { id: string };
         include?: {
-          memberships?: { select?: Record<string, boolean> };
+          memberships?: { select?: Record<string, boolean> } | boolean;
           participants?: boolean;
+          _count?: { select?: { participants?: boolean; memberships?: boolean } };
         };
       }) => {
         const found = groups.get(where.id);
         if (!found) return null;
         const result: Record<string, unknown> = { ...found };
+        const memberRows = Array.from(groupMemberships.values()).filter((m) => m.groupId === found.id);
+        const participantRows = Array.from(participants.values()).filter((p) => p.groupId === found.id);
         if (include?.memberships) {
-          const rows = Array.from(groupMemberships.values()).filter((m) => m.groupId === found.id);
-          result.memberships = rows.map((m) =>
-            pickFields(m as unknown as Record<string, unknown>, include.memberships?.select),
-          );
+          if (typeof include.memberships === "object" && include.memberships.select) {
+            result.memberships = memberRows.map((m) =>
+              pickFields(m as unknown as Record<string, unknown>, (include.memberships as { select?: Record<string, boolean> }).select),
+            );
+          } else {
+            result.memberships = memberRows.map((m) => ({ ...m }));
+          }
         }
         if (include?.participants) {
-          result.participants = Array.from(participants.values())
-            .filter((p) => p.groupId === found.id)
-            .map((p) => ({ ...p }));
+          result.participants = participantRows.map((p) => ({ ...p }));
+        }
+        if (include?._count) {
+          result._count = {
+            memberships: memberRows.length,
+            participants: participantRows.length,
+          };
         }
         return result;
       },
@@ -923,7 +933,18 @@ export function createInMemoryPrismaStore() {
           .map((g) => ({ ...g }));
       },
 
-      update: async ({ where, data }: { where: { id: string }; data: Partial<MockGroupRow> }) => {
+      update: async ({
+        where,
+        data,
+        include,
+      }: {
+        where: { id: string };
+        data: Partial<MockGroupRow>;
+        include?: {
+          memberships?: boolean;
+          _count?: { select?: { participants?: boolean; memberships?: boolean } };
+        };
+      }) => {
         const existing = groups.get(where.id);
         if (!existing) {
           throw new Prisma.PrismaClientKnownRequestError("Group not found", {
@@ -933,7 +954,57 @@ export function createInMemoryPrismaStore() {
         }
         const updated: MockGroupRow = { ...existing, ...data, updatedAt: new Date() };
         groups.set(updated.id, updated);
-        return { ...updated };
+        const result: Record<string, unknown> = { ...updated };
+        if (include?.memberships) {
+          result.memberships = Array.from(groupMemberships.values())
+            .filter((m) => m.groupId === updated.id)
+            .map((m) => ({ ...m }));
+        }
+        if (include?._count) {
+          result._count = {
+            memberships: Array.from(groupMemberships.values()).filter((m) => m.groupId === updated.id).length,
+            participants: Array.from(participants.values()).filter((p) => p.groupId === updated.id).length,
+          };
+        }
+        return result;
+      },
+
+      create: async ({
+        data,
+      }: {
+        data: Omit<MockGroupRow, "id" | "createdAt" | "updatedAt"> & { id?: string };
+      }) => {
+        const now = new Date();
+        const row: MockGroupRow = {
+          id: data.id ?? crypto.randomUUID(),
+          name: data.name,
+          description: data.description ?? null,
+          status: data.status ?? "DRAFT",
+          visibility: data.visibility ?? "PRIVATE",
+          budget: data.budget ?? null,
+          participationFee: data.participationFee ?? null,
+          currency: data.currency ?? "ETB",
+          registrationDeadline: data.registrationDeadline ?? null,
+          drawDate: data.drawDate ?? null,
+          revealDate: data.revealDate ?? null,
+          createdById: data.createdById,
+          createdAt: now,
+          updatedAt: now,
+        };
+        groups.set(row.id, row);
+        return { ...row };
+      },
+
+      delete: async ({ where }: { where: { id: string } }) => {
+        const existing = groups.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Group not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        groups.delete(where.id);
+        return { ...existing };
       },
     },
 
@@ -1348,6 +1419,15 @@ export function createInMemoryPrismaStore() {
       }: {
         data: Omit<MockGroupMembershipRow, "id" | "joinedAt"> & { id?: string };
       }) => {
+        const dup = Array.from(groupMemberships.values()).find(
+          (m) => m.groupId === data.groupId && m.userId === data.userId,
+        );
+        if (dup) {
+          throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed on groupId_userId", {
+            code: "P2002",
+            clientVersion: "7.10.1",
+          });
+        }
         const row: MockGroupMembershipRow = {
           id: data.id ?? crypto.randomUUID(),
           groupId: data.groupId,
@@ -1357,6 +1437,45 @@ export function createInMemoryPrismaStore() {
         };
         groupMemberships.set(row.id, row);
         return { ...row };
+      },
+
+      findMany: async ({
+        where,
+        include,
+        orderBy,
+      }: {
+        where?: { userId?: string; groupId?: string };
+        include?: { group?: { include?: Record<string, unknown> } };
+        orderBy?: { joinedAt?: "asc" | "desc" };
+      } = {}) => {
+        let rows = Array.from(groupMemberships.values());
+        if (where?.userId !== undefined) rows = rows.filter((m) => m.userId === where.userId);
+        if (where?.groupId !== undefined) rows = rows.filter((m) => m.groupId === where.groupId);
+        if (orderBy?.joinedAt) {
+          rows.sort((a, b) =>
+            orderBy.joinedAt === "desc"
+              ? b.joinedAt.getTime() - a.joinedAt.getTime()
+              : a.joinedAt.getTime() - b.joinedAt.getTime(),
+          );
+        }
+        return rows.map((m) => {
+          if (include?.group) {
+            const grp = groups.get(m.groupId);
+            const membersList = Array.from(groupMemberships.values()).filter((mb) => mb.groupId === m.groupId);
+            const participantCount = Array.from(participants.values()).filter((p) => p.groupId === m.groupId).length;
+            return {
+              ...m,
+              group: grp
+                ? {
+                    ...grp,
+                    memberships: membersList,
+                    _count: { participants: participantCount, memberships: membersList.length },
+                  }
+                : null,
+            };
+          }
+          return { ...m };
+        });
       },
     },
 
@@ -1413,6 +1532,13 @@ export function createInMemoryPrismaStore() {
           acceptedAt?: Date | null;
         };
       }) => {
+        const dupCode = Array.from(invitations.values()).find((inv) => inv.code === data.code);
+        if (dupCode) {
+          throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed on code", {
+            code: "P2002",
+            clientVersion: "7.10.1",
+          });
+        }
         const now = new Date();
         const row: MockInvitationRow = {
           id: data.id ?? crypto.randomUUID(),
@@ -1447,6 +1573,24 @@ export function createInMemoryPrismaStore() {
         const updated: MockInvitationRow = { ...existing, ...data, updatedAt: new Date() };
         invitations.set(updated.id, updated);
         return { ...updated };
+      },
+
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { groupId?: string; status?: InvitationStatus; expiresAt?: { lt?: Date } };
+        data: Partial<MockInvitationRow>;
+      }) => {
+        let count = 0;
+        for (const [id, inv] of invitations.entries()) {
+          if (where.groupId !== undefined && inv.groupId !== where.groupId) continue;
+          if (where.status !== undefined && inv.status !== where.status) continue;
+          if (where.expiresAt?.lt && !(inv.expiresAt < where.expiresAt.lt)) continue;
+          invitations.set(id, { ...inv, ...data, updatedAt: new Date() });
+          count++;
+        }
+        return { count };
       },
     },
 
@@ -1777,6 +1921,164 @@ export function createInMemoryPrismaStore() {
         };
         participants.set(updated.id, updated);
         return { ...updated };
+      },
+
+      create: async ({
+        data,
+      }: {
+        data: Omit<MockParticipantRow, "id" | "createdAt" | "updatedAt"> & { id?: string };
+      }) => {
+        const dup = Array.from(participants.values()).find(
+          (p) => p.groupId === data.groupId && p.email === data.email,
+        );
+        if (dup) {
+          throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed on groupId_email", {
+            code: "P2002",
+            clientVersion: "7.10.1",
+          });
+        }
+        const now = new Date();
+        const row: MockParticipantRow = {
+          id: data.id ?? crypto.randomUUID(),
+          groupId: data.groupId,
+          userId: data.userId ?? null,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          email: data.email,
+          phone: data.phone ?? null,
+          gender: data.gender ?? "UNDISCLOSED",
+          registrationStatus: data.registrationStatus ?? "PENDING",
+          paymentStatus: data.paymentStatus ?? "UNPAID",
+          createdAt: now,
+          updatedAt: now,
+        };
+        participants.set(row.id, row);
+        return { ...row };
+      },
+
+      createMany: async ({
+        data,
+        skipDuplicates,
+      }: {
+        data: Array<Omit<MockParticipantRow, "id" | "createdAt" | "updatedAt"> & { id?: string }>;
+        skipDuplicates?: boolean;
+      }) => {
+        let count = 0;
+        for (const item of data) {
+          const dup = Array.from(participants.values()).find(
+            (p) => p.groupId === item.groupId && p.email === item.email,
+          );
+          if (dup) {
+            if (skipDuplicates) continue;
+            throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+              code: "P2002",
+              clientVersion: "7.10.1",
+            });
+          }
+          const now = new Date();
+          const row: MockParticipantRow = {
+            id: item.id ?? crypto.randomUUID(),
+            groupId: item.groupId,
+            userId: item.userId ?? null,
+            firstName: item.firstName,
+            lastName: item.lastName,
+            email: item.email,
+            phone: item.phone ?? null,
+            gender: item.gender ?? "UNDISCLOSED",
+            registrationStatus: item.registrationStatus ?? "PENDING",
+            paymentStatus: item.paymentStatus ?? "UNPAID",
+            createdAt: now,
+            updatedAt: now,
+          };
+          participants.set(row.id, row);
+          count++;
+        }
+        return { count };
+      },
+
+      findMany: async ({
+        where,
+        orderBy,
+        skip,
+        take,
+        select,
+      }: {
+        where?: {
+          groupId?: string;
+          email?: { in?: string[] };
+          OR?: Array<{
+            firstName?: { contains?: string; mode?: string };
+            lastName?: { contains?: string; mode?: string };
+            email?: { contains?: string; mode?: string };
+          }>;
+          registrationStatus?: string;
+          paymentStatus?: string;
+          gender?: string;
+        };
+        orderBy?: Record<string, "asc" | "desc">;
+        skip?: number;
+        take?: number;
+        select?: Record<string, boolean>;
+      } = {}) => {
+        let rows = Array.from(participants.values());
+        if (where?.groupId !== undefined) {
+          rows = rows.filter((p) => p.groupId === where.groupId);
+        }
+        if (where?.email?.in) {
+          const set = new Set(where.email.in.map((e) => e.toLowerCase()));
+          rows = rows.filter((p) => set.has(p.email.toLowerCase()));
+        }
+        if (where?.registrationStatus !== undefined) {
+          rows = rows.filter((p) => p.registrationStatus === where.registrationStatus);
+        }
+        if (where?.paymentStatus !== undefined) {
+          rows = rows.filter((p) => p.paymentStatus === where.paymentStatus);
+        }
+        if (where?.gender !== undefined) {
+          rows = rows.filter((p) => p.gender === where.gender);
+        }
+        if (where?.OR) {
+          rows = rows.filter((p) =>
+            where.OR!.some((clause) => {
+              const { firstName, lastName, email } = clause;
+              if (firstName?.contains && p.firstName.toLowerCase().includes(firstName.contains.toLowerCase())) return true;
+              if (lastName?.contains && p.lastName.toLowerCase().includes(lastName.contains.toLowerCase())) return true;
+              if (email?.contains && p.email.toLowerCase().includes(email.contains.toLowerCase())) return true;
+              return false;
+            }),
+          );
+        }
+        if (orderBy) {
+          const [key, dir] = Object.entries(orderBy)[0] ?? [];
+          if (key) {
+            rows.sort((a, b) => {
+              const av = String((a as Record<string, unknown>)[key] ?? "");
+              const bv = String((b as Record<string, unknown>)[key] ?? "");
+              return dir === "desc" ? bv.localeCompare(av) : av.localeCompare(bv);
+            });
+          }
+        }
+        if (typeof skip === "number") rows = rows.slice(skip);
+        if (typeof take === "number") rows = rows.slice(0, take);
+        return rows.map((p) => select ? pickFields(p as unknown as Record<string, unknown>, select) : { ...p });
+      },
+
+      count: async ({ where }: { where?: { groupId?: string } } = {}) => {
+        let rows = Array.from(participants.values());
+        if (where?.groupId !== undefined) rows = rows.filter((p) => p.groupId === where.groupId);
+        return rows.length;
+      },
+
+      delete: async ({ where }: { where: { id: string } }) => {
+        const existing = participants.get(where.id);
+        if (!existing) {
+          throw new Prisma.PrismaClientKnownRequestError("Participant not found", {
+            code: "P2025",
+            clientVersion: "7.10.1",
+          });
+        }
+        participants.delete(where.id);
+        return { ...existing };
       },
     },
 

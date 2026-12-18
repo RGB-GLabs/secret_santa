@@ -21,7 +21,9 @@ export function useGroupContext(): GroupContextValue {
   const user = useAuthStore((s) => s.user);
   const groups = useGroupStore((s) => s.groups);
   const participants = useGroupStore((s) => s.participants);
+  const loading = useGroupStore((s) => s.loading);
   const refresh = store((s) => s.refresh);
+  const loadGroupDetails = store((s) => s.loadGroupDetails);
 
   const group = groups.find((g) => g.id === groupId) ?? null;
   const groupParticipants = participants.filter(
@@ -32,10 +34,12 @@ export function useGroupContext(): GroupContextValue {
       ? groupParticipants.find((p) => p.userId === user.id) ?? null
       : null;
 
-  // Refresh from localStorage when entering a group page (in case another
-  // tab mutated the data).
   useEffect(() => {
-    refresh();
+    if (groupId) {
+      void loadGroupDetails(groupId);
+    } else {
+      void refresh();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId]);
 
@@ -44,8 +48,11 @@ export function useGroupContext(): GroupContextValue {
     participants: groupParticipants,
     isAdmin: !!(group && user && group.ownerId === user.id),
     membership,
-    notFound: !group,
+    notFound: !loading && !group,
     userId: user?.id ?? null,
-    refresh,
+    refresh: () => {
+      if (groupId) void loadGroupDetails(groupId);
+      else void refresh();
+    },
   };
 }

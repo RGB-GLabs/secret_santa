@@ -130,7 +130,7 @@ export default function Participants() {
     setSubmitting(true);
     try {
       if (editing) {
-        updateParticipant(group.id, editing.id, {
+        await updateParticipant(group.id, editing.id, {
           fullName: values.fullName.trim(),
           participantId: values.participantId.trim().toUpperCase(),
           gender: values.gender,
@@ -139,7 +139,7 @@ export default function Participants() {
         });
         toast.success("Participant updated", `${values.fullName}'s details were saved.`);
       } else {
-        addParticipant(group.id, {
+        await addParticipant(group.id, {
           groupId: group.id,
           fullName: values.fullName,
           participantId: values.participantId,
@@ -161,10 +161,10 @@ export default function Participants() {
     }
   };
 
-  const confirmRemove = () => {
+  const confirmRemove = async () => {
     if (!removing) return;
     try {
-      removeParticipant(group.id, removing.id);
+      await removeParticipant(group.id, removing.id);
       toast.success("Participant removed", `${removing.fullName} is no longer in the group.`);
       setRemoving(null);
     } catch (err) {
@@ -351,9 +351,16 @@ export default function Participants() {
                       {p.paymentStatus === "pending" && canManage && (
                         <button
                           type="button"
-                          onClick={() => {
-                            markPayment(p.id, true);
-                            toast.success("Payment recorded", `${p.fullName} has paid the fee.`);
+                          onClick={async () => {
+                            try {
+                              await markPayment(p.id, true);
+                              toast.success("Payment recorded", `${p.fullName} has paid the fee.`);
+                            } catch (err) {
+                              toast.error(
+                                "Payment update failed",
+                                err instanceof Error ? err.message : "Please try again."
+                              );
+                            }
                           }}
                           aria-label={`Mark payment as received for ${p.fullName}`}
                           className="rounded-md p-1 text-forest transition-colors hover:bg-forest/10"
@@ -475,9 +482,16 @@ export default function Participants() {
                   {p.paymentStatus === "pending" && canManage && (
                     <button
                       type="button"
-                      onClick={() => {
-                        markPayment(p.id, true);
-                        toast.success("Payment recorded");
+                      onClick={async () => {
+                        try {
+                          await markPayment(p.id, true);
+                          toast.success("Payment recorded");
+                        } catch (err) {
+                          toast.error(
+                            "Payment update failed",
+                            err instanceof Error ? err.message : "Please try again."
+                          );
+                        }
                       }}
                       className="text-forest underline-offset-2 hover:underline"
                     >

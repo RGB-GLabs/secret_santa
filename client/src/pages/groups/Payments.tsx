@@ -205,19 +205,26 @@ export default function Payments() {
     }
   };
 
-  const handleTogglePayment = (enabled: boolean) => {
-    updateGroup(group.id, {
-      paymentRequired: enabled,
-      participationFee: enabled ? Number(feeDraft) || 50 : 0,
-      paymentProvider: enabled ? "Payo" : null,
-    });
-    bump();
-    toast.success(
-      enabled ? "Payments enabled" : "Payments disabled",
-      enabled
-        ? "Participants must verify their fee before entering the draw."
-        : "No participation fee is required for this group."
-    );
+  const handleTogglePayment = async (enabled: boolean) => {
+    try {
+      await updateGroup(group.id, {
+        paymentRequired: enabled,
+        participationFee: enabled ? Number(feeDraft) || 50 : 0,
+        paymentProvider: enabled ? "Payo" : null,
+      });
+      bump();
+      toast.success(
+        enabled ? "Payments enabled" : "Payments disabled",
+        enabled
+          ? "Participants must verify their fee before entering the draw."
+          : "No participation fee is required for this group."
+      );
+    } catch (err) {
+      toast.error(
+        "Could not update payment settings",
+        err instanceof Error ? err.message : "Please try again."
+      );
+    }
   };
 
   const columns: TableColumn<PaymentRecord>[] = [
@@ -353,11 +360,18 @@ export default function Payments() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
+                  onClick={async () => {
                     const num = Math.max(1, Number(feeDraft) || 50);
-                    updateGroup(group.id, { participationFee: num });
-                    bump();
-                    toast.success("Fee updated", `Fee set to ${num} ETB.`);
+                    try {
+                      await updateGroup(group.id, { participationFee: num });
+                      bump();
+                      toast.success("Fee updated", `Fee set to ${num} ETB.`);
+                    } catch (err) {
+                      toast.error(
+                        "Could not update fee",
+                        err instanceof Error ? err.message : "Please try again."
+                      );
+                    }
                   }}
                 >
                   Save fee

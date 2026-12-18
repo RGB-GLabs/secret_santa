@@ -132,12 +132,12 @@ export default function GroupSettings() {
     return Object.keys(next).length === 0;
   };
 
-  const save = (e: FormEvent) => {
+  const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
     setSaving(true);
     try {
-      updateGroup(group.id, {
+      await updateGroup(group.id, {
         name: name.trim(),
         description: description.trim(),
         avatar,
@@ -160,9 +160,9 @@ export default function GroupSettings() {
     }
   };
 
-  const doDelete = () => {
+  const doDelete = async () => {
     try {
-      deleteGroup(group.id);
+      await deleteGroup(group.id);
       toast.info("Group deleted", `“${group.name}” and its participants were removed.`);
       navigate("/groups");
     } catch (err) {

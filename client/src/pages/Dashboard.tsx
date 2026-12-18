@@ -21,7 +21,7 @@ import { Countdown } from "@/components/ui/Countdown";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore, selectUserGroups } from "@/stores/groupStore";
 import type { MyAssignmentView } from "@/types";
-import * as groupService from "@/services/mock/groupService";
+import { getUpcomingEventsFromGroups } from "@/services/api/groupService";
 import * as assignmentService from "@/services/api/assignmentService";
 import { formatDate, relativeTime } from "@/lib/format";
 
@@ -75,7 +75,7 @@ export default function Dashboard() {
       .length,
   };
 
-  const upcoming = groupService.getUpcomingEvents(user, 5);
+  const upcoming = getUpcomingEventsFromGroups(groups, 5);
 
   const countFor = (groupId: string) =>
     participants.filter(

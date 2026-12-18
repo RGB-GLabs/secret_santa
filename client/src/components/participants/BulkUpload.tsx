@@ -14,12 +14,15 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
+import * as participantApiService from "@/services/api/participantService";
 import {
   ImportError,
   downloadTemplate,
+  normalizeGender,
   parseFile,
   revalidateRow,
   rowToImportInput,
+  validateFile,
   validateRows,
 } from "@/lib/importParser";
 import { cn } from "@/lib/utils";
@@ -46,6 +49,7 @@ export function BulkUpload({ group, existingIds, onImported }: BulkUploadProps) 
 
   const bulkImport = useGroupStore((s) => s.bulkImport);
   const refresh = useGroupStore((s) => s.refresh);
+  const useBackend = participantApiService.canUseParticipantBackend(group.id);
 
   const validRows = rows.filter((r) => r.errors.length === 0);
   const invalidRows = rows.filter((r) => r.errors.length > 0);
@@ -61,6 +65,54 @@ export function BulkUpload({ group, existingIds, onImported }: BulkUploadProps) 
         : true
   );
 
+  const mapBackendPreviewToRows = (
+    preview: participantApiService.ImportPreviewResponse
+  ): ImportRow[] => {
+    const toRow = (
+      r: participantApiService.BackendImportRow,
+      errors: string[]
+    ): ImportRow => {
+      const genderUnion = normalizeGender(r.gender ?? "") ?? "undisclosed";
+      return {
+        rowNumber: r.rowIndex,
+        name: `${r.firstName} ${r.lastName}`.trim(),
+        id: r.email,
+        gender: GENDER_LABELS[genderUnion],
+        email: r.email,
+        phone: r.phone ?? "",
+        errors,
+      };
+    };
+
+    const groupedErrors = new Map<number, string[]>();
+    for (const err of preview.errors) {
+      const list = groupedErrors.get(err.rowIndex) ?? [];
+      list.push(err.message);
+      groupedErrors.set(err.rowIndex, list);
+    }
+
+    const mapped: ImportRow[] = [
+      ...preview.valid.map((r) => toRow(r, [])),
+      ...preview.duplicatesInFile.map((r) =>
+        toRow(r, ["Duplicate email in file"])
+      ),
+      ...preview.duplicatesInGroup.map((r) =>
+        toRow(r, ["Duplicate email already in group"])
+      ),
+      ...Array.from(groupedErrors.entries()).map(([rowIndex, msgs]) => ({
+        rowNumber: rowIndex,
+        name: "",
+        id: "",
+        gender: GENDER_LABELS.undisclosed,
+        email: "",
+        phone: "",
+        errors: msgs,
+      })),
+    ];
+
+    return mapped.sort((a, b) => a.rowNumber - b.rowNumber);
+  };
+
   const handleFiles = async (files: FileList | null) => {
     const file = files?.[0];
     if (!file) return;
@@ -70,16 +122,29 @@ export function BulkUpload({ group, existingIds, onImported }: BulkUploadProps) 
     setImportedCount(0);
     setRows([]);
     try {
-      const result = await parseFile(file);
-      const ids = [...existingIds];
-      // Refresh for the most recent list, then validate.
-      const participants = useGroupStore
-        .getState()
-        .participants.filter((p) => p.groupId === group.id && p.registrationStatus !== "left");
-      const current = participants.map((p) => p.participantId.toUpperCase());
-      const validated = validateRows(result.rows, current.length ? current : ids);
+      validateFile(file);
+
+      let validated: ImportRow[];
+      let resolvedFileName = file.name;
+
+      if (useBackend) {
+        const preview = await participantApiService.importPreview(group.id, file);
+        validated = mapBackendPreviewToRows(preview);
+      } else {
+        const result = await parseFile(file);
+        resolvedFileName = result.fileName;
+        const ids = [...existingIds];
+        const participants = useGroupStore
+          .getState()
+          .participants.filter(
+            (p) => p.groupId === group.id && p.registrationStatus !== "left"
+          );
+        const current = participants.map((p) => p.participantId.toUpperCase());
+        validated = validateRows(result.rows, current.length ? current : ids);
+      }
+
       setRows(validated);
-      setFileName(result.fileName);
+      setFileName(resolvedFileName);
       const valid = validated.filter((r) => r.errors.length === 0).length;
       const invalid = validated.length - valid;
       toast.info(
@@ -89,7 +154,7 @@ export function BulkUpload({ group, existingIds, onImported }: BulkUploadProps) 
     } catch (err) {
       toast.error(
         "Could not read file",
-        err instanceof ImportError
+        err instanceof ImportError || err instanceof Error
           ? err.message
           : "Please check the file and try again."
       );
@@ -118,21 +183,21 @@ export function BulkUpload({ group, existingIds, onImported }: BulkUploadProps) 
     );
   };
 
-  const doImport = () => {
+  const doImport = async () => {
     setImporting(true);
     try {
-      const result = bulkImport(
+      const result = await bulkImport(
         group.id,
         validRows.map(rowToImportInput)
       );
-      setImportedCount(result.imported.length);
+      setImportedCount(result.importedCount);
       setImported(true);
-      onImported(result.imported.length);
-      refresh();
-      if (result.skipped.length > 0) {
+      onImported(result.importedCount);
+      await refresh();
+      if (result.skippedCount > 0) {
         toast.info(
           "Some rows were skipped",
-          `${result.skipped.length} row${result.skipped.length === 1 ? "" : "s"} skipped — duplicate IDs.`
+          `${result.skippedCount} row${result.skippedCount === 1 ? "" : "s"} skipped — duplicate records.`
         );
       }
     } catch (err) {
@@ -171,13 +236,26 @@ export function BulkUpload({ group, existingIds, onImported }: BulkUploadProps) 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-xs leading-relaxed text-charcoal-soft">
             <p>
-              Expected columns: <strong className="text-charcoal">Name</strong>,{" "}
-              <strong className="text-charcoal">ID</strong> (required), Gender,
-              Email, Phone (optional). Gender accepts: Male, Female,
-              Non-binary, Other, Prefer not to say.
+              Expected columns:{" "}
+              {useBackend ? (
+                <>
+                  <strong className="text-charcoal">firstName</strong>,{" "}
+                  <strong className="text-charcoal">lastName</strong>,{" "}
+                  <strong className="text-charcoal">email</strong> (required), phone,
+                  gender (optional).
+                </>
+              ) : (
+                <>
+                  <strong className="text-charcoal">Name</strong>,{" "}
+                  <strong className="text-charcoal">ID</strong> (required), Gender,
+                  Email, Phone (optional).
+                </>
+              )}{" "}
+              Gender accepts: Male, Female, Non-binary, Other, Prefer not to say.
             </p>
             <p className="mt-1">
-              CSV, XLSX, or XLS · up to 2 MB · IDs must be unique.
+              CSV, XLSX, or XLS · up to {useBackend ? "5 MB" : "2 MB"} ·{" "}
+              {useBackend ? "emails" : "IDs"} must be unique.
             </p>
           </div>
           <Button
@@ -185,7 +263,7 @@ export function BulkUpload({ group, existingIds, onImported }: BulkUploadProps) 
             size="sm"
             icon={<Download size={14} />}
             onClick={() => {
-              downloadTemplate();
+              downloadTemplate(useBackend);
               toast.info("Template downloaded", "Fill it in and upload it below.");
             }}
           >
