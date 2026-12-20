@@ -8,6 +8,7 @@ import { errorHandler } from "./middleware/error.middleware.js";
 import { notFoundHandler } from "./middleware/not-found.middleware.js";
 import apiRouter from "./routes/index.js";
 import { sendSuccess } from "./utils/api-response.js";
+import { createOriginValidator, parseAllowedOrigins } from "./utils/cors.js";
 
 export function createApp(): Express {
   const app = express();
@@ -15,13 +16,19 @@ export function createApp(): Express {
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
 
+  const allowedOrigins = parseAllowedOrigins(
+    env.FRONTEND_URL,
+    env.APP_URL,
+    env.SOCKET_CORS_ORIGIN,
+  );
+
   app.use(helmet());
   app.use(
     cors({
-      origin: env.FRONTEND_URL,
+      origin: createOriginValidator(allowedOrigins),
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "X-Registration-Token"],
     }),
   );
 

@@ -8,6 +8,7 @@ import { useAuthStore } from "@/stores/authStore";
 import Landing from "@/pages/Landing";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
+import RegistrationPayment from "@/pages/auth/RegistrationPayment";
 import ForgotPassword from "@/pages/auth/ForgotPassword";
 import ResetPassword from "@/pages/auth/ResetPassword";
 import VerifyEmail from "@/pages/auth/VerifyEmail";
@@ -27,6 +28,7 @@ import InvitationsInbox from "@/pages/InvitationsInbox";
 import Profile from "@/pages/protected/Profile";
 import Settings from "@/pages/Settings";
 import Notifications from "@/pages/protected/Notifications";
+import AdminRegistrationPayments from "@/pages/protected/AdminRegistrationPayments";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsOfService from "@/pages/TermsOfService";
 import NotFound from "@/pages/NotFound";
@@ -57,6 +59,14 @@ export default function App() {
           element={
             <RedirectIfAuthenticated>
               <Register />
+            </RedirectIfAuthenticated>
+          }
+        />
+        <Route
+          path="/register/payment"
+          element={
+            <RedirectIfAuthenticated>
+              <RegistrationPayment />
             </RedirectIfAuthenticated>
           }
         />
@@ -106,6 +116,7 @@ export default function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/notifications" element={<Notifications />} />
+          <Route path="/admin/payments" element={<AdminRegistrationPayments />} />
         </Route>
 
         <Route path="*" element={<NotFound />} />

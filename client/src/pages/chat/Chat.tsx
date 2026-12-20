@@ -31,12 +31,16 @@ export default function Chat() {
   const threads = useChatStore((s) => s.threads);
   const typingThreadId = useChatStore((s) => s.typingThreadId);
   const refresh = useChatStore((s) => s.refresh);
+  const loadThreadMessages = useChatStore((s) => s.loadThreadMessages);
   const sendMessage = useChatStore((s) => s.sendMessage);
   const markThreadRead = useChatStore((s) => s.markThreadRead);
+  const emitTyping = useChatStore((s) => s.emitTyping);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const typingTimerRef = useRef<number | null>(null);
 
   const activeGroup = groupId
     ? groups.find((g) => g.id === groupId) ?? null
@@ -44,7 +48,7 @@ export default function Chat() {
   const isAdmin = !!(activeGroup && user && activeGroup.ownerId === user.id);
 
   useEffect(() => {
-    refresh(groupId);
+    void refresh(groupId);
   }, [groupId, refresh]);
 
   const activeThread = useMemo(() => {
@@ -57,25 +61,64 @@ export default function Chat() {
   }, [threads, selectedId]);
 
   useEffect(() => {
+    if (!activeThread) return;
+    void loadThreadMessages(activeThread.threadId, groupId);
+  }, [activeThread?.threadId, groupId, loadThreadMessages]);
+
+  useEffect(() => {
     if (activeThread && activeThread.unreadCount > 0) {
-      markThreadRead(activeThread.threadId, groupId);
+      void markThreadRead(activeThread.threadId, groupId);
     }
   }, [activeThread?.threadId, activeThread?.unreadCount, groupId, markThreadRead]);
+
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) {
+        window.clearTimeout(typingTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeThread?.messages.length, typingThreadId]);
 
-  const handleSend = (e: FormEvent) => {
-    e.preventDefault();
-    if (!activeThread || !draft.trim()) return;
-    sendMessage(activeThread.threadId, draft, groupId);
-    setDraft("");
+  const handleDraftChange = (value: string) => {
+    setDraft(value);
+    if (!activeThread) return;
+    const hasText = value.trim().length > 0;
+    emitTyping(activeThread.threadId, hasText);
+    if (typingTimerRef.current) {
+      window.clearTimeout(typingTimerRef.current);
+    }
+    if (hasText) {
+      typingTimerRef.current = window.setTimeout(() => {
+        emitTyping(activeThread.threadId, false);
+      }, 1500);
+    }
   };
 
-  const handleQuickQuestion = (question: string) => {
-    if (!activeThread) return;
-    sendMessage(activeThread.threadId, question, groupId);
+  const handleSend = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeThread || !draft.trim() || sending) return;
+    const text = draft.trim();
+    setDraft("");
+    setSending(true);
+    try {
+      await sendMessage(activeThread.threadId, text, groupId);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleQuickQuestion = async (question: string) => {
+    if (!activeThread || sending) return;
+    setSending(true);
+    try {
+      await sendMessage(activeThread.threadId, question, groupId);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -297,7 +340,7 @@ export default function Chat() {
                 <input
                   type="text"
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => handleDraftChange(e.target.value)}
                   placeholder={
                     activeThread.viewerRole === "recipient"
                       ? "Message Your Secret Santa anonymously…"
@@ -307,7 +350,8 @@ export default function Chat() {
                 />
                 <Button
                   type="submit"
-                  disabled={!draft.trim()}
+                  disabled={!draft.trim() || sending}
+                  loading={sending}
                   icon={<Send size={15} />}
                 >
                   Send

@@ -54,7 +54,7 @@ const INITIAL: WizardForm = {
   exchangeDate: "",
   paymentRequired: false,
   participationFee: "50",
-  paymentProvider: "Payo",
+  paymentProvider: "telebirr",
   visibility: "invitation_only",
 };
 
@@ -535,13 +535,13 @@ function StepParticipation({
               onChange={(e) => set("participationFee", e.target.value)}
             />
             <Select
-              label="Payment provider"
-              options={[{ value: "Payo", label: "Payo (display only)" }]}
-              value={form.paymentProvider ?? "Payo"}
+              label="Payment method"
+              options={[{ value: "telebirr", label: "Manual Telebirr transfer" }]}
+              value={form.paymentProvider ?? "telebirr"}
               onChange={(e) =>
                 set("paymentProvider", e.target.value as PaymentProvider)
               }
-              hint="No real payments are processed in this phase."
+              hint="Organizer verifies submitted Telebirr transaction IDs."
             />
           </div>
         </motion.div>
@@ -636,7 +636,7 @@ function StepReview({ form }: { form: WizardForm }) {
           {form.paymentRequired ? (
             <>
               Fee: <strong className="text-charcoal">{form.participationFee} ETB</strong> via{" "}
-              <strong className="text-charcoal">{form.paymentProvider}</strong> (display only)
+              <strong className="text-charcoal">Telebirr</strong> (manual verification)
             </>
           ) : (
             "No participation fee — joining is free."

@@ -6,8 +6,8 @@
 - **ORM:** Prisma (`7.10.1` with `@prisma/adapter-pg` and `prisma.config.ts`)
 - **Backend stack:** Node.js, Express 5, TypeScript, Prisma, Zod, Helmet, CORS, Morgan, Vitest, Supertest, ESLint, Prettier, tsx
 - **Current phase:** Phases 1, 2, 3, 4 & 5 Complete — Phase 6 In Progress
-- **Overall project completion status:** 220 / 233 tasks completed (94.4%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 3: 51 / 51; Phase 4: 28 / 28; Phase 5: 30 / 30; Phase 6: 39 / 52
-- **Remaining work:** 13 tasks (**Mahi** 0, **Meazi** 0, **Keri** 13)
+- **Overall project completion status:** 226 / 233 tasks completed (97.0%) — Phase 1: 44 / 44; Phase 2: 28 / 28; Phase 3: 51 / 51; Phase 4: 28 / 28; Phase 5: 30 / 30; Phase 6: 45 / 52
+- **Remaining work:** 7 tasks (**Mahi** 0, **Meazi** 0, **Keri** 7 live infrastructure/deployment tasks)
 
 ---
 
@@ -19,7 +19,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 | --------- | ------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Mahi**  | 105 (Phases 1, 2, 4 & Phase 6 slice) | **0**     | Phase 6 Auth/Draw/Assignment Integration & Security (Complete)                                          | `auth.*`, `user.*`, `draw.*`, `matching.*`, `assignment.*`, `email.service.ts`, `middleware/auth.middleware.ts`, `tests/auth.test.ts`, `tests/user.test.ts`, `tests/matching.test.ts`, `tests/draw.test.ts`                                                        |
 | **Meazi** | 64 (Phase 3 & Phase 6 slice)          | **0**     | Phase 6 Group/Participant/Invitation Integration & QA/Security Sweep (Complete)                         | `group.*`, `participant.*`, `import.*`, `invitation.*`, `middleware/upload.middleware.ts`, `middleware/rate-limit.middleware.ts`, `tests/group.test.ts`, `tests/participant.test.ts`, `tests/import.test.ts`, `tests/invitation.test.ts`, `tests/security.test.ts`, `tests/phase3-unit-integration.test.ts`, `tests/load.test.ts` |
-| **Keri**  | 51 (Phase 5 + Phase 6 slices)        | **13**    | Phase 6 Frontend Integration (Chat/Notif/Payment/Socket), QA Bugfix/Review & Production Deployment (13) | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `docs/swagger.ts`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`                                                               |
+| **Keri**  | 57 (Phase 5 + Phase 6 slices)        | **7**     | Phase 6 Live Production Deployment (7 external Supabase/Host/Verification steps)                         | `src/sockets/*`, `chat.*`, `preference.*`, `notification.*`, `payment.*`, `registration-payment.*`, `utils/cors.ts`, `docs/swagger.ts`, `docs/deployment.md`, `tests/chat.test.ts`, `tests/preference.test.ts`, `tests/notification.test.ts`, `tests/payment.test.ts`, `tests/registration-payment.test.ts` |
 
 ### Merge Conflict Prevention Rules
 
@@ -329,10 +329,10 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [x] **[Meazi]** Integrate invitation endpoints with frontend. _(Wired `client/src/stores/groupStore.ts`, `Invitations.tsx`, `InvitationsInbox.tsx`, and `Join.tsx` to `/api/v1/groups/:groupId/invitations*` and `/api/v1/invitations/:code*` via `client/src/services/api/invitationService.ts`)_
 - [x] **[Mahi]** Integrate draw endpoints with frontend. _(Wired `client/src/services/api/drawService.ts`, `useGroupStore.executeDraw`, and `Draw.tsx` to `/api/v1/draws/*`)_
 - [x] **[Mahi]** Integrate assignment endpoints with frontend. _(Wired `client/src/services/api/assignmentService.ts`, `Assignment.tsx`, and `Dashboard.tsx` to `/api/v1/draws/groups/:groupId/my-assignment*` and `/api/v1/draws/my-assignments`)_
-- [ ] **[Keri]** Integrate chat with frontend.
-- [ ] **[Keri]** Integrate notifications with frontend.
-- [ ] **[Keri]** Integrate payment endpoints with frontend.
-- [ ] **[Keri]** Verify Socket.IO integration.
+- [x] **[Keri]** Integrate chat with frontend. _(Installed `socket.io-client`, created `client/src/services/api/chatService.ts`, `client/src/services/api/preferencesService.ts`, updated `useChatStore`, `Chat.tsx`, `GiftPreferencesForm.tsx`, and `Assignment.tsx` to connect `/api/v1/chat/*` and `/api/v1/preferences/*` with anonymous privacy enforcement & mock fallback)_
+- [x] **[Keri]** Integrate notifications with frontend. _(Created `client/src/services/api/notificationService.ts` and updated `useNotificationStore` & `AppLayout.tsx` to sync `/api/v1/notifications/*`)_
+- [x] **[Keri]** Integrate payment endpoints with frontend. _(Created `client/src/services/api/paymentService.ts`, updated group `Payments.tsx`, `CreateGroup.tsx`, `GroupSettings.tsx`, and `groupService.ts` to Telebirr, added `/register/payment` 30 ETB Telebirr submission/resume page & `/admin/payments` admin verification dashboard)_
+- [x] **[Keri]** Verify Socket.IO integration. _(Added `client/src/services/api/socketClient.ts`, configured Vite `/socket.io` WebSocket proxy in `client/vite.config.ts`, wired JWT handshake auth, `chat:join`/`chat:send`/`chat:read`/`chat:typing`, and automatic socket teardown on logout)_
 
 ### Final testing and security
 
@@ -349,8 +349,8 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [x] **[Meazi]** Test rate limiting. _(Verified `createAuthRateLimiter` 429 standard JSON envelope & threshold enforcement in `tests/security.test.ts`)_
 - [x] **[Meazi]** Test input validation. _(Verified boundary, date ordering, negative fee, invalid currency, oversized description, and SQLi string handling in `tests/security.test.ts`)_
 - [x] **[Meazi]** Perform load testing. _(Added concurrency bursts, 200-row bulk import benchmark, and race-condition acceptance tests in `tests/load.test.ts`)_
-- [ ] **[Keri]** Fix identified bugs.
-- [ ] **[Keri]** Complete final backend review.
+- [x] **[Keri]** Fix identified bugs. _(Auto-ensured `UNPAID` group payment records for active participants in paid groups via `PrismaPaymentRepository.ensureRecordsForGroup`, normalized comma-separated & trailing-slash CORS origins with 403 `AppError` handling in `src/utils/cors.ts`, and allowed `X-Registration-Token` CORS header)_
+- [x] **[Keri]** Complete final backend review. _(Audited Express 5 app, Socket.IO CORS & auth parity, cross-site `SameSite=None` cookie setup, error redaction, Swagger/Postman specs, and verified all 18 test files / 200 tests, typecheck, lint, server build, and client Vite PWA build)_
 
 ### Deployment
 
@@ -371,10 +371,10 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 ## CURRENT STATUS
 
-- **Current phase:** Phases 1, 2, 3, 4 & 5 Complete; Phase 6 Manual Telebirr Verification (30 ETB registration + group payments + `.env` `REQUIRE_REGISTRATION_PAYMENT` toggle) backend implementation & unit/integration tests complete (`prisma/migrations/20261216193000_switch_to_manual_telebirr_payments` ready for `prisma migrate deploy`)
-- **Completed phases:** 5/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28, Phase 5: 30/30, Phase 6: 39/52 checklist items + Manual Telebirr backend + Mahi & Meazi Phase 6 slices complete)
-- **Overall status:** In progress (220 / 233 checklist tasks completed: Mahi 105, Meazi 64, Keri 51; 13 remaining: Mahi 0, Meazi 0, Keri 13; 18 / 18 test files / 199 / 199 tests passing locally with `mock-prisma.ts`; `server` typecheck/lint/build & `client` typecheck/Vite build passing)
-- **Last updated:** 2026-12-17
+- **Current phase:** Phases 1, 2, 3, 4 & 5 Complete; Phase 6 Codebase & Full-Stack Frontend-Backend Integration Complete (only live Supabase/hosting deployment steps remain)
+- **Completed phases:** 5/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28, Phase 5: 30/30, Phase 6: 45/52 checklist items — all codebase/integration/QA tasks complete)
+- **Overall status:** Codebase Complete & Verified (226 / 233 checklist tasks completed: Mahi 105, Meazi 64, Keri 57; 7 remaining: Keri 7 live deployment/ops items; `18 / 18` server test files / `200 / 200` tests passing locally with `mock-prisma.ts`; `prisma validate`, `server` typecheck/lint/build & `client` typecheck/Vite build passing)
+- **Last updated:** 2026-12-20
 
 ## BLOCKERS
 

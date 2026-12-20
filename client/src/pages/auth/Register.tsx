@@ -81,16 +81,23 @@ export default function Register() {
       });
       if (result.registrationStatus === "PENDING_PAYMENT") {
         toast.info(
-          "Registration initiated",
-          "Complete your 30 ETB Telebirr payment and verification to log in."
+          "Registration created — payment required",
+          "Send 30 ETB via Telebirr and submit your transaction ID to activate your account."
         );
+        navigate("/register/payment", {
+          state: {
+            email: result.user.email,
+            payment: result.payment,
+            instructions: result.paymentInstructions ?? null,
+          },
+        });
       } else {
         toast.success(
           "Account created!",
           "Check your email to verify your address before signing in."
         );
+        navigate("/verify-email");
       }
-      navigate("/verify-email");
     } catch (err) {
       if (err instanceof ApiError || err instanceof AuthError) {
         setServerError(err.message);

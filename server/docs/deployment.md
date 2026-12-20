@@ -1,53 +1,130 @@
-# Secret Santa Backend — Deployment & Operations Guide
+# Secret Santa — Production Deployment Guide (Frontend + Backend)
 
-## 1. Required Production Environment Variables
+This guide covers deploying:
+1. **Database:** Supabase PostgreSQL (`prisma migrate deploy` + pooler + backups)
+2. **Backend:** Node.js / Express 5 / Socket.IO API (`secret_santa/server`) on Render, Railway, Fly.io, or a VPS
+3. **Frontend:** React + Vite PWA (`secret_santa/client`) on Vercel or Netlify
 
-Configure these variables in your hosting platform (never commit `server/.env`):
+---
 
-- `NODE_ENV=production`
-- `PORT=5000` (or platform-assigned `PORT`)
-- `FRONTEND_URL=https://your-frontend-domain.com` (strict CORS origin)
-- `SOCKET_CORS_ORIGIN=https://your-frontend-domain.com`
-- `DATABASE_URL` — Supabase **Transaction/Session Pooler** URL (port `6543`, `?pgbouncer=true`)
-- `DIRECT_URL` — Supabase **Direct Connection** URL (port `5432`) for migrations
-- `JWT_ACCESS_SECRET` — strong random 32+ byte secret
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` — production email provider
-- `REQUIRE_REGISTRATION_PAYMENT=true`, `REGISTRATION_FEE_ETB=30`, `TELEBIRR_ACCOUNT_NUMBER`, `TELEBIRR_ACCOUNT_NAME` — manual Telebirr registration fee configuration
+## Step 1 — Database Setup (Supabase PostgreSQL)
 
-## 2. Database Migrations & Backups
+1. Open your Supabase project → **Project Settings → Database → Connection string**.
+2. Copy both connection strings:
+   - **Transaction / Session Pooler (port `6543`, `?pgbouncer=true`)** → set as `DATABASE_URL`
+   - **Direct Connection (port `5432`)** → set as `DIRECT_URL`
+3. From `secret_santa/server` on your machine (outside sandbox / with internet access), apply all Prisma migrations to Supabase:
+   ```bash
+   cd secret_santa/server
+   npx prisma generate
+   npx prisma migrate deploy
+   ```
+   > Why both URLs? `prisma.config.ts` uses `DIRECT_URL` (port `5432`) for migrations so PostgreSQL advisory locks work cleanly, while runtime queries use `DATABASE_URL` (port `6543`).
+4. **Enable Backups:** In Supabase Dashboard → **Database → Backups**, verify daily automated backups (and PITR if on a paid plan).
 
-```bash
-# Generate Prisma Client
-npm run prisma:generate
+---
 
-# Apply migrations in production against DIRECT_URL
-npm run prisma:deploy
+## Step 2 — Deploy the Backend (`secret_santa/server`)
+
+Recommended platforms with persistent Node.js + WebSocket support: **Render (Web Service)**, **Railway**, or **Fly.io**.
+*(Note: Do NOT deploy Express + Socket.IO to serverless functions like Vercel Functions because Socket.IO requires a long-running Node server.)*
+
+### Service Configuration (Render / Railway)
+- **Root Directory:** `secret_santa/server`
+- **Build Command:**
+  ```bash
+  npm ci --ignore-scripts && npx prisma generate && npm run build
+  ```
+- **Pre-Deploy / Release Command (optional if migrated manually):**
+  ```bash
+  npx prisma migrate deploy
+  ```
+- **Start Command:**
+  ```bash
+  npm start
+  ```
+- **Health Check Path:** `/api/v1/health`
+
+### Required Production Environment Variables
+Configure these in your Node.js host dashboard (never commit `.env`):
+
+```env
+NODE_ENV=production
+PORT=5000
+
+# Strict CORS & cookie origins (replace with your deployed Vercel/Netlify frontend URL, no trailing slash needed)
+FRONTEND_URL=https://your-santa-app.vercel.app
+APP_URL=https://your-santa-app.vercel.app
+SOCKET_CORS_ORIGIN=https://your-santa-app.vercel.app
+
+# Supabase URLs
+DATABASE_URL=postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true
+DIRECT_URL=postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres
+
+# Strong 32+ char random secret (e.g. openssl rand -hex 32)
+JWT_ACCESS_SECRET=replace-with-a-random-64-char-hex-secret
+JWT_ACCESS_EXPIRES_IN=15m
+REFRESH_TOKEN_EXPIRES_DAYS=7
+BCRYPT_SALT_ROUNDS=12
+
+# Email verification & transactional email (NODE_ENV=production requires 'brevo' or 'smtp')
+REQUIRE_EMAIL_VERIFICATION=true
+EMAIL_PROVIDER=brevo
+EMAIL_FROM=Secret Santa <verified-sender@yourdomain.com>
+BREVO_API_KEY=your-brevo-api-key
+
+# Manual 30 ETB Telebirr Registration Payment
+REQUIRE_REGISTRATION_PAYMENT=true
+REGISTRATION_FEE_ETB=30
+REGISTRATION_PENDING_USER_TTL_HOURS=24
+TELEBIRR_ACCOUNT_NUMBER=09XXXXXXXX
+TELEBIRR_ACCOUNT_NAME=Your Real Name
 ```
 
-- **Backups:** Enable automated daily Supabase PostgreSQL backups and Point-in-Time Recovery (PITR) in Supabase Dashboard → Project Settings → Database → Backups.
+> **Cross-domain cookie note:** When frontend (`vercel.app`) and backend (`onrender.com`) are on different domains, both MUST use **HTTPS**. `src/utils/cookies.ts` automatically sets `secure: true` and `sameSite: "none"` when `NODE_ENV=production`.
 
-## 3. HTTPS, CORS, Logging & Monitoring
+---
 
-- **HTTPS:** Terminate TLS at the reverse proxy / hosting platform (`app.set("trust proxy", 1)` is enabled in `src/app.ts`).
-- **CORS:** Restricted to `FRONTEND_URL` (HTTP) and `SOCKET_CORS_ORIGIN` (Socket.IO).
-- **Logging & Redaction:** Morgan logs requests in `combined` format in production; `error.middleware.ts` redacts PostgreSQL URLs and omits stack traces when `NODE_ENV=production`.
-- **Health Monitoring:** Point uptime monitors at `GET /api/v1/health` (returns `200` when connected to PostgreSQL, `503` when degraded).
+## Step 3 — Deploy the Frontend (`secret_santa/client`)
 
-## 4. Direct Node.js Hosting Build & Start
+Deploy `secret_santa/client` as a static SPA on **Vercel** or **Netlify**:
 
-Configure these commands in your Node.js hosting platform (e.g., Render, Railway, Fly.io, VPS):
+- **Root Directory:** `secret_santa/client`
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **SPA Routing:** `client/vercel.json` is already included so deep links (`/dashboard`, `/register/payment`, `/admin/payments`, `/groups/:id`) rewrite cleanly to `index.html`.
+- **Frontend Environment Variables:**
+  ```env
+  VITE_APP_NAME=Secret Santa
+  VITE_API_BASE_URL=https://your-santa-api.onrender.com/api/v1
+  VITE_USE_MOCK_SERVICES=false
+  VITE_DEFAULT_CURRENCY=ETB
+  ```
 
-- **Build command:**
-```bash
-npm ci && npm run prisma:generate && npm run build
-```
+---
 
-- **Pre-start / Release command (migrations):**
-```bash
-npm run prisma:deploy
-```
+## Step 4 — Admin Setup, Monitoring & Post-Deploy Verification
 
-- **Start command:**
-```bash
-npm start
-```
+1. **Promote Admin Account (for 30 ETB Telebirr verification):**
+   In Supabase SQL Editor (or Prisma Studio), set your administrator user's role/activation status:
+   ```sql
+   UPDATE users
+   SET role = 'ADMIN',
+       is_active = true,
+       is_email_verified = true,
+       registration_payment_status = 'VERIFIED'
+   WHERE email = 'your-admin@example.com';
+   ```
+   Once signed in as that admin, **`30 ETB Approvals`** (`/admin/payments`) appears in the sidebar.
+
+2. **Monitoring & Logging:**
+   - Configure **UptimeRobot / Better Stack / Render Health Checks** to ping `GET https://your-santa-api.onrender.com/api/v1/health` every 5 minutes (expects HTTP `200`).
+   - Production logs use Morgan `combined` format, `error.middleware.ts` redacts PostgreSQL URLs, and `server.ts` logs uncaught errors before graceful shutdown.
+
+3. **Smoke-Test Checklist After Deployment:**
+   - [ ] `GET /api/v1/health` returns `200` (`database: connected`).
+   - [ ] Register new user → navigates to `/register/payment` with your real Telebirr number & 30 ETB instructions.
+   - [ ] Submit Telebirr TXN ID → appears in `/admin/payments` under **Pending review**.
+   - [ ] Admin approves TXN ID → verification email arrives via Brevo/SMTP → user verifies email & logs in.
+   - [ ] Create group, add/import participants, run draw, reveal assignment, verify anonymous gift preferences & real-time Socket.IO chat (`wss://`).
+   - [ ] Refresh browser across `/dashboard` and `/groups/:id` → refresh-token cookie re-authenticates seamlessly without redirect to `/login`.

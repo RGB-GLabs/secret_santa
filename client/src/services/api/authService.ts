@@ -24,11 +24,22 @@ export interface BackendPublicUser {
   createdAt: string;
 }
 
+import type {
+  RegistrationPaymentView,
+  TelebirrPaymentInstructions,
+} from "@/services/api/paymentService";
+import {
+  clearPendingRegistrationSession,
+  savePendingRegistrationSession,
+} from "@/services/api/paymentService";
+
 export interface RegisterResponse {
   user: User;
   registrationStatus: "ACTIVE" | "PENDING_PAYMENT";
   requiresVerification: boolean;
   paymentMessage?: string;
+  payment?: RegistrationPaymentView;
+  paymentInstructions?: TelebirrPaymentInstructions;
 }
 
 export function mapBackendUser(backend: BackendPublicUser): User {
@@ -73,6 +84,8 @@ export async function register(input: RegisterInput): Promise<RegisterResponse> 
   const data = await apiClient.requestData<{
     user: BackendPublicUser;
     registrationStatus?: "ACTIVE" | "PENDING_PAYMENT";
+    payment?: RegistrationPaymentView;
+    paymentInstructions?: TelebirrPaymentInstructions;
   }>("/auth/register", {
     method: "POST",
     body: {
@@ -85,10 +98,25 @@ export async function register(input: RegisterInput): Promise<RegisterResponse> 
   });
 
   const registrationStatus = data.registrationStatus ?? "ACTIVE";
+  const mappedUser = mapBackendUser(data.user);
+
+  if (registrationStatus === "PENDING_PAYMENT" && data.payment) {
+    savePendingRegistrationSession({
+      email: mappedUser.email,
+      statusToken: data.payment.statusToken,
+      payment: data.payment,
+      instructions: data.paymentInstructions ?? null,
+    });
+  } else {
+    clearPendingRegistrationSession();
+  }
+
   return {
-    user: mapBackendUser(data.user),
+    user: mappedUser,
     registrationStatus,
     requiresVerification: true,
+    payment: data.payment,
+    paymentInstructions: data.paymentInstructions,
   };
 }
 

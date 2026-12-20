@@ -148,7 +148,7 @@ export default function GroupSettings() {
         exchangeDate: fromDateTimeInputValue(exchangeDate, "15:00"),
         paymentRequired,
         participationFee: paymentRequired ? Number(participationFee) : 0,
-        paymentProvider: paymentRequired ? "Payo" : null,
+        paymentProvider: paymentRequired ? "telebirr" : null,
         visibility,
         status,
       });
@@ -313,8 +313,8 @@ export default function GroupSettings() {
                 onChange={(e) => setParticipationFee(e.target.value)}
               />
               <Input
-                label="Payment provider"
-                value="Payo (display only)"
+                label="Payment method"
+                value="Manual Telebirr transfer"
                 readOnly
               />
             </div>

@@ -1,4 +1,11 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -33,7 +40,7 @@ import {
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import { useNotificationStore } from "@/stores/notificationStore";
-import * as paymentService from "@/services/mock/paymentService";
+import * as paymentService from "@/services/api/paymentService";
 import { toast } from "@/stores/toastStore";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useGroupContext } from "./useGroup";
@@ -62,6 +69,13 @@ export default function Payments() {
   const [txRef, setTxRef] = useState("");
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [receiptName, setReceiptName] = useState<string | null>(null);
+  const [receiptMimeType, setReceiptMimeType] = useState<string | null>(null);
+  const [receiptSizeBytes, setReceiptSizeBytes] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Loaded records & my payment
+  const [records, setRecords] = useState<PaymentRecord[]>([]);
+  const [myPayment, setMyPayment] = useState<PaymentRecord | null>(null);
 
   // Admin modals
   const [previewRecord, setPreviewRecord] = useState<PaymentRecord | null>(null);
@@ -71,17 +85,36 @@ export default function Payments() {
     group ? String(group.participationFee) : "50"
   );
 
-  const records = useMemo(() => {
-    if (!group) return [];
-    return paymentService.getPaymentsForGroup(group, participants);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group, participants, tick]);
+  const loadPaymentData = useCallback(async () => {
+    if (!group || !user) {
+      setRecords([]);
+      setMyPayment(null);
+      return;
+    }
 
-  const myPayment = useMemo(() => {
-    if (!group || !user) return null;
-    return paymentService.getMyPayment(group, participants, user);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group, participants, user, tick]);
+    try {
+      const [mine, all] = await Promise.all([
+        paymentService.getMyPayment(group, participants, user),
+        isAdmin
+          ? paymentService.getPaymentsForGroup(group, participants)
+          : Promise.resolve([]),
+      ]);
+      setMyPayment(mine);
+      setRecords(all);
+    } catch {
+      // Keep current view if transient fetch fails
+    }
+  }, [group, participants, user, isAdmin]);
+
+  useEffect(() => {
+    void loadPaymentData();
+  }, [loadPaymentData, tick]);
+
+  useEffect(() => {
+    if (group) {
+      setFeeDraft(String(group.participationFee || 50));
+    }
+  }, [group?.id, group?.participationFee]);
 
   const summary = useMemo(
     () => paymentService.getPaymentSummary(records),
@@ -123,14 +156,18 @@ export default function Payments() {
   const bump = () => {
     setTick((t) => t + 1);
     refresh();
-    refreshNotifications();
+    void refreshNotifications();
   };
 
   const handleReceiptChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Invalid receipt", "Please upload a PNG or JPG image.");
+    if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
+      toast.error("Invalid receipt", "Please upload a PNG, JPG, WebP, or PDF receipt.");
+      return;
+    }
+    if (file.size > 1_500_000) {
+      toast.error("File too large", "Please choose a receipt image smaller than 1.5 MB.");
       return;
     }
     const reader = new FileReader();
@@ -138,38 +175,58 @@ export default function Payments() {
       if (typeof reader.result === "string") {
         setReceiptUrl(reader.result);
         setReceiptName(file.name);
+        setReceiptMimeType(file.type || "image/png");
+        setReceiptSizeBytes(file.size);
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const handleParticipantSubmit = (e: FormEvent) => {
+  const handleParticipantSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setSubmitting(true);
     try {
-      paymentService.submitPayment(user, group, participants, {
-        transactionReference: txRef,
-        receiptImageUrl: receiptUrl,
-        receiptFileName: receiptName,
-      });
+      await paymentService.submitGroupPayment(
+        user,
+        group,
+        participants,
+        myPayment?.id ?? null,
+        {
+          transactionReference: txRef,
+          receiptImageUrl: receiptUrl,
+          receiptFileName: receiptName,
+          receiptMimeType,
+          receiptSizeBytes,
+        }
+      );
       setTxRef("");
       setReceiptUrl(null);
       setReceiptName(null);
+      setReceiptMimeType(null);
+      setReceiptSizeBytes(null);
       bump();
       toast.success(
         "Payment submitted",
-        "Your receipt is now pending organizer verification."
+        "Your Telebirr transaction ID is now pending organizer verification."
       );
     } catch (err) {
       toast.error(
         "Submission failed",
         err instanceof Error ? err.message : "Please check your details."
       );
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleApprove = (record: PaymentRecord) => {
+  const handleApprove = async (record: PaymentRecord) => {
     try {
-      paymentService.approvePayment(user, group, record.id);
+      await paymentService.approveGroupPayment(
+        user,
+        group,
+        participants,
+        record.id
+      );
       setPreviewRecord(null);
       bump();
       toast.success(
@@ -184,11 +241,17 @@ export default function Payments() {
     }
   };
 
-  const handleReject = (e: FormEvent) => {
+  const handleReject = async (e: FormEvent) => {
     e.preventDefault();
     if (!rejectTarget) return;
     try {
-      paymentService.rejectPayment(user, group, rejectTarget.id, rejectReason);
+      await paymentService.rejectGroupPayment(
+        user,
+        group,
+        participants,
+        rejectTarget.id,
+        rejectReason
+      );
       toast.info(
         "Payment rejected",
         `${rejectTarget.participantName} has been notified to resubmit.`
@@ -210,7 +273,7 @@ export default function Payments() {
       await updateGroup(group.id, {
         paymentRequired: enabled,
         participationFee: enabled ? Number(feeDraft) || 50 : 0,
-        paymentProvider: enabled ? "Payo" : null,
+        paymentProvider: enabled ? "telebirr" : null,
       });
       bump();
       toast.success(
@@ -330,7 +393,7 @@ export default function Payments() {
         title="Participation payments"
         subtitle={
           group.paymentRequired
-            ? `${group.participationFee} ${group.currency} participation fee via ${group.paymentProvider ?? "Payo"}.`
+            ? `${group.participationFee} ${group.currency} participation fee via ${group.paymentProvider ?? "Telebirr"}.`
             : "No participation fee is currently required for this group."
         }
       />
@@ -345,7 +408,7 @@ export default function Payments() {
               checked={group.paymentRequired}
               onChange={handleTogglePayment}
               label="Require participation fee"
-              description="Require verified Payo payment before participants can join the Secret Santa draw."
+              description="Require verified Telebirr payment before participants can join the Secret Santa draw."
             />
             {group.paymentRequired && (
               <div className="flex items-end gap-2">
@@ -458,19 +521,19 @@ export default function Payments() {
 
                     <div className="rounded-xl border border-beige-dark/60 bg-cream/60 p-4 text-xs leading-relaxed text-charcoal-soft">
                       <p className="font-semibold text-charcoal">
-                        Payo payment instructions (mock)
+                        Manual Telebirr payment instructions
                       </p>
                       <p className="mt-1">
                         Send{" "}
                         <strong className="text-charcoal">
                           {myPayment.amount} {myPayment.currency}
                         </strong>{" "}
-                        via Payo using group code{" "}
+                        via Telebirr to your group organizer (include group code{" "}
                         <strong className="font-mono text-charcoal">
                           {group.invitationCode}
                         </strong>
-                        , then submit your Payo transaction reference and receipt
-                        below.
+                        ), then submit your Telebirr transaction ID and optional
+                        receipt below for manual verification.
                       </p>
                     </div>
 
@@ -479,32 +542,32 @@ export default function Payments() {
                       className="grid gap-4 sm:grid-cols-2"
                     >
                       <Input
-                        label="Payo transaction reference"
+                        label="Telebirr transaction ID"
                         required
-                        placeholder="e.g. PAYO-992310"
+                        placeholder="e.g. TB992310AA"
                         value={txRef}
                         onChange={(e) => setTxRef(e.target.value)}
                       />
                       <div className="space-y-1.5">
                         <label className="block text-sm font-medium text-charcoal">
-                          Upload receipt screenshot
+                          Upload receipt screenshot (optional)
                         </label>
                         <label className="flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-beige-dark bg-white/80 px-3.5 text-xs text-charcoal-soft hover:border-wine">
                           <Upload size={15} className="text-wine" aria-hidden="true" />
                           <span className="truncate">
-                            {receiptName ?? "Choose PNG or JPG receipt"}
+                            {receiptName ?? "Choose PNG, JPG, or PDF receipt"}
                           </span>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/*,application/pdf"
                             className="sr-only"
                             onChange={handleReceiptChange}
                           />
                         </label>
                       </div>
                       <div className="sm:col-span-2 flex justify-end">
-                        <Button type="submit" icon={<Check size={16} />}>
-                          Submit payment for verification
+                        <Button type="submit" loading={submitting} icon={<Check size={16} />}>
+                          {submitting ? "Submitting…" : "Submit payment for verification"}
                         </Button>
                       </div>
                     </form>

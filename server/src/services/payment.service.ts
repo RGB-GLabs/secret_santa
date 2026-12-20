@@ -77,6 +77,7 @@ export interface PaymentRepository {
     groupId: string,
     input: CreatePaymentRecordInput,
   ): Promise<PaymentRecord>;
+  ensureRecordsForGroup?(groupId: string, onlyUserId?: string): Promise<void>;
   save(record: PaymentRecord): Promise<PaymentRecord>;
 }
 
@@ -189,6 +190,46 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     return record;
   }
 
+  async ensureRecordsForGroup(groupId: string, onlyUserId?: string): Promise<void> {
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+      select: { participationFee: true, currency: true },
+    });
+    const fee = group?.participationFee ? Number(group.participationFee) : 0;
+    if (!group || !Number.isFinite(fee) || fee <= 0) {
+      return;
+    }
+
+    const participants = await prisma.participant.findMany({
+      where: { groupId },
+      select: { id: true, userId: true, registrationStatus: true },
+    });
+
+    const existing = await this.listByGroup(groupId);
+    const existingByParticipant = new Set(existing.map((r) => r.participantId));
+
+    for (const p of participants) {
+      if (p.registrationStatus === "LEFT") continue;
+      if (onlyUserId && p.userId !== onlyUserId) continue;
+      if (existingByParticipant.has(p.id)) continue;
+
+      try {
+        await this.create(groupId, {
+          participantId: p.id,
+          userId: p.userId ?? null,
+          amount: Math.round(fee),
+          currency: group.currency || "ETB",
+          provider: "telebirr",
+        });
+      } catch (err) {
+        // Ignore duplicate payment record conflicts from concurrent calls.
+        if (!(err instanceof AppError && err.statusCode === 409)) {
+          throw err;
+        }
+      }
+    }
+  }
+
   async save(record: PaymentRecord): Promise<PaymentRecord> {
     record.updatedAt = new Date().toISOString();
     this.records.set(record.id, record);
@@ -246,6 +287,7 @@ export class PaymentService {
     if (!group) {
       throw new AppError("Group not found", 404);
     }
+    await this.repo.ensureRecordsForGroup?.(groupId, userId);
     const record = await this.repo.findByGroupAndUser(groupId, userId);
     if (!record) {
       throw new AppError("Payment record not found for your account", 404);
@@ -319,6 +361,7 @@ export class PaymentService {
     status?: PaymentVerificationStatus,
   ): Promise<PaymentRecord[]> {
     await this.requireAdminContext(actorUserId, groupId);
+    await this.repo.ensureRecordsForGroup?.(groupId);
     return this.repo.listByGroup(groupId, status);
   }
 
@@ -327,6 +370,7 @@ export class PaymentService {
     groupId: string,
   ): Promise<GroupPaymentSummary> {
     await this.requireAdminContext(actorUserId, groupId);
+    await this.repo.ensureRecordsForGroup?.(groupId);
     const records = await this.repo.listByGroup(groupId);
 
     const verifiedCount = records.filter((r) => r.status === "VERIFIED").length;
@@ -590,6 +634,46 @@ export class PrismaPaymentRepository implements PaymentRepository {
         );
       }
       throw error;
+    }
+  }
+
+  async ensureRecordsForGroup(groupId: string, onlyUserId?: string): Promise<void> {
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+      select: { participationFee: true, currency: true },
+    });
+    const fee = group?.participationFee ? Number(group.participationFee) : 0;
+    if (!group || !Number.isFinite(fee) || fee <= 0) {
+      return;
+    }
+
+    const participants = await prisma.participant.findMany({
+      where: { groupId },
+      select: { id: true, userId: true, registrationStatus: true },
+    });
+
+    const existing = await this.listByGroup(groupId);
+    const existingByParticipant = new Set(existing.map((r) => r.participantId));
+
+    for (const p of participants) {
+      if (p.registrationStatus === "LEFT") continue;
+      if (onlyUserId && p.userId !== onlyUserId) continue;
+      if (existingByParticipant.has(p.id)) continue;
+
+      try {
+        await this.create(groupId, {
+          participantId: p.id,
+          userId: p.userId ?? null,
+          amount: Math.round(fee),
+          currency: group.currency || "ETB",
+          provider: "telebirr",
+        });
+      } catch (err) {
+        // Ignore duplicate payment record conflicts from concurrent calls.
+        if (!(err instanceof AppError && err.statusCode === 409)) {
+          throw err;
+        }
+      }
     }
   }
 

@@ -126,6 +126,17 @@ export default function Login() {
           Create an account
         </Link>
       </p>
+      {!USE_MOCK_SERVICES && (
+        <p className="mt-2 text-center text-xs text-charcoal-soft">
+          Registered with an unpaid 30 ETB fee?{" "}
+          <Link
+            to="/register/payment"
+            className="font-medium text-forest hover:underline"
+          >
+            Submit or check Telebirr payment
+          </Link>
+        </p>
+      )}
     </AuthLayout>
   );
 }

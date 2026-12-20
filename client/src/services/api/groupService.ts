@@ -79,7 +79,7 @@ function toClientGroup(bg: BackendGroup): Group {
     exchangeDate: bg.revealDate ?? new Date(Date.now() + 21 * 86400000).toISOString(),
     paymentRequired: bg.participationFee ? Number(bg.participationFee) > 0 : false,
     participationFee: bg.participationFee ? Number(bg.participationFee) : 0,
-    paymentProvider: null,
+    paymentProvider: bg.participationFee && Number(bg.participationFee) > 0 ? "telebirr" : null,
     visibility: mapVisibilityToClient(bg.visibility),
     ownerId: bg.createdById,
     status: mapStatusToClient(bg.status),

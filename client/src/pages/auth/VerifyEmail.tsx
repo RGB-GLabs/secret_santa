@@ -220,6 +220,15 @@ export default function VerifyEmail() {
             </>
           ) : (
             <>
+              {pendingStatus === "PENDING_PAYMENT" && (
+                <Link
+                  to="/register/payment"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-wine px-5 text-sm font-medium text-cream shadow-soft transition-colors hover:bg-wine-dark"
+                >
+                  Complete / check 30 ETB Telebirr payment
+                  <ArrowRight size={16} />
+                </Link>
+              )}
               {!displayEmail && (
                 <Input
                   label="Registered email"

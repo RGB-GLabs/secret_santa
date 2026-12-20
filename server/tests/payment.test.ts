@@ -251,4 +251,22 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
     expect(history.status).toBe(200);
     expect(history.body.data.payments).toHaveLength(1);
   });
+
+  it("auto-ensures UNPAID Telebirr payment records for active participants in a paid group", async () => {
+    const mine = await request(app)
+      .get(`/api/v1/payments/groups/${groupId}/me`)
+      .set("Authorization", `Bearer ${memberToken}`);
+
+    expect(mine.status).toBe(200);
+    expect(mine.body.data.payment.status).toBe("UNPAID");
+    expect(mine.body.data.payment.amount).toBe(50);
+    expect(mine.body.data.payment.provider).toBe("telebirr");
+
+    const list = await request(app)
+      .get(`/api/v1/payments/groups/${groupId}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(list.status).toBe(200);
+    expect(list.body.data.payments).toHaveLength(2);
+  });
 });

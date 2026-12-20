@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Check, Heart, Save, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -8,7 +8,7 @@ import {
   type UpsertGiftPreferencesInput,
 } from "@/types/preferences";
 import { useAuthStore } from "@/stores/authStore";
-import * as preferencesService from "@/services/mock/preferencesService";
+import * as preferencesService from "@/services/api/preferencesService";
 import { toast } from "@/stores/toastStore";
 import { cn } from "@/lib/utils";
 
@@ -18,28 +18,39 @@ interface GiftPreferencesFormProps {
 
 export function GiftPreferencesForm({ onSaved }: GiftPreferencesFormProps) {
   const user = useAuthStore((s) => s.user);
-  const existing = user ? preferencesService.getMyPreferences(user.id) : null;
 
-  const [favoriteColors, setFavoriteColors] = useState<string[]>(
-    existing?.favoriteColors ?? []
-  );
+  const [favoriteColors, setFavoriteColors] = useState<string[]>([]);
   const [customColor, setCustomColor] = useState("");
-  const [hobbies, setHobbies] = useState(existing?.hobbies ?? "");
-  const [favoriteCategories, setFavoriteCategories] = useState<string[]>(
-    existing?.favoriteCategories ?? []
-  );
-  const [loveToReceive, setLoveToReceive] = useState(
-    existing?.loveToReceive ?? ""
-  );
-  const [avoidReceiving, setAvoidReceiving] = useState(
-    existing?.avoidReceiving ?? ""
-  );
-  const [dietaryNotes, setDietaryNotes] = useState(
-    existing?.dietaryNotes ?? ""
-  );
-  const [additionalNotes, setAdditionalNotes] = useState(
-    existing?.additionalNotes ?? ""
-  );
+  const [hobbies, setHobbies] = useState("");
+  const [favoriteCategories, setFavoriteCategories] = useState<string[]>([]);
+  const [loveToReceive, setLoveToReceive] = useState("");
+  const [avoidReceiving, setAvoidReceiving] = useState("");
+  const [dietaryNotes, setDietaryNotes] = useState("");
+  const [additionalNotes, setAdditionalNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void preferencesService
+      .getMyPreferences(user.id)
+      .then((existing) => {
+        if (cancelled || !existing) return;
+        setFavoriteColors(existing.favoriteColors ?? []);
+        setHobbies(existing.hobbies ?? "");
+        setFavoriteCategories(existing.favoriteCategories ?? []);
+        setLoveToReceive(existing.loveToReceive ?? "");
+        setAvoidReceiving(existing.avoidReceiving ?? "");
+        setDietaryNotes(existing.dietaryNotes ?? "");
+        setAdditionalNotes(existing.additionalNotes ?? "");
+      })
+      .catch(() => {
+        // Keep form editable even if initial fetch fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   if (!user) return null;
 
@@ -64,23 +75,33 @@ export function GiftPreferencesForm({ onSaved }: GiftPreferencesFormProps) {
     );
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const payload: UpsertGiftPreferencesInput = {
-      favoriteColors,
-      hobbies,
-      favoriteCategories,
-      loveToReceive,
-      avoidReceiving,
-      dietaryNotes,
-      additionalNotes,
-    };
-    preferencesService.upsertMyPreferences(user, payload);
-    toast.success(
-      "Gift preferences saved",
-      "Only your assigned Secret Santa can view these hints."
-    );
-    onSaved?.();
+    setSaving(true);
+    try {
+      const payload: UpsertGiftPreferencesInput = {
+        favoriteColors,
+        hobbies,
+        favoriteCategories,
+        loveToReceive,
+        avoidReceiving,
+        dietaryNotes,
+        additionalNotes,
+      };
+      await preferencesService.upsertMyPreferences(user, payload);
+      toast.success(
+        "Gift preferences saved",
+        "Only your assigned Secret Santa can view these hints."
+      );
+      onSaved?.();
+    } catch (err) {
+      toast.error(
+        "Could not save preferences",
+        err instanceof Error ? err.message : "Please try again."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -231,8 +252,8 @@ export function GiftPreferencesForm({ onSaved }: GiftPreferencesFormProps) {
       </div>
 
       <div className="flex justify-end pt-1">
-        <Button type="submit" icon={<Save size={16} />}>
-          Save gift preferences
+        <Button type="submit" loading={saving} icon={<Save size={16} />}>
+          {saving ? "Saving…" : "Save gift preferences"}
         </Button>
       </div>
     </form>

@@ -2,6 +2,7 @@ import type { Server as HttpServer } from "node:http";
 import { Server as SocketIOServer } from "socket.io";
 import { prisma } from "../config/database.js";
 import { env } from "../config/env.js";
+import { createOriginValidator, parseAllowedOrigins } from "../utils/cors.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 import type { SafeMessageView } from "../services/chat.service.js";
 import {
@@ -28,9 +29,14 @@ function extractSocketToken(
 }
 
 export function attachSocketServer(httpServer: HttpServer): SocketIOServer {
+  const allowedOrigins = parseAllowedOrigins(
+    env.SOCKET_CORS_ORIGIN,
+    env.FRONTEND_URL,
+    env.APP_URL,
+  );
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: env.SOCKET_CORS_ORIGIN ?? env.FRONTEND_URL,
+      origin: createOriginValidator(allowedOrigins),
       credentials: true,
     },
   });

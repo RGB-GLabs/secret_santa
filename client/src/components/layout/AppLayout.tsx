@@ -12,6 +12,7 @@ import {
   MailOpen,
   MessageCircle,
   Settings,
+  ShieldCheck,
   UserRound,
   UsersRound,
   WifiOff,
@@ -55,6 +56,7 @@ export function AppLayout() {
   const initializeGroups = useGroupStore((s) => s.initialize);
   const initializeNotifications = useNotificationStore((s) => s.initialize);
   const refreshChats = useChatStore((s) => s.refresh);
+  const resetChats = useChatStore((s) => s.reset);
   const notifications = useNotificationStore((s) => s.notifications);
   const unreadCount = useNotificationStore(selectUnreadNotificationCount);
   const markRead = useNotificationStore((s) => s.markRead);
@@ -83,14 +85,16 @@ export function AppLayout() {
     };
   }, []);
 
-  // Load / refresh mock group & notification data whenever the signed-in user changes.
+  // Load / refresh group, chat, and notification data whenever the signed-in user changes.
   useEffect(() => {
     if (user) {
       initializeGroups();
-      initializeNotifications();
-      refreshChats();
+      void initializeNotifications();
+      void refreshChats();
+    } else {
+      resetChats();
     }
-  }, [user, initializeGroups, initializeNotifications, refreshChats]);
+  }, [user, initializeGroups, initializeNotifications, refreshChats, resetChats]);
 
   // Close dropdowns on outside click.
   useEffect(() => {
@@ -112,6 +116,14 @@ export function AppLayout() {
     navigate("/login");
   };
 
+  const sidebarItems =
+    user?.role === "admin"
+      ? [
+          ...SIDEBAR_ITEMS,
+          { to: "/admin/payments", label: "30 ETB Approvals", icon: ShieldCheck },
+        ]
+      : SIDEBAR_ITEMS;
+
   return (
     <div className="flex min-h-screen overflow-x-clip bg-cream">
       {/* Desktop sidebar */}
@@ -123,7 +135,7 @@ export function AppLayout() {
           <Logo to="/dashboard" />
         </div>
         <nav className="flex-1 space-y-1 px-4 py-5">
-          {SIDEBAR_ITEMS.map(({ to, label, icon: Icon, end }) => (
+          {sidebarItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}

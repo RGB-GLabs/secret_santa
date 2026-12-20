@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -23,10 +23,11 @@ import { GroupTabs } from "@/components/groups/GroupTabs";
 import { GiftPreferencesForm } from "@/components/preferences/GiftPreferencesForm";
 import { GENDER_LABELS } from "@/types/participant";
 import type { MyAssignmentView } from "@/types/assignment";
+import type { GiftPreferences } from "@/types/preferences";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as assignmentService from "@/services/api/assignmentService";
-import * as preferencesService from "@/services/mock/preferencesService";
+import * as preferencesService from "@/services/api/preferencesService";
 import { toast } from "@/stores/toastStore";
 import { formatBudget, formatDate } from "@/lib/format";
 import { useGroupContext } from "./useGroup";
@@ -42,6 +43,7 @@ export default function Assignment() {
   const [revealing, setRevealing] = useState(false);
   const [justRevealed, setJustRevealed] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [recipientPrefs, setRecipientPrefs] = useState<GiftPreferences | null>(null);
 
   useEffect(() => {
     if (!group || !user) {
@@ -64,9 +66,25 @@ export default function Assignment() {
     };
   }, [group, user, justRevealed]);
 
-  const recipientPrefs = useMemo(() => {
-    if (!group || !user || !assignment?.isRevealed) return null;
-    return preferencesService.getRecipientPreferencesForGiver(user, group.id);
+  useEffect(() => {
+    if (!group || !user || !assignment?.isRevealed) {
+      setRecipientPrefs(null);
+      return;
+    }
+
+    let cancelled = false;
+    void preferencesService
+      .getRecipientPreferencesForGiver(user, group.id)
+      .then((prefs) => {
+        if (!cancelled) setRecipientPrefs(prefs);
+      })
+      .catch(() => {
+        if (!cancelled) setRecipientPrefs(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [group, user, assignment?.isRevealed]);
 
   if (notFound) {
