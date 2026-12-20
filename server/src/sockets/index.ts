@@ -33,6 +33,8 @@ export function attachSocketServer(httpServer: HttpServer): SocketIOServer {
     env.SOCKET_CORS_ORIGIN,
     env.FRONTEND_URL,
     env.APP_URL,
+    env.ADMIN_URL,
+    env.CORS_ORIGINS,
   );
   const io = new SocketIOServer(httpServer, {
     cors: {

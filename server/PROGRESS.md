@@ -331,7 +331,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 - [x] **[Mahi]** Integrate assignment endpoints with frontend. _(Wired `client/src/services/api/assignmentService.ts`, `Assignment.tsx`, and `Dashboard.tsx` to `/api/v1/draws/groups/:groupId/my-assignment*` and `/api/v1/draws/my-assignments`)_
 - [x] **[Keri]** Integrate chat with frontend. _(Installed `socket.io-client`, created `client/src/services/api/chatService.ts`, `client/src/services/api/preferencesService.ts`, updated `useChatStore`, `Chat.tsx`, `GiftPreferencesForm.tsx`, and `Assignment.tsx` to connect `/api/v1/chat/*` and `/api/v1/preferences/*` with anonymous privacy enforcement & mock fallback)_
 - [x] **[Keri]** Integrate notifications with frontend. _(Created `client/src/services/api/notificationService.ts` and updated `useNotificationStore` & `AppLayout.tsx` to sync `/api/v1/notifications/*`)_
-- [x] **[Keri]** Integrate payment endpoints with frontend. _(Created `client/src/services/api/paymentService.ts`, updated group `Payments.tsx`, `CreateGroup.tsx`, `GroupSettings.tsx`, and `groupService.ts` to Telebirr, added `/register/payment` 30 ETB Telebirr submission/resume page & `/admin/payments` admin verification dashboard)_
+- [x] **[Keri]** Integrate payment endpoints with frontend. _(Created `client/src/services/api/paymentService.ts`, updated group `Payments.tsx`, `CreateGroup.tsx`, `GroupSettings.tsx`, and `groupService.ts` to Telebirr, added `/register/payment` 30 ETB Telebirr submission/resume page, and built the standalone Admin Portal in `secret_santa/admin/` + `/api/v1/payments/admin/overview`)_
 - [x] **[Keri]** Verify Socket.IO integration. _(Added `client/src/services/api/socketClient.ts`, configured Vite `/socket.io` WebSocket proxy in `client/vite.config.ts`, wired JWT handshake auth, `chat:join`/`chat:send`/`chat:read`/`chat:typing`, and automatic socket teardown on logout)_
 
 ### Final testing and security
@@ -373,7 +373,7 @@ To minimize Git merge conflicts when merging everyone's branches back to `main`,
 
 - **Current phase:** Phases 1, 2, 3, 4 & 5 Complete; Phase 6 Codebase & Full-Stack Frontend-Backend Integration Complete (only live Supabase/hosting deployment steps remain)
 - **Completed phases:** 5/6 (Phase 1: 44/44, Phase 2: 28/28, Phase 3: 51/51, Phase 4: 28/28, Phase 5: 30/30, Phase 6: 45/52 checklist items — all codebase/integration/QA tasks complete)
-- **Overall status:** Codebase Complete & Verified (226 / 233 checklist tasks completed: Mahi 105, Meazi 64, Keri 57; 7 remaining: Keri 7 live deployment/ops items; `18 / 18` server test files / `200 / 200` tests passing locally with `mock-prisma.ts`; `prisma validate`, `server` typecheck/lint/build & `client` typecheck/Vite build passing)
+- **Overall status:** Codebase Complete & Verified (226 / 233 checklist tasks completed: Mahi 105, Meazi 64, Keri 57; 7 remaining: Keri 7 live deployment/ops items; `18 / 18` server test files / `201 / 201` tests passing locally with `mock-prisma.ts`; `prisma validate`, `server` typecheck/lint/build, `client` typecheck/Vite build, and standalone `admin` typecheck/Vite build passing)
 - **Last updated:** 2026-12-20
 
 ## BLOCKERS

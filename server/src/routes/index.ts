@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { sendSuccess } from "../utils/api-response.js";
 import authRouter from "./auth.routes.js";
 import drawRouter from "./draw.routes.js";
 import groupRouter from "./group.routes.js";
@@ -16,6 +17,13 @@ import preferenceRouter from "./preference.routes.js";
 const apiRouter = Router();
 
 // --- Core & Health ---
+apiRouter.get("/", (_req, res) => {
+  sendSuccess(res, 200, "Secret Santa API v1", {
+    version: "v1",
+    health: "/api/v1/health",
+    docs: "/api/v1/docs",
+  });
+});
 apiRouter.use("/health", healthRouter);
 
 // --- Phase 2: Authentication & Users (Mahi) ---

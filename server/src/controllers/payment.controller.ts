@@ -5,6 +5,7 @@ import {
   adminGetRegistrationPaymentById,
   adminListRegistrationPayments,
   adminRejectRegistrationPayment,
+  getAdminPlatformOverview,
   getRegistrationPaymentStatusByToken,
   resumeRegistrationPayment,
   submitRegistrationTransactionId,
@@ -233,6 +234,19 @@ export async function submitRegistrationTransactionController(
       "Telebirr transaction ID submitted and pending admin verification",
       result,
     );
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function adminOverviewController(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const overview = await getAdminPlatformOverview();
+    sendSuccess(res, 200, "Admin platform overview retrieved", { overview });
   } catch (err) {
     next(err);
   }

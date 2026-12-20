@@ -6,6 +6,7 @@ import {
   adminListPendingRegistrationPaymentsController,
   adminListRegistrationPaymentsController,
   adminListRejectedRegistrationPaymentsController,
+  adminOverviewController,
   adminRejectRegistrationPaymentController,
   approvePaymentController,
   createPaymentRecordController,
@@ -43,7 +44,12 @@ paymentRouter.post(
 
 paymentRouter.use(authenticate);
 
-// Admin-only manual Telebirr registration payment verification endpoints
+// Admin-only manual Telebirr registration payment verification & monitoring endpoints
+paymentRouter.get(
+  "/admin/overview",
+  authorize("ADMIN"),
+  adminOverviewController,
+);
 paymentRouter.get(
   "/admin/registration",
   authorize("ADMIN"),

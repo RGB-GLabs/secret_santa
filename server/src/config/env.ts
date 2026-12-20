@@ -61,6 +61,12 @@ const envSchema = z
       .trim()
       .url("APP_URL must be a valid URL (e.g. http://localhost:5173).")
       .optional(),
+    ADMIN_URL: z
+      .string()
+      .trim()
+      .url("ADMIN_URL must be a valid URL (e.g. http://localhost:5174).")
+      .default("http://localhost:5174"),
+    CORS_ORIGINS: z.string().trim().optional(),
 
     // --- Phase 2: Authentication & Security (Mahi) ---
     JWT_ACCESS_SECRET: z

@@ -52,9 +52,11 @@ Configure these in your Node.js host dashboard (never commit `.env`):
 NODE_ENV=production
 PORT=5000
 
-# Strict CORS & cookie origins (replace with your deployed Vercel/Netlify frontend URL, no trailing slash needed)
+# Strict CORS & cookie origins (replace with your deployed Vercel/Netlify frontend + admin URLs, no trailing slash needed)
 FRONTEND_URL=https://your-santa-app.vercel.app
 APP_URL=https://your-santa-app.vercel.app
+ADMIN_URL=https://your-santa-admin.vercel.app
+CORS_ORIGINS=https://your-santa-app.vercel.app,https://your-santa-admin.vercel.app
 SOCKET_CORS_ORIGIN=https://your-santa-app.vercel.app
 
 # Supabase URLs
@@ -103,10 +105,25 @@ Deploy `secret_santa/client` as a static SPA on **Vercel** or **Netlify**:
 
 ---
 
+## Step 3B — Deploy Standalone Admin Portal (`secret_santa/admin`)
+
+Deploy `secret_santa/admin` as a **second independent Vercel or Netlify project** (separate URL from the public app):
+
+- **Root Directory:** `secret_santa/admin`
+- **Build Command:** `npm run build` (`dist` output; `admin/vercel.json` handles SPA routing)
+- **Admin Environment Variables:**
+  ```env
+  VITE_APP_NAME=Secret Santa Admin
+  VITE_API_BASE_URL=https://your-santa-api.onrender.com/api/v1
+  ```
+- Make sure `ADMIN_URL=https://your-santa-admin.vercel.app` is set on your backend (`secret_santa/server`) so CORS, Socket checks, and refresh-token CSRF checks accept requests from the standalone Admin domain.
+
+---
+
 ## Step 4 — Admin Setup, Monitoring & Post-Deploy Verification
 
 1. **Promote Admin Account (for 30 ETB Telebirr verification):**
-   In Supabase SQL Editor (or Prisma Studio), set your administrator user's role/activation status:
+   In Supabase SQL Editor (never ship an automated admin-promotion script in production), set your administrator user's role/activation status:
    ```sql
    UPDATE users
    SET role = 'ADMIN',

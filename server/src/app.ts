@@ -19,6 +19,8 @@ export function createApp(): Express {
   const allowedOrigins = parseAllowedOrigins(
     env.FRONTEND_URL,
     env.APP_URL,
+    env.ADMIN_URL,
+    env.CORS_ORIGINS,
     env.SOCKET_CORS_ORIGIN,
   );
 

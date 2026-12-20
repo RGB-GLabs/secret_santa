@@ -570,5 +570,21 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
       expect(loginRes.status).toBe(200);
       expect(loginRes.body.data.accessToken).toBeTruthy();
     });
+
+    it("returns platform-wide overview metrics for ADMIN and rejects normal USER (403)", async () => {
+      const { adminToken, normalUserToken } = await seedAdminAndNormalUser();
+
+      const forbidden = await request(app)
+        .get("/api/v1/payments/admin/overview")
+        .set("Authorization", `Bearer ${normalUserToken}`);
+      expect(forbidden.status).toBe(403);
+
+      const ok = await request(app)
+        .get("/api/v1/payments/admin/overview")
+        .set("Authorization", `Bearer ${adminToken}`);
+      expect(ok.status).toBe(200);
+      expect(ok.body.data.overview.users.total).toBeGreaterThanOrEqual(2);
+      expect(ok.body.data.overview.telebirrConfig.registrationFeeEtb).toBe(30);
+    });
   });
 });

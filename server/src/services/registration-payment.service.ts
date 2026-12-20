@@ -812,3 +812,213 @@ export async function adminRejectRegistrationPayment(
 
   return adminGetRegistrationPaymentById(paymentId);
 }
+
+export interface AdminPlatformOverview {
+  telebirrConfig: {
+    requireRegistrationPayment: boolean;
+    registrationFeeEtb: number;
+    accountNumber: string;
+    accountName: string;
+  };
+  users: {
+    total: number;
+    active: number;
+    emailVerified: number;
+    pendingPayment: number;
+    admins: number;
+  };
+  registrationPayments: {
+    total: number;
+    pending: number;
+    pendingVerification: number;
+    paid: number;
+    rejected: number;
+    collectedEtb: number;
+  };
+  groups: {
+    total: number;
+    active: number;
+    completed: number;
+    totalParticipants: number;
+    completedDraws: number;
+  };
+  groupPayments: {
+    total: number;
+    unpaid: number;
+    pendingVerification: number;
+    verified: number;
+    rejected: number;
+    collectedEtb: number;
+  };
+  recentGroups: Array<{
+    id: string;
+    name: string;
+    status: string;
+    visibility: string;
+    participationFee: number;
+    currency: string;
+    participantCount: number;
+    drawCompleted: boolean;
+    createdAt: string;
+  }>;
+  recentGroupPayments: Array<{
+    id: string;
+    groupId: string;
+    groupName: string;
+    participantId: string;
+    participantName: string;
+    amount: number;
+    currency: string;
+    provider: string;
+    status: string;
+    transactionReference: string | null;
+    submittedAt: string | null;
+    verifiedAt: string | null;
+    rejectedAt: string | null;
+    rejectionReason: string | null;
+    updatedAt: string;
+  }>;
+}
+
+export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview> {
+  const [users, regPayments, groups, participants, draws, groupPayments] =
+    await Promise.all([
+      prisma.user.findMany({
+        select: {
+          id: true,
+          role: true,
+          isActive: true,
+          isEmailVerified: true,
+          registrationPaymentStatus: true,
+        },
+      }),
+      prisma.registrationPayment.findMany({}),
+      prisma.group.findMany({}),
+      prisma.participant.findMany({
+        select: {
+          id: true,
+          groupId: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          registrationStatus: true,
+        },
+      }),
+      prisma.draw.findMany({}),
+      prisma.payment.findMany({
+        orderBy: { updatedAt: "desc" },
+      }),
+    ]);
+
+  const groupMap = new Map(groups.map((g) => [g.id, g]));
+  const participantMap = new Map(participants.map((p) => [p.id, p]));
+  const drawGroupSet = new Set(draws.map((d) => d.groupId));
+  const participantCountByGroup = new Map<string, number>();
+
+  for (const p of participants) {
+    if (p.registrationStatus === "LEFT") continue;
+    participantCountByGroup.set(
+      p.groupId,
+      (participantCountByGroup.get(p.groupId) ?? 0) + 1,
+    );
+  }
+
+  const regStats = {
+    total: regPayments.length,
+    pending: regPayments.filter((p) => p.status === "PENDING").length,
+    pendingVerification: regPayments.filter(
+      (p) => p.status === "PENDING_VERIFICATION",
+    ).length,
+    paid: regPayments.filter((p) => p.status === "PAID").length,
+    rejected: regPayments.filter((p) => p.status === "REJECTED").length,
+    collectedEtb: regPayments
+      .filter((p) => p.status === "PAID")
+      .reduce((sum, p) => sum + p.amount, 0),
+  };
+
+  const grpPayStats = {
+    total: groupPayments.length,
+    unpaid: groupPayments.filter((p) => p.status === "UNPAID").length,
+    pendingVerification: groupPayments.filter(
+      (p) => p.status === "PENDING_VERIFICATION",
+    ).length,
+    verified: groupPayments.filter((p) => p.status === "VERIFIED").length,
+    rejected: groupPayments.filter((p) => p.status === "REJECTED").length,
+    collectedEtb: groupPayments
+      .filter((p) => p.status === "VERIFIED")
+      .reduce((sum, p) => sum + p.amount, 0),
+  };
+
+  const recentGroups = [...groups]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 15)
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      status: g.status,
+      visibility: g.visibility,
+      participationFee: g.participationFee ? Number(g.participationFee) : 0,
+      currency: g.currency,
+      participantCount: participantCountByGroup.get(g.id) ?? 0,
+      drawCompleted: drawGroupSet.has(g.id),
+      createdAt: g.createdAt.toISOString(),
+    }));
+
+  const recentGroupPayments = groupPayments.slice(0, 25).map((p) => {
+    const grp = groupMap.get(p.groupId);
+    const part = participantMap.get(p.participantId);
+    return {
+      id: p.id,
+      groupId: p.groupId,
+      groupName: grp?.name ?? "Group",
+      participantId: p.participantId,
+      participantName: part
+        ? `${part.firstName} ${part.lastName}`.trim()
+        : "Participant",
+      amount: p.amount,
+      currency: p.currency,
+      provider: p.provider,
+      status: p.status,
+      transactionReference: p.transactionReference,
+      submittedAt: p.submittedAt ? p.submittedAt.toISOString() : null,
+      verifiedAt: p.verifiedAt ? p.verifiedAt.toISOString() : null,
+      rejectedAt: p.rejectedAt ? p.rejectedAt.toISOString() : null,
+      rejectionReason: p.rejectionReason,
+      updatedAt: p.updatedAt.toISOString(),
+    };
+  });
+
+  return {
+    telebirrConfig: {
+      requireRegistrationPayment: env.REQUIRE_REGISTRATION_PAYMENT,
+      registrationFeeEtb: env.REGISTRATION_FEE_ETB,
+      accountNumber: env.TELEBIRR_ACCOUNT_NUMBER,
+      accountName: env.TELEBIRR_ACCOUNT_NAME,
+    },
+    users: {
+      total: users.length,
+      active: users.filter((u) => u.isActive).length,
+      emailVerified: users.filter((u) => u.isEmailVerified).length,
+      pendingPayment: users.filter(
+        (u) => u.registrationPaymentStatus === "PENDING",
+      ).length,
+      admins: users.filter((u) => u.role === "ADMIN").length,
+    },
+    registrationPayments: regStats,
+    groups: {
+      total: groups.length,
+      active: groups.filter((g) => g.status === "ACTIVE" || g.status === "DRAFT")
+        .length,
+      completed: groups.filter(
+        (g) => g.status === "COMPLETED" || g.status === "ARCHIVED",
+      ).length,
+      totalParticipants: participants.filter(
+        (p) => p.registrationStatus !== "LEFT",
+      ).length,
+      completedDraws: draws.length,
+    },
+    groupPayments: grpPayStats,
+    recentGroups,
+    recentGroupPayments,
+  };
+}
