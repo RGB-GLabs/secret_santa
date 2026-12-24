@@ -31,7 +31,6 @@ function toDrawRunView(draw: Draw): DrawRunView {
       oneToOne: true,
       maximizeCrossGender: draw.maximizeCrossGender,
       allowSameGenderFallback: draw.allowSameGenderFallback,
-      requirePaidIfEnabled: draw.requirePaidIfEnabled,
     },
     revealAt: draw.revealAt,
     executedAt: draw.executedAt,
@@ -54,15 +53,13 @@ export function buildMatchingPolicy(options?: ExecuteDrawOptions): MatchingPolic
       options?.maximizeCrossGender ?? DEFAULT_MATCHING_POLICY.maximizeCrossGender,
     allowSameGenderFallback:
       options?.allowSameGenderFallback ?? DEFAULT_MATCHING_POLICY.allowSameGenderFallback,
-    requirePaidIfEnabled:
-      options?.requirePaidIfEnabled ?? DEFAULT_MATCHING_POLICY.requirePaidIfEnabled,
   };
 }
 
 export function getEligibleParticipants(
-  group: Pick<DrawGroupContext, "id" | "paymentRequired">,
+  group: Pick<DrawGroupContext, "id">,
   participants: readonly DrawParticipant[],
-  policy: MatchingPolicy = DEFAULT_MATCHING_POLICY,
+  _policy: MatchingPolicy = DEFAULT_MATCHING_POLICY,
 ): DrawParticipant[] {
   return participants.filter((participant) => {
     if (participant.groupId !== group.id) {
@@ -72,15 +69,6 @@ export function getEligibleParticipants(
     if (
       participant.registrationStatus !== "registered" &&
       participant.registrationStatus !== "admin"
-    ) {
-      return false;
-    }
-
-    if (
-      group.paymentRequired &&
-      policy.requirePaidIfEnabled &&
-      participant.paymentStatus !== "paid" &&
-      participant.paymentStatus !== "waived"
     ) {
       return false;
     }
@@ -100,10 +88,6 @@ export function assessDrawReadiness(
   );
   const pendingRegistrations = active.filter((p) => p.registrationStatus === "pending");
   const eligible = getEligibleParticipants(group, group.participants, policy);
-
-  const pendingPaymentCount = group.paymentRequired
-    ? registered.filter((p) => p.paymentStatus !== "paid" && p.paymentStatus !== "waived").length
-    : 0;
 
   const incompleteInfoCount = registered.filter(
     (p) => !p.fullName.trim() || !p.participantId.trim() || p.gender === "undisclosed",
@@ -172,14 +156,6 @@ export function assessDrawReadiness(
     });
   }
 
-  if (pendingPaymentCount > 0) {
-    warnings.push({
-      code: "pending_payments",
-      severity: "warning",
-      message: `${pendingPaymentCount} registered participant${pendingPaymentCount === 1 ? " has" : "s have"} pending payment verification.`,
-    });
-  }
-
   if (incompleteInfoCount > 0) {
     warnings.push({
       code: "incomplete_info",
@@ -203,7 +179,6 @@ export function assessDrawReadiness(
     totalRegistered: registered.length,
     eligibleCount: eligible.length,
     pendingRegistrationCount: pendingRegistrations.length,
-    pendingPaymentCount,
     incompleteInfoCount,
     genderDistribution,
     ready: !hasBlocker,
@@ -288,7 +263,6 @@ export async function executeGroupDraw(
           sameGenderMatches,
           maximizeCrossGender: policy.maximizeCrossGender,
           allowSameGenderFallback: policy.allowSameGenderFallback,
-          requirePaidIfEnabled: policy.requirePaidIfEnabled,
           revealAt: revealAt ?? null,
         },
       });

@@ -83,7 +83,6 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
       status: "DRAWN",
       visibility: "PRIVATE",
       budget: 500,
-      participationFee: null,
       currency: "ETB",
       registrationDeadline: null,
       drawDate: null,

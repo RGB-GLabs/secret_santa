@@ -24,7 +24,6 @@ function formatParticipant(
     phone: p.phone,
     gender: p.gender,
     registrationStatus: p.registrationStatus,
-    paymentStatus: p.paymentStatus,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
   };
@@ -103,7 +102,6 @@ export const participantService = {
       ];
     }
     if (query.registrationStatus) where.registrationStatus = query.registrationStatus;
-    if (query.paymentStatus) where.paymentStatus = query.paymentStatus;
     if (query.gender) where.gender = query.gender;
 
     const orderBy: Prisma.ParticipantOrderByWithRelationInput = {
@@ -130,14 +128,6 @@ export const participantService = {
     const participant = await db.participant.findUnique({ where: { id: participantId } });
     if (!participant || participant.groupId !== groupId) {
       throw new AppError("Participant not found", 404);
-    }
-
-    // Payment status is driven exclusively by Verify.ET verification results.
-    if (body.paymentStatus !== undefined) {
-      throw new AppError(
-        "Payment status is updated automatically by Verify.ET payment verification",
-        403,
-      );
     }
 
     // If email is changing, check uniqueness

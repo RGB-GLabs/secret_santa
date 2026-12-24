@@ -90,7 +90,7 @@ afterEach(() => {
 });
 
 describe("POST /api/v1/groups/:groupId/participants", () => {
-  it("adds participant with defaults PENDING/UNPAID", async () => {
+  it("adds participant with default registrationStatus PENDING", async () => {
     const user = createUser();
     const token = tokenFor(user.id);
     const groupId = await createGroup(token);
@@ -100,7 +100,6 @@ describe("POST /api/v1/groups/:groupId/participants", () => {
     expect(res.status).toBe(201);
     expect(res.body.data.firstName).toBe("Sara");
     expect(res.body.data.registrationStatus).toBe("PENDING");
-    expect(res.body.data.paymentStatus).toBe("UNPAID");
   });
 
   it("400 when gender is missing", async () => {
@@ -235,52 +234,6 @@ describe("PATCH /api/v1/groups/:groupId/participants/:participantId", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.registrationStatus).toBe("REGISTERED");
-  });
-
-  it("admin cannot manually update paymentStatus (Verify.ET only)", async () => {
-    const user = createUser();
-    const token = tokenFor(user.id);
-    const groupId = await createGroup(token);
-    const added = await addParticipant(token, groupId);
-    const participantId = added.body.data.id as string;
-
-    const res = await request(app)
-      .patch(`/api/v1/groups/${groupId}/participants/${participantId}`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ paymentStatus: "PAID" });
-
-    expect(res.status).toBe(403);
-    expect(res.body.message).toMatch(/Verify\.ET/);
-    expect(mockStore.instance!.tables.participants.get(participantId)!.paymentStatus).toBe(
-      "UNPAID",
-    );
-  });
-
-  it("403 non-admin cannot update paymentStatus", async () => {
-    const owner = createUser();
-    const member = createUser();
-    const ownerToken = tokenFor(owner.id);
-    const memberToken = tokenFor(member.id);
-    const groupId = await createGroup(ownerToken);
-
-    // Add member to group
-    mockStore.instance!.tables.groupMemberships.set(crypto.randomUUID(), {
-      id: crypto.randomUUID(),
-      groupId,
-      userId: member.id,
-      role: "MEMBER",
-      joinedAt: new Date(),
-    });
-
-    const added = await addParticipant(ownerToken, groupId);
-    const participantId = added.body.data.id as string;
-
-    const res = await request(app)
-      .patch(`/api/v1/groups/${groupId}/participants/${participantId}`)
-      .set("Authorization", `Bearer ${memberToken}`)
-      .send({ paymentStatus: "PAID" });
-
-    expect(res.status).toBe(403);
   });
 
   it("404 when participantId belongs to different group (IDOR)", async () => {

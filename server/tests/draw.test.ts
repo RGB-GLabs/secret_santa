@@ -122,7 +122,6 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
       role: opts.role ?? "participant",
       userId: opts.userId !== undefined ? opts.userId : null,
       registrationStatus: opts.registrationStatus ?? "registered",
-      paymentStatus: opts.paymentStatus ?? "not_required",
     };
   }
 
@@ -148,7 +147,6 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
       adminUserIds: overrides?.adminUserIds ?? [ownerId],
       memberUserIds: overrides?.memberUserIds ?? memberUserIds,
       status: overrides?.status ?? "registration_closed",
-      paymentRequired: overrides?.paymentRequired ?? false,
       exchangeDate: overrides?.exchangeDate ?? new Date("2026-12-25T18:00:00.000Z"),
       drawDate:
         overrides?.drawDate !== undefined ? overrides.drawDate : new Date(Date.now() - 60_000),
@@ -176,32 +174,22 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
             role: "admin",
             userId: owner.id,
             registrationStatus: "admin",
-            paymentStatus: "paid",
           }),
           makeDrawParticipant(groupId, {
             fullName: "Member",
             gender: "female",
             userId: member.id,
             registrationStatus: "registered",
-            paymentStatus: "paid",
-          }),
-          makeDrawParticipant(groupId, {
-            fullName: "Unpaid User",
-            gender: "male",
-            registrationStatus: "registered",
-            paymentStatus: "pending",
           }),
           makeDrawParticipant(groupId, {
             fullName: "Pending Reg",
             gender: "undisclosed",
             registrationStatus: "pending",
-            paymentStatus: "pending",
           }),
         ],
         {
           id: groupId,
           status: "registration_open",
-          paymentRequired: true,
         },
       );
 
@@ -226,17 +214,15 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
         .set("Authorization", `Bearer ${owner.token}`);
       expect(adminRes.status).toBe(200);
       expect(adminRes.body.data.readiness).toMatchObject({
-        totalRegistered: 3,
+        totalRegistered: 2,
         eligibleCount: 2,
         pendingRegistrationCount: 1,
-        pendingPaymentCount: 1,
         ready: true,
       });
 
       const codes = adminRes.body.data.readiness.warnings.map((w: { code: string }) => w.code);
       expect(codes).toContain("recommended_minimum");
       expect(codes).toContain("pending_registrations");
-      expect(codes).toContain("pending_payments");
       expect(codes).toContain("registration_open");
     });
 
@@ -653,7 +639,6 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
         status: "LOCKED",
         visibility: "PRIVATE",
         budget: 1000,
-        participationFee: 200,
         currency: "ETB",
         registrationDeadline: null,
         drawDate: new Date(Date.now() - 60_000),
@@ -681,7 +666,6 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
         phone: null,
         gender: "MALE",
         registrationStatus: "CONFIRMED",
-        paymentStatus: "PAID",
         createdAt: new Date(),
         updatedAt: new Date(),
       });
@@ -696,7 +680,6 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
         phone: null,
         gender: "FEMALE",
         registrationStatus: "REGISTERED",
-        paymentStatus: "PAID",
         createdAt: new Date(),
         updatedAt: new Date(),
       });
@@ -711,7 +694,6 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
         phone: null,
         gender: "MALE",
         registrationStatus: "PENDING",
-        paymentStatus: "UNPAID",
         createdAt: new Date(),
         updatedAt: new Date(),
       });

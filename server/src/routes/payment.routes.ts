@@ -6,14 +6,8 @@ import {
   adminListRegistrationPaymentsController,
   adminListRejectedRegistrationPaymentsController,
   adminOverviewController,
-  createPaymentRecordController,
-  getGroupPaymentSummaryController,
-  getMyGroupPaymentController,
-  getMyPaymentHistoryController,
   getRegistrationPaymentStatusController,
-  listGroupPaymentsController,
   resumeRegistrationPaymentController,
-  submitPaymentController,
   submitRegistrationTransactionController,
 } from "../controllers/payment.controller.js";
 import { authenticate, authorize } from "../middleware/auth.middleware.js";
@@ -67,12 +61,5 @@ paymentRouter.get(
   authorize("ADMIN"),
   adminGetRegistrationPaymentController,
 );
-// Group participation payment endpoints
-paymentRouter.get("/me", getMyPaymentHistoryController);
-paymentRouter.get("/groups/:groupId/me", getMyGroupPaymentController);
-paymentRouter.get("/groups/:groupId", listGroupPaymentsController);
-paymentRouter.post("/groups/:groupId", createPaymentRecordController);
-paymentRouter.get("/groups/:groupId/summary", getGroupPaymentSummaryController);
-paymentRouter.post("/groups/:groupId/:paymentId/submit", submitPaymentController);
 
 export default paymentRouter;

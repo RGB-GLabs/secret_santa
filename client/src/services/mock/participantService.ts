@@ -108,11 +108,6 @@ export function addParticipant(
     role: input.role ?? "participant",
     userId: input.userId ?? null,
     registrationStatus: input.registrationStatus ?? "pending",
-    paymentStatus: group.paymentRequired
-      ? input.registrationStatus === "admin"
-        ? "waived"
-        : "pending"
-      : "not_required",
     joinedAt: new Date().toISOString(),
   };
   participants.push(participant);
@@ -264,7 +259,6 @@ export function bulkImportParticipants(
       role: "participant",
       userId: null,
       registrationStatus: "pending",
-      paymentStatus: group.paymentRequired ? "pending" : "not_required",
       joinedAt: now,
     };
     participants.push(participant);
@@ -316,7 +310,6 @@ export function addJoinedParticipant(user: User, group: Group): Participant {
     role: "participant",
     userId: user.id,
     registrationStatus: "registered",
-    paymentStatus: group.paymentRequired ? "pending" : "not_required",
     joinedAt: new Date().toISOString(),
   };
   participants.push(participant);

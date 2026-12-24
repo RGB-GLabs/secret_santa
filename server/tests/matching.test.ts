@@ -13,7 +13,6 @@ function makeParticipant(id: string, gender: Gender): DrawParticipant {
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
   };
 }
 

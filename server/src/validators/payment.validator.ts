@@ -1,7 +1,4 @@
 import { z } from "zod";
-import { env } from "../config/env.js";
-
-export const paymentStatusEnum = z.enum(["UNPAID", "PENDING_VERIFICATION", "VERIFIED", "REJECTED"]);
 
 export const registrationPaymentStatusEnum = z.enum([
   "PENDING",
@@ -10,25 +7,7 @@ export const registrationPaymentStatusEnum = z.enum([
   "REJECTED",
 ]);
 
-export const ALLOWED_RECEIPT_MIME_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "application/pdf",
-] as const;
-
 export const paymentMethodEnum = z.enum(["telebirr"]);
-
-export const telebirrTransactionIdSchema = z
-  .string({ error: "Telebirr transaction ID is required" })
-  .trim()
-  .min(5, "Telebirr transaction ID must be at least 5 characters")
-  .max(64, "Telebirr transaction ID must not exceed 64 characters")
-  .regex(
-    /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
-    "Telebirr transaction ID may only contain letters, numbers, hyphens, and underscores",
-  )
-  .transform((v) => v.toUpperCase());
 
 export const paymentReferenceSchema = z
   .string({ error: "Payment reference is required" })
@@ -36,50 +15,6 @@ export const paymentReferenceSchema = z
   .min(5, "Payment reference must be at least 5 characters")
   .max(255, "Payment reference must not exceed 255 characters")
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:/?=&%-]*$/, "Payment reference contains unsupported characters");
-
-export const groupIdParamsSchema = z.object({
-  groupId: z.string().trim().min(1, "groupId is required"),
-});
-
-export const paymentParamsSchema = z.object({
-  groupId: z.string().trim().min(1, "groupId is required"),
-  paymentId: z.string().trim().min(1, "paymentId is required"),
-});
-
-export const createPaymentRecordSchema = z.object({
-  participantId: z.string().trim().min(1, "participantId is required"),
-  userId: z.string().trim().min(1).nullable().optional(),
-  amount: z.coerce.number().int().positive("Amount must be greater than 0"),
-  currency: z.string().trim().min(3).max(5).default("ETB"),
-  provider: paymentMethodEnum.default("telebirr"),
-});
-
-export const submitPaymentSchema = z.object({
-  transactionReference: paymentReferenceSchema,
-  paymentMethod: paymentMethodEnum.optional(),
-  receiptUrl: z.string().trim().min(1).max(2_000_000).nullable().optional(),
-  receiptFileName: z.string().trim().min(1).max(255).nullable().optional(),
-  receiptMimeType: z
-    .enum(ALLOWED_RECEIPT_MIME_TYPES, {
-      error: "Receipt must be PNG, JPEG, WebP, or PDF",
-    })
-    .nullable()
-    .optional(),
-  receiptSizeBytes: z.coerce
-    .number()
-    .int()
-    .positive()
-    .max(
-      env.MAX_RECEIPT_SIZE_BYTES,
-      `Receipt exceeds maximum size of ${env.MAX_RECEIPT_SIZE_BYTES} bytes`,
-    )
-    .nullable()
-    .optional(),
-});
-
-export const listPaymentsQuerySchema = z.object({
-  status: paymentStatusEnum.optional(),
-});
 
 export const registrationStatusTokenSchema = z
   .string({ error: "Registration payment status token is required" })
@@ -152,11 +87,8 @@ export const adminListRegistrationPaymentsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-export type PaymentVerificationStatus = z.infer<typeof paymentStatusEnum>;
 export type PaymentMethod = z.infer<typeof paymentMethodEnum>;
 export type RegistrationPaymentStatusValue = z.infer<typeof registrationPaymentStatusEnum>;
-export type CreatePaymentRecordInput = z.infer<typeof createPaymentRecordSchema>;
-export type SubmitPaymentInput = z.infer<typeof submitPaymentSchema>;
 export type ResumeRegistrationPaymentInput = z.infer<typeof resumeRegistrationPaymentSchema>;
 export type SubmitRegistrationTransactionInput = z.infer<
   typeof submitRegistrationTransactionSchema

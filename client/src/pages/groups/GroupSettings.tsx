@@ -1,17 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, CalendarClock, Gift, Save, Settings2, Trash2, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarClock, Gift, Save, Settings2, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { Toggle } from "@/components/ui/Toggle";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody } from "@/components/ui/Card";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { GROUP_AVATARS } from "@/types/group";
-import type { GroupStatus, PaymentMethod } from "@/types";
+import type { GroupStatus } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
 import { fromDateTimeInputValue, toDateInputValue } from "@/lib/format";
@@ -40,9 +39,6 @@ export default function GroupSettings() {
   const [registrationDeadline, setRegistrationDeadline] = useState("");
   const [drawDate, setDrawDate] = useState("");
   const [exchangeDate, setExchangeDate] = useState("");
-  const [paymentRequired, setPaymentRequired] = useState(false);
-  const [participationFee, setParticipationFee] = useState("50");
-  const [paymentProvider, setPaymentProvider] = useState<PaymentMethod>("telebirr");
   const [visibility, setVisibility] = useState<"invitation_only" | "public">("invitation_only");
   const [status, setStatus] = useState<GroupStatus>("registration_open");
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -59,9 +55,6 @@ export default function GroupSettings() {
     setRegistrationDeadline(toDateInputValue(group.registrationDeadline));
     setDrawDate(toDateInputValue(group.drawDate));
     setExchangeDate(toDateInputValue(group.exchangeDate));
-    setPaymentRequired(group.paymentRequired);
-    setParticipationFee(String(group.participationFee || 50));
-    setPaymentProvider("telebirr");
     setVisibility(group.visibility);
     setStatus(group.status);
   }, [group]);
@@ -126,11 +119,6 @@ export default function GroupSettings() {
     ) {
       next.drawDate = "Draw cannot be after the exchange.";
     }
-    if (paymentRequired) {
-      const fee = Number(participationFee);
-      if (!Number.isFinite(fee) || fee < 1)
-        next.participationFee = "Enter a valid fee (at least 1 ETB).";
-    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -149,9 +137,6 @@ export default function GroupSettings() {
         registrationDeadline: fromDateTimeInputValue(registrationDeadline, "23:59"),
         drawDate: fromDateTimeInputValue(drawDate, "20:00"),
         exchangeDate: fromDateTimeInputValue(exchangeDate, "15:00"),
-        paymentRequired,
-        participationFee: paymentRequired ? Number(participationFee) : 0,
-        paymentProvider: paymentRequired ? paymentProvider : null,
         visibility,
         status,
       });
@@ -298,33 +283,7 @@ export default function GroupSettings() {
 
       <Card>
         <CardBody className="space-y-5 sm:px-8">
-          <SectionTitle icon={Wallet}>Participation</SectionTitle>
-          <Toggle
-            checked={paymentRequired}
-            onChange={setPaymentRequired}
-            label="Require a participation fee"
-            description="When disabled, no payment information is collected or required."
-          />
-          {paymentRequired && (
-            <div className="grid grid-cols-2 gap-4 rounded-xl border border-beige-dark/60 bg-beige/30 p-5">
-              <Input
-                label="Participation fee (ETB)"
-                required
-                type="number"
-                min={1}
-                value={participationFee}
-                error={errors.participationFee}
-                onChange={(e) => setParticipationFee(e.target.value)}
-              />
-              <Select
-                label="Payment method"
-                value={paymentProvider}
-                options={[{ value: "telebirr", label: "Telebirr" }]}
-                onChange={() => setPaymentProvider("telebirr")}
-                hint="Verify.ET automatically confirms submitted Telebirr transaction IDs."
-              />
-            </div>
-          )}
+          <SectionTitle icon={Settings2}>Visibility</SectionTitle>
           <div>
             <p className="mb-2 text-sm font-medium text-charcoal">Group visibility</p>
             <Select

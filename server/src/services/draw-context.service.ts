@@ -5,7 +5,6 @@ import type {
   DrawGroupSummary,
   DrawParticipant,
   GroupStatusValue,
-  PaymentStatusValue,
   RegistrationStatusValue,
 } from "../types/draw.types.js";
 
@@ -72,30 +71,6 @@ function mapRegistrationStatus(status: string, isAdmin: boolean): RegistrationSt
   }
 }
 
-function mapPaymentStatus(status: string, paymentRequired: boolean): PaymentStatusValue {
-  const normalized = status.trim().toLowerCase();
-
-  if (!paymentRequired) {
-    if (normalized === "paid") return "paid";
-    if (normalized === "waived") return "waived";
-    return "not_required";
-  }
-
-  switch (normalized) {
-    case "paid":
-      return "paid";
-    case "waived":
-      return "waived";
-    case "not_required":
-      return "not_required";
-    case "unpaid":
-    case "pending":
-    case "rejected":
-    default:
-      return "pending";
-  }
-}
-
 class PrismaDrawContextProvider implements DrawContextProvider {
   async getGroupDrawContext(groupId: string): Promise<DrawGroupContext | null> {
     const group = await prisma.group.findUnique({
@@ -120,8 +95,6 @@ class PrismaDrawContextProvider implements DrawContextProvider {
       ...group.memberships.filter((m) => m.role === "ADMIN").map((m) => m.userId),
     ]);
 
-    const paymentRequired = group.participationFee !== null && Number(group.participationFee) > 0;
-
     const mappedParticipants: DrawParticipant[] = group.participants.map((p) => {
       const isAdmin = p.userId !== null && adminSet.has(p.userId);
       return {
@@ -133,7 +106,6 @@ class PrismaDrawContextProvider implements DrawContextProvider {
         role: isAdmin ? "admin" : "participant",
         userId: p.userId,
         registrationStatus: mapRegistrationStatus(p.registrationStatus, isAdmin),
-        paymentStatus: mapPaymentStatus(p.paymentStatus, paymentRequired),
       };
     });
 
@@ -153,7 +125,6 @@ class PrismaDrawContextProvider implements DrawContextProvider {
       adminUserIds: Array.from(adminSet),
       memberUserIds,
       status: mapGroupStatus(group.status),
-      paymentRequired,
       exchangeDate: group.revealDate ?? group.drawDate ?? group.createdAt,
       drawDate: group.drawDate,
       revealAt: group.revealDate,

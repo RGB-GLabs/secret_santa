@@ -9,7 +9,6 @@ import {
   type InvitationStatus,
   type MemberRole,
   type NotificationType,
-  type PaymentVerificationStatus,
   Prisma,
   type RegistrationPaymentStatus,
   type UserRole,
@@ -43,30 +42,6 @@ export interface MockRegistrationPaymentRow {
   verifiedAt: Date | null;
   rejectedAt: Date | null;
   reviewedByAdminId: string | null;
-  rejectionReason: string | null;
-  verificationNotes: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface MockPaymentRow {
-  id: string;
-  groupId: string;
-  participantId: string;
-  userId: string | null;
-  amount: number;
-  currency: string;
-  provider: string;
-  status: PaymentVerificationStatus;
-  transactionReference: string | null;
-  receiptUrl: string | null;
-  receiptFileName: string | null;
-  receiptMimeType: string | null;
-  receiptSizeBytes: number | null;
-  submittedAt: Date | null;
-  verifiedByUserId: string | null;
-  verifiedAt: Date | null;
-  rejectedAt: Date | null;
   rejectionReason: string | null;
   verificationNotes: string | null;
   createdAt: Date;
@@ -110,7 +85,6 @@ export interface MockDrawRow {
   sameGenderMatches: number;
   maximizeCrossGender: boolean;
   allowSameGenderFallback: boolean;
-  requirePaidIfEnabled: boolean;
   revealAt: Date | null;
   executedAt: Date;
   createdAt: Date;
@@ -140,8 +114,6 @@ export interface MockGroupRow {
   status: GroupStatus;
   visibility: GroupVisibility;
   budget: number | null;
-  participationFee: number | null;
-  paymentProvider?: string | null;
   currency: string;
   registrationDeadline: Date | null;
   drawDate: Date | null;
@@ -169,7 +141,6 @@ export interface MockParticipantRow {
   phone: string | null;
   gender: string;
   registrationStatus: string;
-  paymentStatus: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -266,7 +237,6 @@ export function createInMemoryPrismaStore() {
   const notifications = new Map<string, MockNotificationRow>();
   const invitations = new Map<string, MockInvitationRow>();
   const registrationPayments = new Map<string, MockRegistrationPaymentRow>();
-  const payments = new Map<string, MockPaymentRow>();
 
   const reset = () => {
     users.clear();
@@ -284,7 +254,6 @@ export function createInMemoryPrismaStore() {
     notifications.clear();
     invitations.clear();
     registrationPayments.clear();
-    payments.clear();
   };
 
   const enrichConversation = (
@@ -705,7 +674,6 @@ export function createInMemoryPrismaStore() {
           sameGenderMatches: data.sameGenderMatches,
           maximizeCrossGender: data.maximizeCrossGender,
           allowSameGenderFallback: data.allowSameGenderFallback,
-          requirePaidIfEnabled: data.requirePaidIfEnabled,
           revealAt: data.revealAt ?? null,
           executedAt: data.executedAt ?? now,
           createdAt: now,
@@ -994,8 +962,6 @@ export function createInMemoryPrismaStore() {
           status: data.status ?? "DRAFT",
           visibility: data.visibility ?? "PRIVATE",
           budget: data.budget ?? null,
-          participationFee: data.participationFee ?? null,
-          paymentProvider: data.paymentProvider ?? null,
           currency: data.currency ?? "ETB",
           registrationDeadline: data.registrationDeadline ?? null,
           drawDate: data.drawDate ?? null,
@@ -2010,7 +1976,6 @@ export function createInMemoryPrismaStore() {
           phone: data.phone ?? null,
           gender: data.gender ?? "UNDISCLOSED",
           registrationStatus: data.registrationStatus ?? "PENDING",
-          paymentStatus: data.paymentStatus ?? "UNPAID",
           createdAt: now,
           updatedAt: now,
         };
@@ -2048,7 +2013,6 @@ export function createInMemoryPrismaStore() {
             phone: item.phone ?? null,
             gender: item.gender ?? "UNDISCLOSED",
             registrationStatus: item.registrationStatus ?? "PENDING",
-            paymentStatus: item.paymentStatus ?? "UNPAID",
             createdAt: now,
             updatedAt: now,
           };
@@ -2074,7 +2038,6 @@ export function createInMemoryPrismaStore() {
             email?: { contains?: string; mode?: string };
           }>;
           registrationStatus?: string;
-          paymentStatus?: string;
           gender?: string;
         };
         orderBy?: Record<string, "asc" | "desc">;
@@ -2092,9 +2055,6 @@ export function createInMemoryPrismaStore() {
         }
         if (where?.registrationStatus !== undefined) {
           rows = rows.filter((p) => p.registrationStatus === where.registrationStatus);
-        }
-        if (where?.paymentStatus !== undefined) {
-          rows = rows.filter((p) => p.paymentStatus === where.paymentStatus);
         }
         if (where?.gender !== undefined) {
           rows = rows.filter((p) => p.gender === where.gender);
@@ -2155,144 +2115,6 @@ export function createInMemoryPrismaStore() {
       },
     },
 
-    payment: {
-      findUnique: async ({
-        where,
-      }: {
-        where: {
-          id?: string;
-          participantId?: string;
-          transactionReference?: string;
-          groupId_participantId?: { groupId: string; participantId: string };
-        };
-      }) => {
-        let found: MockPaymentRow | undefined;
-        if (where.id) {
-          found = payments.get(where.id);
-        } else if (where.participantId) {
-          found = Array.from(payments.values()).find(
-            (p) => p.participantId === where.participantId,
-          );
-        } else if (where.transactionReference) {
-          found = Array.from(payments.values()).find(
-            (p) => p.transactionReference === where.transactionReference,
-          );
-        } else if (where.groupId_participantId) {
-          const { groupId, participantId } = where.groupId_participantId;
-          found = Array.from(payments.values()).find(
-            (p) => p.groupId === groupId && p.participantId === participantId,
-          );
-        }
-        return found ? { ...found } : null;
-      },
-
-      findFirst: async ({ where }: { where?: { groupId?: string; userId?: string } }) => {
-        const found = Array.from(payments.values()).find((p) => {
-          if (where?.groupId !== undefined && p.groupId !== where.groupId) return false;
-          if (where?.userId !== undefined && p.userId !== where.userId) return false;
-          return true;
-        });
-        return found ? { ...found } : null;
-      },
-
-      findMany: async ({
-        where,
-        orderBy,
-      }: {
-        where?: {
-          groupId?: string;
-          userId?: string;
-          status?: PaymentVerificationStatus;
-        };
-        orderBy?: { updatedAt?: "asc" | "desc" };
-      }) => {
-        const rows = Array.from(payments.values()).filter((p) => {
-          if (where?.groupId !== undefined && p.groupId !== where.groupId) return false;
-          if (where?.userId !== undefined && p.userId !== where.userId) return false;
-          if (where?.status !== undefined && p.status !== where.status) return false;
-          return true;
-        });
-        if (orderBy?.updatedAt) {
-          rows.sort((a, b) =>
-            orderBy.updatedAt === "desc"
-              ? b.updatedAt.getTime() - a.updatedAt.getTime()
-              : a.updatedAt.getTime() - b.updatedAt.getTime(),
-          );
-        }
-        return rows.map((p) => ({ ...p }));
-      },
-
-      create: async ({
-        data,
-      }: {
-        data: {
-          id?: string;
-          groupId: string;
-          participantId: string;
-          userId?: string | null;
-          amount: number;
-          currency?: string;
-          provider?: string;
-          status?: PaymentVerificationStatus;
-        };
-      }) => {
-        const dup = Array.from(payments.values()).find(
-          (p) =>
-            p.participantId === data.participantId ||
-            (p.groupId === data.groupId && p.participantId === data.participantId),
-        );
-        if (dup) {
-          throw new Prisma.PrismaClientKnownRequestError(
-            "Unique constraint failed on group payment",
-            { code: "P2002", clientVersion: "7.10.1" },
-          );
-        }
-        const now = new Date();
-        const row: MockPaymentRow = {
-          id: data.id ?? crypto.randomUUID(),
-          groupId: data.groupId,
-          participantId: data.participantId,
-          userId: data.userId ?? null,
-          amount: data.amount,
-          currency: data.currency ?? "ETB",
-          provider: data.provider ?? "telebirr",
-          status: data.status ?? "UNPAID",
-          transactionReference: null,
-          receiptUrl: null,
-          receiptFileName: null,
-          receiptMimeType: null,
-          receiptSizeBytes: null,
-          submittedAt: null,
-          verifiedByUserId: null,
-          verifiedAt: null,
-          rejectedAt: null,
-          rejectionReason: null,
-          verificationNotes: null,
-          createdAt: now,
-          updatedAt: now,
-        };
-        payments.set(row.id, row);
-        return { ...row };
-      },
-
-      update: async ({ where, data }: { where: { id: string }; data: Partial<MockPaymentRow> }) => {
-        const existing = payments.get(where.id);
-        if (!existing) {
-          throw new Prisma.PrismaClientKnownRequestError("Payment not found", {
-            code: "P2025",
-            clientVersion: "7.10.1",
-          });
-        }
-        const updated: MockPaymentRow = {
-          ...existing,
-          ...data,
-          updatedAt: new Date(),
-        };
-        payments.set(updated.id, updated);
-        return { ...updated };
-      },
-    },
-
     $transaction: async <T>(fn: (tx: typeof client) => Promise<T>): Promise<T> => {
       const usersSnap = new Map(users);
       const refreshSnap = new Map(refreshTokens);
@@ -2309,7 +2131,6 @@ export function createInMemoryPrismaStore() {
       const notifsSnap = new Map(notifications);
       const invsSnap = new Map(invitations);
       const regPaysSnap = new Map(registrationPayments);
-      const paymentsSnap = new Map(payments);
 
       try {
         return await fn(client);
@@ -2344,8 +2165,6 @@ export function createInMemoryPrismaStore() {
         invsSnap.forEach((v, k) => invitations.set(k, v));
         registrationPayments.clear();
         regPaysSnap.forEach((v, k) => registrationPayments.set(k, v));
-        payments.clear();
-        paymentsSnap.forEach((v, k) => payments.set(k, v));
         throw error;
       }
     },
@@ -2369,7 +2188,6 @@ export function createInMemoryPrismaStore() {
       notifications,
       invitations,
       registrationPayments,
-      payments,
     },
     reset,
   };

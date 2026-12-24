@@ -30,8 +30,6 @@ interface BackendGroup {
   status: string;
   visibility: string;
   budget: string | null;
-  participationFee: string | null;
-  paymentProvider?: string | null;
   currency: string;
   registrationDeadline: string | null;
   drawDate: string | null;
@@ -72,10 +70,6 @@ function toClientGroup(bg: BackendGroup): Group {
       bg.registrationDeadline ?? new Date(Date.now() + 7 * 86400000).toISOString(),
     drawDate: bg.drawDate ?? new Date(Date.now() + 14 * 86400000).toISOString(),
     exchangeDate: bg.revealDate ?? new Date(Date.now() + 21 * 86400000).toISOString(),
-    paymentRequired: bg.participationFee ? Number(bg.participationFee) > 0 : false,
-    participationFee: bg.participationFee ? Number(bg.participationFee) : 0,
-    paymentProvider:
-      bg.participationFee && Number(bg.participationFee) > 0 ? "telebirr" : null,
     visibility: mapVisibilityToClient(bg.visibility),
     ownerId: bg.createdById,
     status: mapStatusToClient(bg.status),
@@ -144,8 +138,6 @@ export async function createGroup(input: CreateGroupInput): Promise<Group> {
     description: input.description || undefined,
     visibility: input.visibility === "public" ? "PUBLIC" : "PRIVATE",
     budget: input.budgetMax || undefined,
-    participationFee: input.participationFee || undefined,
-    paymentProvider: input.paymentRequired ? "telebirr" : undefined,
     currency: "ETB",
     registrationDeadline: input.registrationDeadline,
     drawDate: input.drawDate,
@@ -167,10 +159,6 @@ export async function updateGroup(groupId: string, input: UpdateGroupInput): Pro
   if (input.name !== undefined) body.name = input.name;
   if (input.description !== undefined) body.description = input.description;
   if (input.budgetMax !== undefined) body.budget = input.budgetMax;
-  if (input.participationFee !== undefined) body.participationFee = input.participationFee;
-  if (input.paymentProvider !== undefined) {
-    body.paymentProvider = input.paymentProvider === null ? null : "telebirr";
-  }
   if (input.registrationDeadline !== undefined)
     body.registrationDeadline = input.registrationDeadline;
   if (input.drawDate !== undefined) body.drawDate = input.drawDate;
@@ -206,10 +194,6 @@ export async function updateGroupSettings(
 ): Promise<Group> {
   const body: Record<string, unknown> = {};
   if (input.budgetMax !== undefined) body.budget = input.budgetMax;
-  if (input.participationFee !== undefined) body.participationFee = input.participationFee;
-  if (input.paymentProvider !== undefined) {
-    body.paymentProvider = input.paymentProvider === null ? null : "telebirr";
-  }
   if (input.registrationDeadline !== undefined)
     body.registrationDeadline = input.registrationDeadline;
   if (input.visibility !== undefined) {

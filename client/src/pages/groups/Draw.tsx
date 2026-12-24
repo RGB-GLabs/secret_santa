@@ -14,7 +14,6 @@ import {
   Shuffle,
   Sparkles,
   UsersRound,
-  Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -210,7 +209,7 @@ export default function Draw() {
       </AnimatePresence>
 
       {/* Stats */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Draw readiness metrics">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Draw readiness metrics">
         <StatCard
           label="Registered"
           value={readiness.totalRegistered}
@@ -222,12 +221,6 @@ export default function Draw() {
           value={readiness.eligibleCount}
           icon={<CheckCircle2 size={18} />}
           tone="forest"
-        />
-        <StatCard
-          label="Pending payments"
-          value={readiness.pendingPaymentCount}
-          icon={<Wallet size={18} />}
-          tone="beige"
         />
         <StatCard
           label="Readiness"
@@ -391,19 +384,6 @@ export default function Draw() {
                   description="Permits same-gender matches when gender counts are unequal."
                 />
               </div>
-              {group.paymentRequired && (
-                <div className="border-t border-beige-dark/40 pt-3">
-                  <Toggle
-                    checked={policy.requirePaidIfEnabled}
-                    disabled={!isAdmin || !!existingDraw}
-                    onChange={(val) =>
-                      setPolicy((p) => ({ ...p, requirePaidIfEnabled: val }))
-                    }
-                    label="Require verified payment for eligibility"
-                    description="Only participants with paid or waived fees enter the draw."
-                  />
-                </div>
-              )}
             </div>
 
             {!isAdmin && (
@@ -501,16 +481,6 @@ export default function Draw() {
               <dt className="text-charcoal-soft">Same-gender fallback</dt>
               <dd className="font-medium text-charcoal">
                 {policy.allowSameGenderFallback ? "Allowed" : "Strict"}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-charcoal-soft">Payment filter</dt>
-              <dd className="font-medium text-charcoal">
-                {group.paymentRequired
-                  ? policy.requirePaidIfEnabled
-                    ? "Paid / waived only"
-                    : "All registered"
-                  : "No fee required"}
               </dd>
             </div>
           </dl>

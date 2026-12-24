@@ -230,64 +230,6 @@ export const openApiSpec = {
         responses: { "200": { description: "Deleted" }, "403": { description: "Forbidden" } },
       },
     },
-    "/payments/me": {
-      get: {
-        tags: ["Payments"],
-        summary: "List payment history for the signed-in user",
-        responses: { "200": { description: "User payment history" } },
-      },
-    },
-    "/payments/groups/{groupId}/me": {
-      get: {
-        tags: ["Payments"],
-        summary: "Get the signed-in user's payment record for a group",
-        parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Payment record" } },
-      },
-    },
-    "/payments/groups/{groupId}": {
-      get: {
-        tags: ["Payments"],
-        summary: "List all group payment records (Admin)",
-        parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: {
-          "200": { description: "Group payments" },
-          "403": { description: "Admin only" },
-        },
-      },
-      post: {
-        tags: ["Payments"],
-        summary: "Create a payment record for a group participant (Admin)",
-        parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "201": { description: "Created" }, "409": { description: "Already exists" } },
-      },
-    },
-    "/payments/groups/{groupId}/summary": {
-      get: {
-        tags: ["Payments"],
-        summary: "Get aggregated payment summary for a group (Admin)",
-        parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: {
-          "200": { description: "Payment summary" },
-          "403": { description: "Admin only" },
-        },
-      },
-    },
-    "/payments/groups/{groupId}/{paymentId}/submit": {
-      post: {
-        tags: ["Payments"],
-        summary:
-          "Submit a Telebirr transaction ID and optional receipt metadata for Verify.ET verification",
-        parameters: [
-          { name: "groupId", in: "path", required: true, schema: { type: "string" } },
-          { name: "paymentId", in: "path", required: true, schema: { type: "string" } },
-        ],
-        responses: {
-          "200": { description: "Pending verification" },
-          "403": { description: "Not your payment" },
-        },
-      },
-    },
     "/payments/registration/status": {
       get: {
         tags: ["Payments"],

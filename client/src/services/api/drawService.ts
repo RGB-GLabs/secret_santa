@@ -47,9 +47,6 @@ export async function getDrawReadiness(
       String(policy.allowSameGenderFallback)
     );
   }
-  if (policy?.requirePaidIfEnabled !== undefined) {
-    params.set("requirePaidIfEnabled", String(policy.requirePaidIfEnabled));
-  }
 
   const query = params.toString();
   const data = await apiClient.requestData<{ readiness: DrawReadiness }>(
@@ -85,9 +82,6 @@ export async function executeDraw(
   }
   if (policy?.allowSameGenderFallback !== undefined) {
     body.allowSameGenderFallback = policy.allowSameGenderFallback;
-  }
-  if (policy?.requirePaidIfEnabled !== undefined) {
-    body.requirePaidIfEnabled = policy.requirePaidIfEnabled;
   }
   if (revealAt !== undefined && revealAt !== null) {
     body.revealAt = revealAt;

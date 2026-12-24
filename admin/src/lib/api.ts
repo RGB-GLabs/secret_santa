@@ -76,41 +76,15 @@ export interface AdminOverview {
     totalParticipants: number;
     completedDraws: number;
   };
-  groupPayments: {
-    total: number;
-    unpaid: number;
-    pendingVerification: number;
-    verified: number;
-    rejected: number;
-    collectedEtb: number;
-  };
   recentGroups: Array<{
     id: string;
     name: string;
     status: string;
     visibility: string;
-    participationFee: number;
     currency: string;
     participantCount: number;
     drawCompleted: boolean;
     createdAt: string;
-  }>;
-  recentGroupPayments: Array<{
-    id: string;
-    groupId: string;
-    groupName: string;
-    participantId: string;
-    participantName: string;
-    amount: number;
-    currency: string;
-    provider: string;
-    status: string;
-    transactionReference: string | null;
-    submittedAt: string | null;
-    verifiedAt: string | null;
-    rejectedAt: string | null;
-    rejectionReason: string | null;
-    updatedAt: string;
   }>;
 }
 

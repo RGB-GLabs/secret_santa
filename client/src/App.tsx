@@ -20,7 +20,6 @@ import Participants from "@/pages/groups/Participants";
 import Invitations from "@/pages/groups/Invitations";
 import Draw from "@/pages/groups/Draw";
 import Assignment from "@/pages/groups/Assignment";
-import Payments from "@/pages/groups/Payments";
 import GroupSettings from "@/pages/groups/GroupSettings";
 import Chat from "@/pages/chat/Chat";
 import Join from "@/pages/Join";
@@ -104,7 +103,6 @@ export default function App() {
           <Route path="/groups/:groupId" element={<GroupDetail />} />
           <Route path="/groups/:groupId/participants" element={<Participants />} />
           <Route path="/groups/:groupId/invitations" element={<Invitations />} />
-          <Route path="/groups/:groupId/payments" element={<Payments />} />
           <Route path="/groups/:groupId/draw" element={<Draw />} />
           <Route path="/groups/:groupId/assignment" element={<Assignment />} />
           <Route path="/groups/:groupId/chat" element={<Chat />} />

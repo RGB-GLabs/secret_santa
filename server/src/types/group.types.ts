@@ -14,8 +14,6 @@ export interface GroupResponse {
   status: GroupStatus;
   visibility: GroupVisibility;
   budget: string | null;
-  participationFee: string | null;
-  paymentProvider: "telebirr" | null;
   currency: string;
   registrationDeadline: string | null;
   drawDate: string | null;
@@ -33,8 +31,6 @@ export interface CreateGroupBody {
   description?: string;
   visibility?: GroupVisibility;
   budget?: number;
-  participationFee?: number;
-  paymentProvider?: "telebirr" | null;
   currency?: string;
   registrationDeadline?: string;
   drawDate?: string;
@@ -47,8 +43,6 @@ export interface UpdateGroupBody {
   status?: GroupStatus;
   visibility?: GroupVisibility;
   budget?: number;
-  participationFee?: number;
-  paymentProvider?: "telebirr" | null;
   currency?: string;
   registrationDeadline?: string;
   drawDate?: string;
@@ -67,7 +61,6 @@ export interface ParticipantResponse {
   phone: string | null;
   gender: string;
   registrationStatus: string;
-  paymentStatus: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -87,13 +80,11 @@ export interface UpdateParticipantBody {
   phone?: string;
   gender?: string;
   registrationStatus?: string;
-  paymentStatus?: string;
 }
 
 export interface ParticipantListQuery {
   search?: string;
   registrationStatus?: string;
-  paymentStatus?: string;
   gender?: string;
   sortBy?: "firstName" | "lastName" | "email" | "createdAt";
   order?: "asc" | "desc";

@@ -234,35 +234,6 @@ describe("Authorization — MEMBER cannot perform admin-only actions", () => {
 
     expect(res.status).toBe(403);
   });
-
-  it("MEMBER cannot update paymentStatus", async () => {
-    const owner = createUser();
-    const member = createUser();
-    const ownerToken = tokenFor(owner.id);
-    const memberToken = tokenFor(member.id);
-    const groupId = await createGroup(ownerToken);
-
-    mockStore.instance!.tables.groupMemberships.set(crypto.randomUUID(), {
-      id: crypto.randomUUID(),
-      groupId,
-      userId: member.id,
-      role: "MEMBER",
-      joinedAt: new Date(),
-    });
-
-    const added = await request(app)
-      .post(`/api/v1/groups/${groupId}/participants`)
-      .set("Authorization", `Bearer ${ownerToken}`)
-      .send({ firstName: "X", lastName: "Y", email: "x2@test.com", gender: "MALE" });
-    const participantId = added.body.data.id as string;
-
-    const res = await request(app)
-      .patch(`/api/v1/groups/${groupId}/participants/${participantId}`)
-      .set("Authorization", `Bearer ${memberToken}`)
-      .send({ paymentStatus: "PAID" });
-
-    expect(res.status).toBe(403);
-  });
 });
 
 // ── Input validation ──────────────────────────────────────────────────────────
@@ -515,15 +486,15 @@ describe("Authorization — Extended MEMBER role restrictions", () => {
 });
 
 describe("Input validation — Additional boundary checks", () => {
-  it("rejects negative participationFee, invalid currency code, and oversized description", async () => {
+  it("rejects negative budget, invalid currency code, and oversized description", async () => {
     const user = createUser();
     const token = tokenFor(user.id);
 
-    const negFee = await request(app)
+    const negBudget = await request(app)
       .post("/api/v1/groups")
       .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Fee Group", participationFee: -10 });
-    expect(negFee.status).toBe(400);
+      .send({ name: "Budget Group", budget: -10 });
+    expect(negBudget.status).toBe(400);
 
     const badCurrency = await request(app)
       .post("/api/v1/groups")

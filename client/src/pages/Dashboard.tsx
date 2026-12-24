@@ -12,7 +12,6 @@ import {
   Plus,
   Sparkles,
   UsersRound,
-  Wallet,
 } from "lucide-react";
 import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -360,56 +359,9 @@ export default function Dashboard() {
               </div>
             </section>
           </div>
-
-          {/* Payment nudge for unpaid memberships */}
-          <UnpaidNudges />
         </>
       )}
     </div>
-  );
-}
-
-function UnpaidNudges() {
-  const user = useAuthStore((s) => s.user);
-  const groups = useGroupStore(selectUserGroups);
-  const participants = useGroupStore((s) => s.participants);
-
-  const unpaid = participants.filter(
-    (p) => p.userId === user?.id && p.paymentStatus === "pending" && p.registrationStatus !== "left"
-  );
-
-  if (unpaid.length === 0) return null;
-  const group = groups.find((g) => g.id === unpaid[0].groupId);
-  if (!group) return null;
-
-  return (
-    <section
-      aria-label="Payment reminder"
-      className="rounded-2xl border border-forest/25 bg-forest/5 p-5"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
-            <Wallet size={18} aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-charcoal">
-              Payment pending for “{group.name}”
-            </p>
-            <p className="mt-0.5 text-sm text-charcoal-soft">
-              This group requires a {group.participationFee} {group.currency} participation fee via
-              Telebirr. Submit your Telebirr transaction ID for automatic Verify.ET verification.
-            </p>
-          </div>
-        </div>
-        <Link
-          to={`/groups/${group.id}/payments`}
-          className="self-start rounded-lg border border-forest/40 px-4 py-2 text-sm font-medium text-forest transition-colors hover:bg-forest hover:text-cream sm:self-auto"
-        >
-          Pay / view status
-        </Link>
-      </div>
-    </section>
   );
 }
 
@@ -420,8 +372,6 @@ function ActivityIcon({ type }: { type: string }) {
       return <CheckCircle2 size={15} aria-hidden="true" />;
     case "invitation_sent":
       return <MailOpen size={15} aria-hidden="true" />;
-    case "payment_completed":
-      return <Wallet size={15} aria-hidden="true" />;
     case "group_created":
     case "bulk_imported":
       return <UsersRound size={15} aria-hidden="true" />;

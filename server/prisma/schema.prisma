@@ -5,7 +5,7 @@
 //
 // Planned future models (implemented in Phases 5-6):
 // - Phase 5 (Keri): GiftPreference, Conversation, Message, Notification
-// - Phase 6 (Keri): Payment
+// - Phase 6 (Keri): RegistrationPayment
 
 generator client {
   provider = "prisma-client"
@@ -67,8 +67,6 @@ model User {
   // Phase 6 relations (Keri)
   registrationPayments         RegistrationPayment[] @relation("UserRegistrationPayments")
   reviewedRegistrationPayments RegistrationPayment[] @relation("ReviewedRegistrationPayments")
-  payments                     Payment[]             @relation("UserPayments")
-  verifiedPayments             Payment[]             @relation("VerifiedPayments")
 
   @@index([isActive])
   @@map("users")
@@ -154,8 +152,6 @@ model Group {
   status               GroupStatus     @default(DRAFT)
   visibility           GroupVisibility @default(PRIVATE)
   budget               Decimal?        @db.Decimal(10, 2)
-  participationFee     Decimal?        @db.Decimal(10, 2)
-  paymentProvider      String?         @map("payment_provider")
   currency             String          @default("ETB")
   registrationDeadline DateTime?
   drawDate             DateTime?
@@ -172,9 +168,6 @@ model Group {
   // Phase 5 relations (Keri)
   conversations Conversation[]
   notifications Notification[]
-
-  // Phase 6 relations (Keri)
-  payments Payment[]
 
   @@map("groups")
 }
@@ -203,15 +196,11 @@ model Participant {
   phone              String?
   gender             String   @default("UNDISCLOSED")
   registrationStatus String   @default("PENDING") @map("registration_status")
-  paymentStatus      String   @default("UNPAID") @map("payment_status")
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  // Phase 6 relations (Keri)
-  payment Payment?
 
   @@unique([groupId, email])
   @@map("participants")
@@ -259,7 +248,6 @@ model Draw {
   sameGenderMatches       Int        @map("same_gender_matches")
   maximizeCrossGender     Boolean    @default(true) @map("maximize_cross_gender")
   allowSameGenderFallback Boolean    @default(true) @map("allow_same_gender_fallback")
-  requirePaidIfEnabled    Boolean    @default(true) @map("require_paid_if_enabled")
   revealAt                DateTime?  @map("reveal_at")
   executedAt              DateTime   @default(now()) @map("executed_at")
   createdAt               DateTime   @default(now()) @map("created_at")
@@ -430,47 +418,4 @@ model RegistrationPayment {
   @@index([status, submittedAt])
   @@index([createdAt])
   @@map("registration_payments")
-}
-
-// --- Phase 6: Group Participation Payments (Keri) ---
-
-enum PaymentVerificationStatus {
-  UNPAID
-  PENDING_VERIFICATION
-  VERIFIED
-  REJECTED
-}
-
-model Payment {
-  id                   String                    @id @default(uuid()) @db.Uuid
-  groupId              String                    @map("group_id") @db.Uuid
-  participantId        String                    @unique @map("participant_id") @db.Uuid
-  userId               String?                   @map("user_id") @db.Uuid
-  amount               Int
-  currency             String                    @default("ETB")
-  provider             String                    @default("telebirr")
-  status               PaymentVerificationStatus @default(UNPAID)
-  transactionReference String?                   @unique @map("transaction_reference")
-  receiptUrl           String?                   @map("receipt_url")
-  receiptFileName      String?                   @map("receipt_file_name")
-  receiptMimeType      String?                   @map("receipt_mime_type")
-  receiptSizeBytes     Int?                      @map("receipt_size_bytes")
-  submittedAt          DateTime?                 @map("submitted_at")
-  verifiedByUserId     String?                   @map("verified_by_user_id") @db.Uuid
-  verifiedAt           DateTime?                 @map("verified_at")
-  rejectedAt           DateTime?                 @map("rejected_at")
-  rejectionReason      String?                   @map("rejection_reason")
-  verificationNotes    String?                   @map("verification_notes")
-  createdAt            DateTime                  @default(now()) @map("created_at")
-  updatedAt            DateTime                  @updatedAt @map("updated_at")
-
-  group       Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
-  user        User?       @relation("UserPayments", fields: [userId], references: [id], onDelete: SetNull)
-  verifiedBy  User?       @relation("VerifiedPayments", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
-
-  @@unique([groupId, participantId])
-  @@index([groupId, status])
-  @@index([userId])
-  @@map("payments")
 }

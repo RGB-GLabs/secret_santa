@@ -199,18 +199,11 @@ export function computeOptimalMatching(
 export function getEligibleParticipants(
   group: Group,
   participants: Participant[],
-  policy: MatchingPolicy = DEFAULT_MATCHING_POLICY
+  _policy: MatchingPolicy = DEFAULT_MATCHING_POLICY
 ): Participant[] {
   return participants.filter((p) => {
     if (p.groupId !== group.id) return false;
     if (p.registrationStatus === "left") {
-      return false;
-    }
-    if (
-      group.paymentRequired &&
-      policy.requirePaidIfEnabled &&
-      p.paymentStatus === "pending"
-    ) {
       return false;
     }
     return true;
@@ -229,9 +222,6 @@ export function getDrawReadiness(
     (p) => p.registrationStatus === "registered" || p.registrationStatus === "admin"
   );
   const eligible = getEligibleParticipants(group, participants, policy);
-  const pendingPaymentCount = group.paymentRequired
-    ? registered.filter((p) => p.paymentStatus === "pending").length
-    : 0;
   const incompleteInfoCount = registered.filter(
     (p) => !p.fullName.trim() || !p.participantId.trim() || p.gender === "undisclosed"
   ).length;
@@ -270,14 +260,6 @@ export function getDrawReadiness(
     });
   }
 
-  if (pendingPaymentCount > 0) {
-    warnings.push({
-      code: "pending_payments",
-      severity: "warning",
-      message: `${pendingPaymentCount} participant${pendingPaymentCount === 1 ? " has" : "s have"} pending payment verification.`,
-    });
-  }
-
   if (incompleteInfoCount > 0) {
     warnings.push({
       code: "incomplete_info",
@@ -299,7 +281,6 @@ export function getDrawReadiness(
   return {
     totalRegistered: registered.length,
     eligibleCount: eligible.length,
-    pendingPaymentCount,
     incompleteInfoCount,
     genderDistribution,
     ready: !hasBlocker,
@@ -509,7 +490,6 @@ export function runMatchingSelfTest(): {
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: new Date().toISOString(),
   });
 

@@ -4,7 +4,6 @@ import { motion } from "motion/react";
 import {
   ArrowRight,
   CalendarClock,
-  CheckCircle2,
   Gift,
   PartyPopper,
   Search,
@@ -359,13 +358,6 @@ function VerdictPanel({
             label="Draw & exchange"
             value={`${formatDate(group.drawDate)} · ${formatDate(group.exchangeDate)}`}
           />
-          {group.paymentRequired && (
-            <InfoRow
-              icon={<CheckCircle2 size={15} />}
-              label="Participation fee"
-              value={`${group.participationFee} ${group.currency} via ${group.paymentProvider}`}
-            />
-          )}
         </dl>
 
         <Button

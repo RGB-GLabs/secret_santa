@@ -9,15 +9,12 @@ import {
   Gift,
   PartyPopper,
   Settings2,
-  Wallet,
 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
-import { Toggle } from "@/components/ui/Toggle";
 import { Card, CardBody } from "@/components/ui/Card";
 import { GROUP_AVATARS } from "@/types/group";
-import type { GroupVisibility, PaymentProvider } from "@/types";
+import type { GroupVisibility } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
@@ -33,9 +30,6 @@ interface WizardForm {
   registrationDeadline: string; // yyyy-mm-dd
   drawDate: string;
   exchangeDate: string;
-  paymentRequired: boolean;
-  participationFee: string;
-  paymentProvider: PaymentProvider | null;
   visibility: GroupVisibility;
 }
 
@@ -48,16 +42,12 @@ const INITIAL: WizardForm = {
   registrationDeadline: "",
   drawDate: "",
   exchangeDate: "",
-  paymentRequired: false,
-  participationFee: "50",
-  paymentProvider: "telebirr",
   visibility: "invitation_only",
 };
 
 const STEPS = [
   { title: "Basic information", icon: Gift },
   { title: "Important dates", icon: CalendarClock },
-  { title: "Participation", icon: Wallet },
   { title: "Review & create", icon: PartyPopper },
 ];
 
@@ -139,13 +129,6 @@ export default function CreateGroup() {
       }
     }
 
-    if (index === 2 && form.paymentRequired) {
-      const fee = Number(form.participationFee);
-      if (!Number.isFinite(fee) || fee < 1 || fee > 100_000) {
-        next.participationFee = "Enter a participation fee between 1 and 100,000 ETB.";
-      }
-    }
-
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -164,7 +147,7 @@ export default function CreateGroup() {
     if (submitting) return; // guard against double submission
 
     // Validate every step before creating.
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       if (!validateStep(i)) {
         setStep(i);
         return;
@@ -183,9 +166,6 @@ export default function CreateGroup() {
         registrationDeadline: fromDateTimeInputValue(form.registrationDeadline, "23:59"),
         drawDate: fromDateTimeInputValue(form.drawDate, "20:00"),
         exchangeDate: fromDateTimeInputValue(form.exchangeDate, "15:00"),
-        paymentRequired: form.paymentRequired,
-        participationFee: form.paymentRequired ? Number(form.participationFee) : 0,
-        paymentProvider: form.paymentRequired ? form.paymentProvider : null,
         visibility: form.visibility,
         status: "registration_open",
       });
@@ -250,7 +230,7 @@ export default function CreateGroup() {
             Create a group
           </h1>
           <p className="mt-1.5 text-sm text-charcoal-soft">
-            Four quick steps — your information is kept as you move between steps.
+            Three quick steps — your information is kept as you move between steps.
           </p>
         </div>
         <ButtonLink to="/groups" variant="ghost" icon={<ArrowLeft size={15} />}>
@@ -279,7 +259,7 @@ export default function CreateGroup() {
             transition={{ duration: 0.35 }}
           />
         </div>
-        <ol className="mt-4 grid grid-cols-4 gap-2">
+        <ol className="mt-4 grid grid-cols-3 gap-2">
           {STEPS.map(({ title, icon: Icon }, i) => (
             <li
               key={title}
@@ -313,8 +293,7 @@ export default function CreateGroup() {
             >
               {step === 0 && <StepBasics form={form} set={set} errors={errors} />}
               {step === 1 && <StepDates form={form} set={set} errors={errors} />}
-              {step === 2 && <StepParticipation form={form} set={set} errors={errors} />}
-              {step === 3 && <StepReview form={form} />}
+              {step === 2 && <StepReview form={form} />}
             </motion.div>
           </AnimatePresence>
         </CardBody>
@@ -432,6 +411,27 @@ function StepBasics({
         hint="Only ETB is supported in this phase."
         aria-readonly
       />
+      <div>
+        <p className="mb-2 text-sm font-medium text-charcoal">Group visibility</p>
+        <div
+          className="grid gap-2.5 sm:grid-cols-2"
+          role="radiogroup"
+          aria-label="Group visibility"
+        >
+          <VisibilityOption
+            active={form.visibility === "invitation_only"}
+            onClick={() => set("visibility", "invitation_only")}
+            title="Invitation only"
+            description="Participants join with an invitation code you share."
+          />
+          <VisibilityOption
+            active={form.visibility === "public"}
+            onClick={() => set("visibility", "public")}
+            title="Public discovery"
+            description="Listed in public discovery (coming in a later phase)."
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -491,77 +491,6 @@ function StepDates({
           </strong>
           .
         </p>
-      </div>
-    </div>
-  );
-}
-
-function StepParticipation({
-  form,
-  set,
-  errors,
-}: {
-  form: WizardForm;
-  set: SetField;
-  errors: Partial<Record<keyof WizardForm, string>>;
-}) {
-  return (
-    <div className="space-y-6">
-      <Toggle
-        checked={form.paymentRequired}
-        onChange={(v) => set("paymentRequired", v)}
-        label="Require a participation fee"
-        description="When enabled, participants pay the fee to complete registration. When disabled, no payment information is collected."
-      />
-
-      {form.paymentRequired && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          transition={{ duration: 0.25 }}
-          className="space-y-5 overflow-hidden rounded-xl border border-beige-dark/60 bg-beige/30 p-5"
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Participation fee (ETB)"
-              required
-              type="number"
-              min={1}
-              value={form.participationFee}
-              error={errors.participationFee}
-              onChange={(e) => set("participationFee", e.target.value)}
-            />
-            <Select
-              label="Payment method"
-              options={[{ value: "telebirr", label: "Telebirr" }]}
-              value={form.paymentProvider ?? "telebirr"}
-              onChange={(e) => set("paymentProvider", e.target.value as PaymentProvider)}
-              hint="Verify.ET automatically confirms submitted Telebirr transaction IDs."
-            />
-          </div>
-        </motion.div>
-      )}
-
-      <div>
-        <p className="mb-2 text-sm font-medium text-charcoal">Group visibility</p>
-        <div
-          className="grid gap-2.5 sm:grid-cols-2"
-          role="radiogroup"
-          aria-label="Group visibility"
-        >
-          <VisibilityOption
-            active={form.visibility === "invitation_only"}
-            onClick={() => set("visibility", "invitation_only")}
-            title="Invitation only"
-            description="Participants join with an invitation code you share."
-          />
-          <VisibilityOption
-            active={form.visibility === "public"}
-            onClick={() => set("visibility", "public")}
-            title="Public discovery"
-            description="Listed in public discovery (coming in a later phase)."
-          />
-        </div>
       </div>
     </div>
   );
@@ -642,18 +571,7 @@ function StepReview({ form }: { form: WizardForm }) {
           </li>
         </ul>
       </ReviewSection>
-      <ReviewSection title="Participation" icon={Wallet}>
-        <p className="text-sm text-charcoal-soft">
-          {form.paymentRequired ? (
-            <>
-              Fee: <strong className="text-charcoal">{form.participationFee} ETB</strong> via{" "}
-              <strong className="text-charcoal">Telebirr</strong>{" "}
-              (verified automatically by Verify.ET)
-            </>
-          ) : (
-            "No participation fee — joining is free."
-          )}
-        </p>
+      <ReviewSection title="Visibility" icon={Settings2}>
         <p className="text-sm text-charcoal-soft">
           Visibility:{" "}
           <strong className="text-charcoal">

@@ -33,9 +33,6 @@ export const SEED_GROUPS: Group[] = [
     registrationDeadline: "2026-12-12T23:59:00.000Z",
     drawDate: "2026-12-18T20:00:00.000Z",
     exchangeDate: "2026-12-25T15:00:00.000Z",
-    paymentRequired: false,
-    participationFee: 0,
-    paymentProvider: null,
     visibility: "invitation_only",
     ownerId: "usr-oliver-002",
     status: "registration_open",
@@ -47,7 +44,7 @@ export const SEED_GROUPS: Group[] = [
     id: "grp-office-002",
     name: "Office Secret Santa 2026",
     description:
-      "Team celebration for the 4th floor. Small gifts, big laughs. 50 ETB participation.",
+      "Team celebration for the 4th floor. Small gifts, big laughs.",
     avatar: "⭐",
     budgetMin: 300,
     budgetMax: 800,
@@ -55,9 +52,6 @@ export const SEED_GROUPS: Group[] = [
     registrationDeadline: "2026-12-15T17:00:00.000Z",
     drawDate: "2026-12-19T12:00:00.000Z",
     exchangeDate: "2026-12-23T16:30:00.000Z",
-    paymentRequired: true,
-    participationFee: 50,
-    paymentProvider: "Payo",
     visibility: "invitation_only",
     ownerId: "usr-oliver-002",
     status: "registration_open",
@@ -76,9 +70,6 @@ export const SEED_GROUPS: Group[] = [
     registrationDeadline: "2025-12-10T23:59:00.000Z",
     drawDate: "2025-12-15T18:00:00.000Z",
     exchangeDate: "2025-12-24T19:00:00.000Z",
-    paymentRequired: false,
-    participationFee: 0,
-    paymentProvider: null,
     visibility: "invitation_only",
     ownerId: "usr-emma-001",
     status: "exchange_completed",
@@ -98,9 +89,6 @@ export const SEED_GROUPS: Group[] = [
     registrationDeadline: "2026-12-08T23:59:00.000Z",
     drawDate: "2026-12-10T18:00:00.000Z",
     exchangeDate: "2026-12-26T17:00:00.000Z",
-    paymentRequired: false,
-    participationFee: 0,
-    paymentProvider: null,
     visibility: "invitation_only",
     ownerId: "usr-oliver-002",
     status: "draw_completed",
@@ -123,7 +111,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "admin",
     userId: "usr-oliver-002",
     registrationStatus: "admin",
-    paymentStatus: "not_required",
     joinedAt: "2026-11-28T09:15:00.000Z",
   },
   {
@@ -137,7 +124,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: "usr-emma-001",
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: "2026-11-29T10:00:00.000Z",
   },
   {
@@ -151,7 +137,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: "2026-11-30T08:30:00.000Z",
   },
   {
@@ -165,7 +150,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: "2026-12-01T16:45:00.000Z",
   },
   {
@@ -179,7 +163,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "pending",
-    paymentStatus: "not_required",
     joinedAt: "2026-12-03T12:00:00.000Z",
   },
   {
@@ -193,7 +176,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "pending",
-    paymentStatus: "not_required",
     joinedAt: "2026-12-04T09:20:00.000Z",
   },
   // Office group
@@ -208,7 +190,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "admin",
     userId: "usr-oliver-002",
     registrationStatus: "admin",
-    paymentStatus: "not_required",
     joinedAt: "2026-11-30T14:00:00.000Z",
   },
   {
@@ -222,7 +203,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "paid",
     joinedAt: "2026-12-01T09:00:00.000Z",
   },
   {
@@ -236,7 +216,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "paid",
     joinedAt: "2026-12-01T15:30:00.000Z",
   },
   {
@@ -250,7 +229,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "pending",
-    paymentStatus: "pending",
     joinedAt: "2026-12-02T11:10:00.000Z",
   },
   {
@@ -264,7 +242,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "pending",
     joinedAt: "2026-12-03T08:50:00.000Z",
   },
   // Completed friends group (Emma is the admin)
@@ -279,7 +256,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "admin",
     userId: "usr-emma-001",
     registrationStatus: "admin",
-    paymentStatus: "not_required",
     joinedAt: "2025-11-25T11:00:00.000Z",
   },
   {
@@ -293,7 +269,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: "2025-11-26T10:00:00.000Z",
   },
   {
@@ -307,7 +282,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: "2025-11-27T14:20:00.000Z",
   },
   // Winter Warmth 2026 (draw already completed for immediate reveal & chat)
@@ -322,7 +296,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "admin",
     userId: "usr-oliver-002",
     registrationStatus: "admin",
-    paymentStatus: "not_required",
     joinedAt: "2026-11-26T10:00:00.000Z",
   },
   {
@@ -336,7 +309,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: "usr-emma-001",
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: "2026-11-27T11:15:00.000Z",
   },
   {
@@ -350,7 +322,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: "2026-11-28T09:40:00.000Z",
   },
   {
@@ -364,7 +335,6 @@ export const SEED_PARTICIPANTS: Participant[] = [
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: "2026-11-29T13:10:00.000Z",
   },
 ];
@@ -420,14 +390,6 @@ export const SEED_ACTIVITIES: Activity[] = [
     type: "participant_joined",
     message: "Daniel Tesfaye joined “Family Gift Exchange 2026”.",
     createdAt: "2026-12-01T16:45:00.000Z",
-  },
-  {
-    id: "act-004",
-    groupId: "grp-office-002",
-    actorName: "Abebe Kebede",
-    type: "payment_completed",
-    message: "Abebe Kebede paid the 50 ETB participation fee.",
-    createdAt: "2026-12-01T09:05:00.000Z",
   },
   {
     id: "act-005",

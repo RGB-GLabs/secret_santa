@@ -6,7 +6,6 @@ export interface MatchingPolicy {
   oneToOne: true;
   maximizeCrossGender: boolean;
   allowSameGenderFallback: boolean;
-  requirePaidIfEnabled: boolean;
 }
 
 export const DEFAULT_MATCHING_POLICY: MatchingPolicy = {
@@ -14,7 +13,6 @@ export const DEFAULT_MATCHING_POLICY: MatchingPolicy = {
   oneToOne: true,
   maximizeCrossGender: true,
   allowSameGenderFallback: true,
-  requirePaidIfEnabled: true,
 };
 
 export interface Assignment {
@@ -85,7 +83,6 @@ export interface DrawWarning {
     | "insufficient_participants"
     | "recommended_minimum"
     | "incomplete_info"
-    | "pending_payments"
     | "pending_registrations"
     | "group_in_draft"
     | "draw_date_not_reached"
@@ -99,7 +96,6 @@ export interface DrawReadiness {
   totalRegistered: number;
   eligibleCount: number;
   pendingRegistrationCount?: number;
-  pendingPaymentCount: number;
   incompleteInfoCount: number;
   genderDistribution: Record<Gender, number>;
   ready: boolean;

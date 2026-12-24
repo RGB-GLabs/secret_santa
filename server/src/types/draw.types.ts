@@ -5,14 +5,11 @@ export type GroupStatusValue =
 
 export type RegistrationStatusValue = "admin" | "registered" | "pending" | "left";
 
-export type PaymentStatusValue = "not_required" | "pending" | "paid" | "waived";
-
 export interface MatchingPolicy {
   noSelfAssignment: true;
   oneToOne: true;
   maximizeCrossGender: boolean;
   allowSameGenderFallback: boolean;
-  requirePaidIfEnabled: boolean;
 }
 
 export const DEFAULT_MATCHING_POLICY: MatchingPolicy = {
@@ -20,7 +17,6 @@ export const DEFAULT_MATCHING_POLICY: MatchingPolicy = {
   oneToOne: true,
   maximizeCrossGender: true,
   allowSameGenderFallback: true,
-  requirePaidIfEnabled: true,
 };
 
 export interface DrawParticipant {
@@ -32,7 +28,6 @@ export interface DrawParticipant {
   role: "admin" | "participant";
   userId: string | null;
   registrationStatus: RegistrationStatusValue;
-  paymentStatus: PaymentStatusValue;
 }
 
 export interface DrawGroupContext {
@@ -43,7 +38,6 @@ export interface DrawGroupContext {
   adminUserIds: string[];
   memberUserIds: string[];
   status: GroupStatusValue;
-  paymentRequired: boolean;
   exchangeDate: Date;
   drawDate: Date | null;
   revealAt: Date | null;
@@ -66,7 +60,6 @@ export interface DrawWarning {
     | "insufficient_participants"
     | "recommended_minimum"
     | "pending_registrations"
-    | "pending_payments"
     | "incomplete_info"
     | "registration_open";
   severity: "blocker" | "warning";
@@ -77,7 +70,6 @@ export interface DrawReadiness {
   totalRegistered: number;
   eligibleCount: number;
   pendingRegistrationCount: number;
-  pendingPaymentCount: number;
   incompleteInfoCount: number;
   genderDistribution: Record<Gender, number>;
   ready: boolean;
@@ -125,6 +117,5 @@ export interface DrawHistoryEntry {
 export interface ExecuteDrawOptions {
   maximizeCrossGender?: boolean;
   allowSameGenderFallback?: boolean;
-  requirePaidIfEnabled?: boolean;
   revealAt?: Date | null;
 }

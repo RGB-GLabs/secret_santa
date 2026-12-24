@@ -18,7 +18,6 @@ import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { PaymentStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import {
   ParticipantFormModal,
@@ -46,7 +45,6 @@ export default function Participants() {
   const [query, setQuery] = useState("");
   const [gender, setGender] = useState("all");
   const [registration, setRegistration] = useState("all");
-  const [payment, setPayment] = useState("all");
   const [sortField, setSortField] = useState<SortField>("joinedAt");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [page, setPage] = useState(1);
@@ -88,7 +86,6 @@ export default function Participants() {
       }
       if (gender !== "all" && p.gender !== gender) return false;
       if (registration !== "all" && p.registrationStatus !== registration) return false;
-      if (payment !== "all" && p.paymentStatus !== payment) return false;
       return true;
     });
     const dir = sortDir === "asc" ? 1 : -1;
@@ -104,7 +101,7 @@ export default function Participants() {
           return (new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()) * dir;
       }
     });
-  }, [participants, query, gender, registration, payment, sortField, sortDir]);
+  }, [participants, query, gender, registration, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, totalPages);
@@ -256,21 +253,6 @@ export default function Participants() {
               { value: "pending", label: "Pending" },
             ]}
           />
-          <Select
-            aria-label="Filter by payment status"
-            value={payment}
-            onChange={(e) => {
-              setPayment(e.target.value);
-              setPage(1);
-            }}
-            options={[
-              { value: "all", label: "All payments" },
-              { value: "not_required", label: "Not required" },
-              { value: "pending", label: "Pending" },
-              { value: "paid", label: "Paid" },
-              ...(group.paymentRequired ? [{ value: "waived", label: "Waived" }] : []),
-            ]}
-          />
         </div>
       </div>
 
@@ -302,7 +284,6 @@ export default function Participants() {
               </Th>
               <Th>Email</Th>
               <Th>Registration</Th>
-              <Th>Payment</Th>
               <Th
                 onClick={() => toggleSort("joinedAt")}
                 active={sortField === "joinedAt"}
@@ -357,13 +338,6 @@ export default function Participants() {
                   >
                     {REGISTRATION_STATUS_LABELS[p.registrationStatus]}
                   </Badge>
-                </td>
-                <td className="px-4 py-3">
-                  {group.paymentRequired && p.registrationStatus !== "admin" ? (
-                    <PaymentStatusBadge status={p.paymentStatus} />
-                  ) : (
-                    <span className="text-charcoal-faint">—</span>
-                  )}
                 </td>
                 <td className="px-4 py-3 text-charcoal-soft">{formatDate(p.joinedAt)}</td>
                 <td className="px-4 py-3">
@@ -464,14 +438,6 @@ export default function Participants() {
                 <dt className="text-charcoal-faint">Email</dt>
                 <dd className="break-all text-charcoal-soft">{p.email ?? "—"}</dd>
               </div>
-              {group.paymentRequired && p.registrationStatus !== "admin" && (
-                <div className="col-span-2 flex items-center gap-2">
-                  <dt className="text-charcoal-faint">Payment:</dt>
-                  <dd>
-                    <PaymentStatusBadge status={p.paymentStatus} />
-                  </dd>
-                </div>
-              )}
             </dl>
             {canManage && (
               <div className="mt-3 flex justify-end gap-1 border-t border-beige-dark/40 pt-3">
@@ -560,7 +526,6 @@ export default function Participants() {
               label="Registration"
               value={REGISTRATION_STATUS_LABELS[detail.registrationStatus]}
             />
-            <DetailRow label="Payment" value={detail.paymentStatus.replace("_", " ")} />
             <DetailRow label="Joined" value={formatDate(detail.joinedAt)} />
             <DetailRow
               label="Role"

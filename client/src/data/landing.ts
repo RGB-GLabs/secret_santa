@@ -48,9 +48,9 @@ export const FEATURES: FeatureItem[] = [
   },
   {
     icon: CreditCard,
-    title: "Optional Participation Payments",
+    title: "Simple Account Setup",
     description:
-      "Collect participation fees with built-in payment tracking for groups that use them.",
+      "A one-time 30 ETB Telebirr registration fee keeps accounts authentic — creating and joining groups is completely free.",
   },
 ];
 
@@ -100,9 +100,9 @@ export const FAQ_ITEMS = [
       "The matcher guarantees nobody draws their own name. You can also add exclusions to keep certain pairings apart, like couples or siblings.",
   },
   {
-    question: "Is participation free?",
+    question: "Is creating or joining a group free?",
     answer:
-      "Creating groups and drawing names is free. Optional participation payments are simply tracked so organizers can see who has paid — you settle the amounts outside the app.",
+      "Yes — creating groups, inviting friends, and running draws is completely free. New accounts only pay a one-time 30 ETB registration fee via Telebirr during signup.",
   },
   {
     question: "Can I use the application on my phone?",

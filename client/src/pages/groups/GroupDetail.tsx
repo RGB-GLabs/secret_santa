@@ -20,7 +20,6 @@ import { GroupStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { Countdown } from "@/components/ui/Countdown";
 import { Badge } from "@/components/ui/Badge";
-import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as groupService from "@/services/mock/groupService";
 import { isBackendGroupId } from "@/services/api/groupService";
@@ -40,7 +39,6 @@ export default function GroupDetail() {
   const invitations = useGroupStore((s) => s.invitations);
   const ensureShareInvitationCode = useGroupStore((s) => s.ensureShareInvitationCode);
   const leaveGroup = useGroupStore((s) => s.leaveGroup);
-  const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
 
   if (notFound) {
@@ -68,9 +66,6 @@ export default function GroupDetail() {
   const pendingInvites = invitations.filter(
     (i) => i.groupId === group.id && i.status === "pending"
   ).length;
-  const paid = group.paymentRequired
-    ? participants.filter((p) => p.paymentStatus === "paid").length
-    : null;
 
   const copyLink = async () => {
     try {
@@ -300,10 +295,10 @@ export default function GroupDetail() {
           tone="beige"
         />
         <StatTile
-          label={group.paymentRequired ? "Payments received" : "Payments"}
-          value={group.paymentRequired ? `${paid}/${participants.length}` : "Not required"}
-          icon={<Wallet size={18} />}
-          tone={group.paymentRequired ? "forest" : "beige"}
+          label="Visibility"
+          value={group.visibility === "public" ? "Public" : "Invite only"}
+          icon={<Lock size={18} />}
+          tone="beige"
         />
       </div>
 
@@ -390,14 +385,6 @@ export default function GroupDetail() {
           </div>
         </section>
       </div>
-
-      {user && isAdmin && group.paymentRequired && paid !== null && paid < participants.length && (
-        <p className="text-sm text-charcoal-soft">
-          {participants.length - paid} participant{participants.length - paid === 1 ? "" : "s"} still{" "}
-          {participants.length - paid === 1 ? "has" : "have"} a pending {group.participationFee}{" "}
-          {group.currency} fee.
-        </p>
-      )}
     </div>
   );
 }

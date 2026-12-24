@@ -105,12 +105,6 @@ describe("Notifications API & Service (Keri — Phase 5)", () => {
       groupName: "Winter Exchange",
       isAdmin: false,
     });
-    await notificationService.notifyPaymentStatus({
-      userId: userAId,
-      groupId,
-      groupName: "Winter Exchange",
-      status: "VERIFIED",
-    });
 
     expect(emailProvider.sent).toHaveLength(2);
     expect(emailProvider.sent[0].template).toBe("notification");
@@ -120,8 +114,8 @@ describe("Notifications API & Service (Keri — Phase 5)", () => {
       .get("/api/v1/notifications")
       .set("Authorization", `Bearer ${userAToken}`);
     expect(listAll.status).toBe(200);
-    expect(listAll.body.data.notifications).toHaveLength(3);
-    expect(listAll.body.data.unreadCount).toBe(3);
+    expect(listAll.body.data.notifications).toHaveLength(2);
+    expect(listAll.body.data.unreadCount).toBe(2);
 
     const markSingle = await request(app)
       .patch(`/api/v1/notifications/${invite.id}/read`)
@@ -133,14 +127,14 @@ describe("Notifications API & Service (Keri — Phase 5)", () => {
       .get("/api/v1/notifications?unreadOnly=true")
       .set("Authorization", `Bearer ${userAToken}`);
     expect(unreadOnly.status).toBe(200);
-    expect(unreadOnly.body.data.notifications).toHaveLength(2);
-    expect(unreadOnly.body.data.unreadCount).toBe(2);
+    expect(unreadOnly.body.data.notifications).toHaveLength(1);
+    expect(unreadOnly.body.data.unreadCount).toBe(1);
 
     const markAll = await request(app)
       .patch("/api/v1/notifications/read-all")
       .set("Authorization", `Bearer ${userAToken}`);
     expect(markAll.status).toBe(200);
-    expect(markAll.body.data.markedCount).toBe(2);
+    expect(markAll.body.data.markedCount).toBe(1);
 
     const countRes = await request(app)
       .get("/api/v1/notifications/unread-count")
@@ -183,7 +177,6 @@ describe("Notifications API & Service (Keri — Phase 5)", () => {
       status: "OPEN",
       visibility: "PRIVATE",
       budget: 500,
-      participationFee: null,
       currency: "ETB",
       registrationDeadline: null,
       drawDate: null,
@@ -224,7 +217,6 @@ describe("Notifications API & Service (Keri — Phase 5)", () => {
       status: "OPEN",
       visibility: "PRIVATE",
       budget: 500,
-      participationFee: null,
       currency: "ETB",
       registrationDeadline: new Date(Date.now() - 86_400_000),
       drawDate: null,
@@ -245,18 +237,9 @@ describe("Notifications API & Service (Keri — Phase 5)", () => {
           ownerId: userAId,
           adminUserIds: [userAId],
           memberUserIds: [userAId, userBId],
-          requirePayment: false,
-          registrationDeadline: new Date(Date.now() - 86_400_000),
           drawDate: now,
           revealAt: null,
-          exchangeDate: null,
-          matchingPolicy: {
-            noSelfAssignment: true,
-            oneToOne: true,
-            maximizeCrossGender: true,
-            allowSameGenderFallback: true,
-            requirePaidIfEnabled: false,
-          },
+          exchangeDate: now,
           participants: [
             {
               id: "11111111-0000-4000-8000-000000000001",
@@ -264,10 +247,9 @@ describe("Notifications API & Service (Keri — Phase 5)", () => {
               fullName: "Alice User",
               participantId: "P-01",
               gender: "female",
-              email: "a@example.com",
+              role: "admin",
               userId: userAId,
               registrationStatus: "registered",
-              paymentStatus: "unpaid",
             },
             {
               id: "11111111-0000-4000-8000-000000000002",
@@ -275,10 +257,9 @@ describe("Notifications API & Service (Keri — Phase 5)", () => {
               fullName: "Bob User",
               participantId: "P-02",
               gender: "male",
-              email: "b@example.com",
+              role: "participant",
               userId: userBId,
               registrationStatus: "registered",
-              paymentStatus: "unpaid",
             },
           ],
         };

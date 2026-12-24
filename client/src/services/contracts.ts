@@ -16,9 +16,6 @@ import type {
   MyAssignmentView,
   NotificationItem,
   Participant,
-  PaymentRecord,
-  PaymentSummary,
-  SubmitPaymentInput,
   UpdateGroupInput,
   UpdateParticipantInput,
   UpsertGiftPreferencesInput,
@@ -114,16 +111,4 @@ export interface ChatServiceContract {
   getChatThreadsForUser(user: User, groupId?: string): AnonymousChatThread[];
   sendMessage(user: User, threadId: string, body: string): ChatMessage;
   markThreadRead(user: User, threadId: string): void;
-}
-
-export interface PaymentServiceContract {
-  getPaymentsForGroup(group: Group, participants: Participant[]): PaymentRecord[];
-  getMyPayment(group: Group, participants: Participant[], user: User): PaymentRecord | null;
-  submitPayment(
-    actor: User,
-    group: Group,
-    participants: Participant[],
-    input: SubmitPaymentInput
-  ): PaymentRecord;
-  getPaymentSummary(records: PaymentRecord[]): PaymentSummary;
 }

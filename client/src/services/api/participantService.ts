@@ -27,7 +27,6 @@ interface BackendParticipant {
   phone: string | null;
   gender: string;
   registrationStatus: string;
-  paymentStatus: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -38,16 +37,6 @@ function mapRegStatus(s: string): Participant["registrationStatus"] {
     REGISTERED: "registered",
     CONFIRMED: "registered",
     WITHDRAWN: "left",
-  };
-  return m[s] ?? "pending";
-}
-
-function mapPayStatus(s: string): Participant["paymentStatus"] {
-  const m: Record<string, Participant["paymentStatus"]> = {
-    UNPAID: "pending",
-    PENDING: "pending",
-    PAID: "paid",
-    REJECTED: "pending",
   };
   return m[s] ?? "pending";
 }
@@ -75,7 +64,6 @@ function toClientParticipant(bp: BackendParticipant): Participant {
     role: "participant",
     userId: bp.userId,
     registrationStatus: mapRegStatus(bp.registrationStatus),
-    paymentStatus: mapPayStatus(bp.paymentStatus),
     joinedAt: bp.createdAt,
   };
 }
@@ -96,7 +84,6 @@ function mapGenderToBackend(g: Participant["gender"] | undefined): string {
 export interface ParticipantListQuery {
   search?: string;
   registrationStatus?: string;
-  paymentStatus?: string;
   gender?: string;
   sortBy?: string;
   order?: "asc" | "desc";
@@ -111,7 +98,6 @@ export async function getParticipants(
   const params = new URLSearchParams();
   if (query?.search) params.set("search", query.search);
   if (query?.registrationStatus) params.set("registrationStatus", query.registrationStatus);
-  if (query?.paymentStatus) params.set("paymentStatus", query.paymentStatus);
   if (query?.gender) params.set("gender", query.gender);
   if (query?.sortBy) params.set("sortBy", query.sortBy);
   if (query?.order) params.set("order", query.order);
@@ -172,15 +158,6 @@ export async function updateParticipant(
       admin: "CONFIRMED",
     };
     body.registrationStatus = m[input.registrationStatus] ?? "PENDING";
-  }
-  if (input.paymentStatus !== undefined) {
-    const m: Record<string, string> = {
-      pending: "PENDING",
-      paid: "PAID",
-      not_required: "UNPAID",
-      waived: "UNPAID",
-    };
-    body.paymentStatus = m[input.paymentStatus] ?? "UNPAID";
   }
 
   const data = await apiClient.requestData<BackendParticipant>(

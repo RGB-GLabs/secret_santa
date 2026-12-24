@@ -16,7 +16,6 @@ export const readinessQuerySchema = z
   .object({
     maximizeCrossGender: optionalBooleanQuerySchema,
     allowSameGenderFallback: optionalBooleanQuerySchema,
-    requirePaidIfEnabled: optionalBooleanQuerySchema,
   })
   .strict();
 
@@ -24,7 +23,6 @@ export const executeDrawBodySchema = z
   .object({
     maximizeCrossGender: z.boolean().optional(),
     allowSameGenderFallback: z.boolean().optional(),
-    requirePaidIfEnabled: z.boolean().optional(),
     revealAt: z
       .string()
       .datetime({ message: "revealAt must be a valid ISO-8601 datetime" })

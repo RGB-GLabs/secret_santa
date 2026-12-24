@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, UsersRound, Wallet } from "lucide-react";
+import { RefreshCw, UsersRound } from "lucide-react";
 import { fetchAdminOverview, type AdminOverview } from "@/lib/api";
 
 export default function GroupsMonitorPage() {
@@ -72,7 +72,6 @@ export default function GroupsMonitorPage() {
                       <th className="px-5 py-3">Group</th>
                       <th className="px-5 py-3">Status</th>
                       <th className="px-5 py-3">Participants</th>
-                      <th className="px-5 py-3">Fee</th>
                       <th className="px-5 py-3">Draw</th>
                     </tr>
                   </thead>
@@ -80,7 +79,7 @@ export default function GroupsMonitorPage() {
                     {overview.recentGroups.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={5}
+                          colSpan={4}
                           className="px-5 py-8 text-center text-sm text-charcoal-soft"
                         >
                           No groups created yet.
@@ -103,11 +102,6 @@ export default function GroupsMonitorPage() {
                           <td className="px-5 py-3.5 font-medium">
                             {g.participantCount}
                           </td>
-                          <td className="px-5 py-3.5 text-xs font-semibold">
-                            {g.participationFee > 0
-                              ? `${g.participationFee} ${g.currency}`
-                              : "Free"}
-                          </td>
                           <td className="px-5 py-3.5">
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -118,62 +112,6 @@ export default function GroupsMonitorPage() {
                             >
                               {g.drawCompleted ? "Completed" : "Pending"}
                             </span>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-charcoal">
-              <Wallet size={18} className="text-forest" />
-              Recent Group Participation Payments (
-              {overview.groupPayments.total} total ·{" "}
-              {overview.groupPayments.collectedEtb} ETB verified)
-            </h2>
-            <div className="overflow-hidden rounded-2xl border border-beige-dark/70 bg-white/85 shadow-soft">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] text-left text-sm">
-                  <thead className="border-b border-beige-dark/60 bg-cream/70 text-xs uppercase tracking-wider text-charcoal-soft">
-                    <tr>
-                      <th className="px-5 py-3">Group</th>
-                      <th className="px-5 py-3">Participant</th>
-                      <th className="px-5 py-3">Amount</th>
-                      <th className="px-5 py-3">TXN Reference</th>
-                      <th className="px-5 py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-beige-dark/40">
-                    {overview.recentGroupPayments.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="px-5 py-8 text-center text-sm text-charcoal-soft"
-                        >
-                          No group participation payment records yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      overview.recentGroupPayments.map((p) => (
-                        <tr key={p.id} className="hover:bg-cream/50">
-                          <td className="px-5 py-3.5 font-medium text-charcoal">
-                            {p.groupName}
-                          </td>
-                          <td className="px-5 py-3.5 text-charcoal-soft">
-                            {p.participantName}
-                          </td>
-                          <td className="px-5 py-3.5 font-semibold">
-                            {p.amount} {p.currency}
-                          </td>
-                          <td className="px-5 py-3.5 font-mono text-xs text-charcoal">
-                            {p.transactionReference ?? "—"}
-                          </td>
-                          <td className="px-5 py-3.5 text-xs font-semibold">
-                            {p.status}
                           </td>
                         </tr>
                       ))

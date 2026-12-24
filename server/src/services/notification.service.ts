@@ -264,43 +264,6 @@ export class NotificationService {
       { sendEmail: Boolean(params.recipientEmail), recipientEmail: params.recipientEmail },
     );
   }
-
-  async notifyPaymentStatus(params: {
-    userId: string;
-    recipientEmail?: string;
-    groupId: string;
-    groupName: string;
-    status: "SUBMITTED" | "VERIFIED" | "REJECTED";
-    reason?: string;
-  }): Promise<NotificationRecord> {
-    const typeMap = {
-      SUBMITTED: "PAYMENT_SUBMITTED",
-      VERIFIED: "PAYMENT_VERIFIED",
-      REJECTED: "PAYMENT_REJECTED",
-    } as const;
-    const titleMap = {
-      SUBMITTED: `Payment submitted for ${params.groupName}`,
-      VERIFIED: `Payment verified for ${params.groupName}`,
-      REJECTED: `Payment needs attention in ${params.groupName}`,
-    };
-    const msgMap = {
-      SUBMITTED: `A participation payment was submitted in "${params.groupName}" and is being verified automatically.`,
-      VERIFIED: `Your participation fee for "${params.groupName}" has been verified.`,
-      REJECTED: `Your payment in "${params.groupName}" was rejected: ${params.reason ?? "Please resubmit."}`,
-    };
-
-    return this.createNotification(
-      {
-        userId: params.userId,
-        groupId: params.groupId,
-        type: typeMap[params.status],
-        title: titleMap[params.status],
-        message: msgMap[params.status],
-        actionUrl: `/groups/${params.groupId}/payments`,
-      },
-      { sendEmail: Boolean(params.recipientEmail), recipientEmail: params.recipientEmail },
-    );
-  }
 }
 
 function toNotificationRecord(row: PrismaNotification): NotificationRecord {

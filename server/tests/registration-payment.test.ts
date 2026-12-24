@@ -608,36 +608,6 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
         transactionId: "tburl998877",
       });
       expect(reuse.status).toBe(409);
-
-      // Cross-table reuse: a TXN ID already used in a group Payment is also blocked for registration
-      mockStore.instance!.tables.payments.set("grp-pay-reuse", {
-        id: "grp-pay-reuse",
-        groupId: "cccccccc-0000-4000-8000-000000000001",
-        participantId: "dddddddd-0000-4000-8000-000000000001",
-        userId: null,
-        amount: 50,
-        currency: "ETB",
-        provider: "telebirr",
-        status: "VERIFIED",
-        transactionReference: "TBGRPREUSE01",
-        receiptUrl: null,
-        receiptFileName: null,
-        receiptMimeType: null,
-        receiptSizeBytes: null,
-        submittedAt: new Date(),
-        verifiedByUserId: null,
-        verifiedAt: new Date(),
-        rejectedAt: null,
-        rejectionReason: null,
-        verificationNotes: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      const crossTable = await request(app).post("/api/v1/payments/registration/submit").send({
-        statusToken: reg2.body.data.payment.statusToken,
-        transactionId: "TBGRPREUSE01",
-      });
-      expect(crossTable.status).toBe(409);
     });
   });
 

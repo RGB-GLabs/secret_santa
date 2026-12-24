@@ -163,9 +163,9 @@ export default function OverviewPage() {
               tone="beige"
             />
             <KpiCard
-              label="Groups & Group Fees"
+              label="Groups & Draws"
               value={`${overview.groups.total} groups`}
-              sub={`${overview.groupPayments.collectedEtb} ETB verified (${overview.groups.completedDraws} draws)`}
+              sub={`${overview.groups.totalParticipants} participants · ${overview.groups.completedDraws} draws`}
               icon={<Wallet size={18} />}
               tone="beige"
             />

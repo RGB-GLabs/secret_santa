@@ -75,7 +75,6 @@ describe("Unit — Phase 3 Zod validators", () => {
       name: "  Office Exchange  ",
       currency: "etb",
       budget: 500,
-      participationFee: 0,
       registrationDeadline: new Date(now + 3 * 86400000).toISOString(),
       drawDate: new Date(now + 7 * 86400000).toISOString(),
       revealDate: new Date(now + 14 * 86400000).toISOString(),
@@ -110,7 +109,7 @@ describe("Unit — Phase 3 Zod validators", () => {
   });
 
   it("rejects invalid status values in updateParticipantSchema", () => {
-    const res = updateParticipantSchema.safeParse({ paymentStatus: "FREE" });
+    const res = updateParticipantSchema.safeParse({ registrationStatus: "FREE" });
     expect(res.success).toBe(false);
   });
 
@@ -297,7 +296,6 @@ describe("Integration & API — Complete Phase 3 lifecycle", () => {
         name: "Addis Secret Santa",
         visibility: "PRIVATE",
         budget: 1000,
-        participationFee: 100,
       });
     expect(createRes.status).toBe(201);
     const groupId = createRes.body.data.id as string;

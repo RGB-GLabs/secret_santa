@@ -597,17 +597,11 @@ export async function submitRegistrationTransactionId(
   const normalizedTxnId = normalizeTelebirrReference(input.transactionId);
   const paymentMethod: PaymentMethod = "telebirr";
 
-  const [duplicateRegTxn, duplicateGroupTxn] = await Promise.all([
-    prisma.registrationPayment.findUnique({
-      where: { transactionId: normalizedTxnId },
-      select: { id: true },
-    }),
-    prisma.payment.findUnique({
-      where: { transactionReference: normalizedTxnId },
-      select: { id: true },
-    }),
-  ]);
-  if ((duplicateRegTxn && duplicateRegTxn.id !== payment.id) || duplicateGroupTxn) {
+  const duplicateRegTxn = await prisma.registrationPayment.findUnique({
+    where: { transactionId: normalizedTxnId },
+    select: { id: true },
+  });
+  if (duplicateRegTxn && duplicateRegTxn.id !== payment.id) {
     throw new AppError(
       "This Telebirr transaction ID has already been submitted for another payment",
       409,
@@ -662,17 +656,11 @@ export async function submitRegistrationTransactionId(
     );
     for (const candidate of canonicalCandidates) {
       if (candidate === normalizedTxnId) continue;
-      const [otherReg, otherGroup] = await Promise.all([
-        prisma.registrationPayment.findUnique({
-          where: { transactionId: candidate },
-          select: { id: true },
-        }),
-        prisma.payment.findUnique({
-          where: { transactionReference: candidate },
-          select: { id: true },
-        }),
-      ]);
-      if ((otherReg && otherReg.id !== payment.id) || otherGroup) {
+      const otherReg = await prisma.registrationPayment.findUnique({
+        where: { transactionId: candidate },
+        select: { id: true },
+      });
+      if (otherReg && otherReg.id !== payment.id) {
         await prisma.registrationPayment.update({
           where: { id: payment.id },
           data: {
@@ -828,46 +816,20 @@ export interface AdminPlatformOverview {
     totalParticipants: number;
     completedDraws: number;
   };
-  groupPayments: {
-    total: number;
-    unpaid: number;
-    pendingVerification: number;
-    verified: number;
-    rejected: number;
-    collectedEtb: number;
-  };
   recentGroups: Array<{
     id: string;
     name: string;
     status: string;
     visibility: string;
-    participationFee: number;
     currency: string;
     participantCount: number;
     drawCompleted: boolean;
     createdAt: string;
   }>;
-  recentGroupPayments: Array<{
-    id: string;
-    groupId: string;
-    groupName: string;
-    participantId: string;
-    participantName: string;
-    amount: number;
-    currency: string;
-    provider: string;
-    status: string;
-    transactionReference: string | null;
-    submittedAt: string | null;
-    verifiedAt: string | null;
-    rejectedAt: string | null;
-    rejectionReason: string | null;
-    updatedAt: string;
-  }>;
 }
 
 export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview> {
-  const [users, regPayments, groups, participants, draws, groupPayments] = await Promise.all([
+  const [users, regPayments, groups, participants, draws] = await Promise.all([
     prisma.user.findMany({
       select: {
         id: true,
@@ -890,13 +852,8 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
       },
     }),
     prisma.draw.findMany({}),
-    prisma.payment.findMany({
-      orderBy: { updatedAt: "desc" },
-    }),
   ]);
 
-  const groupMap = new Map(groups.map((g) => [g.id, g]));
-  const participantMap = new Map(participants.map((p) => [p.id, p]));
   const drawGroupSet = new Set(draws.map((d) => d.groupId));
   const participantCountByGroup = new Map<string, number>();
 
@@ -916,17 +873,6 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
       .reduce((sum, p) => sum + p.amount, 0),
   };
 
-  const grpPayStats = {
-    total: groupPayments.length,
-    unpaid: groupPayments.filter((p) => p.status === "UNPAID").length,
-    pendingVerification: groupPayments.filter((p) => p.status === "PENDING_VERIFICATION").length,
-    verified: groupPayments.filter((p) => p.status === "VERIFIED").length,
-    rejected: groupPayments.filter((p) => p.status === "REJECTED").length,
-    collectedEtb: groupPayments
-      .filter((p) => p.status === "VERIFIED")
-      .reduce((sum, p) => sum + p.amount, 0),
-  };
-
   const recentGroups = [...groups]
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 15)
@@ -935,34 +881,11 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
       name: g.name,
       status: g.status,
       visibility: g.visibility,
-      participationFee: g.participationFee ? Number(g.participationFee) : 0,
       currency: g.currency,
       participantCount: participantCountByGroup.get(g.id) ?? 0,
       drawCompleted: drawGroupSet.has(g.id),
       createdAt: g.createdAt.toISOString(),
     }));
-
-  const recentGroupPayments = groupPayments.slice(0, 25).map((p) => {
-    const grp = groupMap.get(p.groupId);
-    const part = participantMap.get(p.participantId);
-    return {
-      id: p.id,
-      groupId: p.groupId,
-      groupName: grp?.name ?? "Group",
-      participantId: p.participantId,
-      participantName: part ? `${part.firstName} ${part.lastName}`.trim() : "Participant",
-      amount: p.amount,
-      currency: p.currency,
-      provider: p.provider,
-      status: p.status,
-      transactionReference: p.transactionReference,
-      submittedAt: p.submittedAt ? p.submittedAt.toISOString() : null,
-      verifiedAt: p.verifiedAt ? p.verifiedAt.toISOString() : null,
-      rejectedAt: p.rejectedAt ? p.rejectedAt.toISOString() : null,
-      rejectionReason: p.rejectionReason,
-      updatedAt: p.updatedAt.toISOString(),
-    };
-  });
 
   return {
     telebirrConfig: {
@@ -986,8 +909,6 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
       totalParticipants: participants.filter((p) => p.registrationStatus !== "LEFT").length,
       completedDraws: draws.length,
     },
-    groupPayments: grpPayStats,
     recentGroups,
-    recentGroupPayments,
   };
 }

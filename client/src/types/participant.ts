@@ -26,15 +26,6 @@ export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
   left: "Left",
 };
 
-export type PaymentStatus = "not_required" | "pending" | "paid" | "waived";
-
-export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
-  not_required: "Not required",
-  pending: "Pending",
-  paid: "Paid",
-  waived: "Waived",
-};
-
 /**
  * A participant belongs to exactly one group. Participants created by an
  * administrator through the add/bulk-import flows have no linked user
@@ -54,7 +45,6 @@ export interface Participant {
   /** Linked user account, when the participant has signed up / joined. */
   userId: string | null;
   registrationStatus: RegistrationStatus;
-  paymentStatus: PaymentStatus;
   joinedAt: string;
 }
 

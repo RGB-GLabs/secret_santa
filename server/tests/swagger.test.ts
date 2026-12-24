@@ -10,7 +10,7 @@ describe("Swagger / OpenAPI Documentation (Keri — Phase 6)", () => {
     expect(res.body.paths["/preferences/me"]).toBeDefined();
     expect(res.body.paths["/chat/conversations"]).toBeDefined();
     expect(res.body.paths["/notifications"]).toBeDefined();
-    expect(res.body.paths["/payments/groups/{groupId}/summary"]).toBeDefined();
+    expect(res.body.paths["/payments/registration/status"]).toBeDefined();
   });
 
   it("serves HTML API documentation page at /api/v1/docs", async () => {

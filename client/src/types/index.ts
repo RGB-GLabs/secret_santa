@@ -4,7 +4,6 @@ export type {
   Group,
   GroupStatus,
   GroupVisibility,
-  PaymentProvider,
   UpdateGroupInput,
 } from "./group";
 export type {
@@ -13,7 +12,6 @@ export type {
   ImportRow,
   ImportSummary,
   Participant,
-  PaymentStatus,
   RegistrationStatus,
   UpdateParticipantInput,
 } from "./participant";
@@ -36,10 +34,4 @@ export type {
 export type { CreateNotificationInput, NotificationItem, NotificationType } from "./notification";
 export type { GiftPreferences, UpsertGiftPreferencesInput } from "./preferences";
 export type { AnonymousChatThread, ChatMessage, ChatViewerRole } from "./message";
-export type {
-  PaymentMethod,
-  PaymentRecord,
-  PaymentSummary,
-  PaymentVerificationStatus,
-  SubmitPaymentInput,
-} from "./payment";
+export type { PaymentMethod } from "./payment";

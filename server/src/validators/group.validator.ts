@@ -7,8 +7,6 @@ const isoDateString = z.string().datetime({ message: "Must be a valid ISO 8601 d
 
 const optionalIsoDate = isoDateString.optional();
 
-export const groupPaymentProviderEnum = z.enum(["telebirr"]);
-
 // ── Group validators ──────────────────────────────────────────────────────────
 
 export const createGroupSchema = z
@@ -25,8 +23,6 @@ export const createGroupSchema = z
       .optional(),
     visibility: z.enum([GroupVisibility.PUBLIC, GroupVisibility.PRIVATE]).optional(),
     budget: z.number().positive("Budget must be positive").optional(),
-    participationFee: z.number().nonnegative("Participation fee cannot be negative").optional(),
-    paymentProvider: groupPaymentProviderEnum.nullable().optional(),
     currency: z
       .string()
       .trim()
@@ -74,8 +70,6 @@ export const updateGroupSchema = z
       .optional(),
     visibility: z.enum([GroupVisibility.PUBLIC, GroupVisibility.PRIVATE]).optional(),
     budget: z.number().positive().optional(),
-    participationFee: z.number().nonnegative().optional(),
-    paymentProvider: groupPaymentProviderEnum.nullable().optional(),
     currency: z.string().trim().length(3).toUpperCase().optional(),
     registrationDeadline: optionalIsoDate,
     drawDate: optionalIsoDate,
@@ -122,13 +116,11 @@ export const updateParticipantSchema = z.object({
   phone: z.string().trim().max(30).optional(),
   gender: z.enum(["MALE", "FEMALE", "NON_BINARY", "UNDISCLOSED"]).optional(),
   registrationStatus: z.enum(["PENDING", "REGISTERED", "CONFIRMED", "WITHDRAWN"]).optional(),
-  paymentStatus: z.enum(["UNPAID", "PENDING", "PAID", "REJECTED"]).optional(),
 });
 
 export const participantListQuerySchema = z.object({
   search: z.string().trim().optional(),
   registrationStatus: z.enum(["PENDING", "REGISTERED", "CONFIRMED", "WITHDRAWN"]).optional(),
-  paymentStatus: z.enum(["UNPAID", "PENDING", "PAID", "REJECTED"]).optional(),
   gender: z.enum(["MALE", "FEMALE", "NON_BINARY", "UNDISCLOSED"]).optional(),
   sortBy: z.enum(["firstName", "lastName", "email", "createdAt"]).optional(),
   order: z.enum(["asc", "desc"]).optional(),

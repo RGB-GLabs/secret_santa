@@ -219,7 +219,6 @@ export function createGroup(user: User, input: CreateGroupInput): Group {
     role: "admin",
     userId: user.id,
     registrationStatus: "admin",
-    paymentStatus: group.paymentRequired ? "waived" : "not_required",
     joinedAt: now,
   });
   writeCollection(PARTICIPANTS_KEY, participants);
@@ -252,24 +251,6 @@ export function updateGroup(
   };
   groups[index] = updated;
   saveGroups(groups);
-
-  // Payment toggle rippled to participants that don't have a decided status.
-  if (input.paymentRequired === false) {
-    const participants = loadParticipants();
-    let changed = false;
-    for (const p of participants) {
-      if (p.groupId === groupId && p.registrationStatus !== "left" && p.paymentStatus !== "not_required") {
-        if (p.registrationStatus === "admin" || p.registrationStatus === "registered") {
-          p.paymentStatus = "not_required";
-          changed = true;
-        } else if (p.paymentStatus === "pending") {
-          p.paymentStatus = "not_required";
-          changed = true;
-        }
-      }
-    }
-    if (changed) writeCollection(PARTICIPANTS_KEY, participants);
-  }
 
   logActivity({
     groupId,

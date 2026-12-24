@@ -7,14 +7,12 @@ import {
   MessageCircle,
   Settings,
   Shuffle,
-  Wallet,
 } from "lucide-react";
 
 const TABS = [
   { segment: "", label: "Overview", icon: CalendarClock, end: true },
   { segment: "participants", label: "Participants", icon: ListChecks },
   { segment: "invitations", label: "Invitations", icon: MailOpen },
-  { segment: "payments", label: "Payments", icon: Wallet },
   { segment: "draw", label: "Draw", icon: Shuffle },
   { segment: "assignment", label: "Assignment", icon: Gift },
   { segment: "chat", label: "Chat", icon: MessageCircle },

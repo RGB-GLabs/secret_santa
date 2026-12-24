@@ -7,8 +7,6 @@ export type GroupStatus =
 
 export type GroupVisibility = "invitation_only" | "public";
 
-export type PaymentProvider = "telebirr" | "Payo";
-
 export interface Group {
   id: string;
   name: string;
@@ -22,10 +20,6 @@ export interface Group {
   registrationDeadline: string; // ISO
   drawDate: string; // ISO
   exchangeDate: string; // ISO
-  paymentRequired: boolean;
-  /** Participation fee in the group currency. Applies when paymentRequired. */
-  participationFee: number;
-  paymentProvider: PaymentProvider | null;
   visibility: GroupVisibility;
   /** User id of the group administrator (group owner). */
   ownerId: string;
@@ -45,9 +39,6 @@ export interface CreateGroupInput {
   registrationDeadline: string;
   drawDate: string;
   exchangeDate: string;
-  paymentRequired: boolean;
-  participationFee: number;
-  paymentProvider: PaymentProvider | null;
   visibility: GroupVisibility;
   status: GroupStatus;
 }
