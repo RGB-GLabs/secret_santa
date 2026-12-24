@@ -125,16 +125,19 @@ export const participantService = {
     body: UpdateParticipantBody,
   ): Promise<ParticipantResponse> {
     await assertGroupExists(groupId);
-    const membership = await assertMembership(groupId, userId);
+    await assertMembership(groupId, userId);
 
     const participant = await db.participant.findUnique({ where: { id: participantId } });
     if (!participant || participant.groupId !== groupId) {
       throw new AppError("Participant not found", 404);
     }
 
-    // Only admins can change payment status
-    if (body.paymentStatus !== undefined && membership.role !== MemberRole.ADMIN) {
-      throw new AppError("Only group admins can update payment status", 403);
+    // Payment status is driven exclusively by Verify.ET verification results.
+    if (body.paymentStatus !== undefined) {
+      throw new AppError(
+        "Payment status is updated automatically by Verify.ET payment verification",
+        403,
+      );
     }
 
     // If email is changing, check uniqueness
@@ -162,7 +165,6 @@ export const participantService = {
         ...(body.registrationStatus !== undefined && {
           registrationStatus: body.registrationStatus,
         }),
-        ...(body.paymentStatus !== undefined && { paymentStatus: body.paymentStatus }),
       },
     });
 

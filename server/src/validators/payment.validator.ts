@@ -1,12 +1,7 @@
 import { z } from "zod";
 import { env } from "../config/env.js";
 
-export const paymentStatusEnum = z.enum([
-  "UNPAID",
-  "PENDING_VERIFICATION",
-  "VERIFIED",
-  "REJECTED",
-]);
+export const paymentStatusEnum = z.enum(["UNPAID", "PENDING_VERIFICATION", "VERIFIED", "REJECTED"]);
 
 export const registrationPaymentStatusEnum = z.enum([
   "PENDING",
@@ -22,6 +17,8 @@ export const ALLOWED_RECEIPT_MIME_TYPES = [
   "application/pdf",
 ] as const;
 
+export const paymentMethodEnum = z.enum(["telebirr", "cbe"]);
+
 export const telebirrTransactionIdSchema = z
   .string({ error: "Telebirr transaction ID is required" })
   .trim()
@@ -32,6 +29,13 @@ export const telebirrTransactionIdSchema = z
     "Telebirr transaction ID may only contain letters, numbers, hyphens, and underscores",
   )
   .transform((v) => v.toUpperCase());
+
+export const paymentReferenceSchema = z
+  .string({ error: "Payment reference is required" })
+  .trim()
+  .min(5, "Payment reference must be at least 5 characters")
+  .max(255, "Payment reference must not exceed 255 characters")
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/?=&%-]*$/, "Payment reference contains unsupported characters");
 
 export const groupIdParamsSchema = z.object({
   groupId: z.string().trim().min(1, "groupId is required"),
@@ -47,11 +51,12 @@ export const createPaymentRecordSchema = z.object({
   userId: z.string().trim().min(1).nullable().optional(),
   amount: z.coerce.number().int().positive("Amount must be greater than 0"),
   currency: z.string().trim().min(3).max(5).default("ETB"),
-  provider: z.string().trim().min(1).default("telebirr"),
+  provider: paymentMethodEnum.default("telebirr"),
 });
 
 export const submitPaymentSchema = z.object({
-  transactionReference: telebirrTransactionIdSchema,
+  transactionReference: paymentReferenceSchema,
+  paymentMethod: paymentMethodEnum.optional(),
   receiptUrl: z.string().trim().min(1).max(2_000_000).nullable().optional(),
   receiptFileName: z.string().trim().min(1).max(255).nullable().optional(),
   receiptMimeType: z
@@ -72,14 +77,6 @@ export const submitPaymentSchema = z.object({
     .optional(),
 });
 
-export const rejectPaymentSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(3, "Rejection reason must be at least 3 characters")
-    .max(500),
-});
-
 export const listPaymentsQuerySchema = z.object({
   status: paymentStatusEnum.optional(),
 });
@@ -97,10 +94,7 @@ const credentialsSchema = {
     .toLowerCase()
     .email("Please provide a valid email address")
     .max(255),
-  password: z
-    .string({ error: "Password is required" })
-    .min(1, "Password is required")
-    .max(128),
+  password: z.string({ error: "Password is required" }).min(1, "Password is required").max(128),
 };
 
 export const resumeRegistrationPaymentSchema = z.union([
@@ -116,18 +110,21 @@ export const submitRegistrationTransactionSchema = z.union([
   z
     .object({
       statusToken: registrationStatusTokenSchema,
-      transactionId: telebirrTransactionIdSchema,
+      transactionId: paymentReferenceSchema,
+      paymentMethod: paymentMethodEnum.optional(),
     })
     .strict(),
   z
     .object({
       ...credentialsSchema,
-      transactionId: telebirrTransactionIdSchema,
+      transactionId: paymentReferenceSchema,
+      paymentMethod: paymentMethodEnum.optional(),
     })
     .strict(),
   z
     .object({
-      transactionId: telebirrTransactionIdSchema,
+      transactionId: paymentReferenceSchema,
+      paymentMethod: paymentMethodEnum.optional(),
     })
     .strict(),
 ]);
@@ -155,43 +152,15 @@ export const adminListRegistrationPaymentsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-export const adminApproveRegistrationPaymentSchema = z
-  .object({
-    verificationNotes: z.string().trim().max(500).optional(),
-  })
-  .strict()
-  .default({});
-
-export const adminRejectRegistrationPaymentSchema = z
-  .object({
-    reason: z
-      .string({ error: "Rejection reason is required" })
-      .trim()
-      .min(3, "Rejection reason must be at least 3 characters")
-      .max(500),
-    verificationNotes: z.string().trim().max(500).optional(),
-  })
-  .strict();
-
 export type PaymentVerificationStatus = z.infer<typeof paymentStatusEnum>;
-export type RegistrationPaymentStatusValue = z.infer<
-  typeof registrationPaymentStatusEnum
->;
+export type PaymentMethod = z.infer<typeof paymentMethodEnum>;
+export type RegistrationPaymentStatusValue = z.infer<typeof registrationPaymentStatusEnum>;
 export type CreatePaymentRecordInput = z.infer<typeof createPaymentRecordSchema>;
 export type SubmitPaymentInput = z.infer<typeof submitPaymentSchema>;
-export type RejectPaymentInput = z.infer<typeof rejectPaymentSchema>;
-export type ResumeRegistrationPaymentInput = z.infer<
-  typeof resumeRegistrationPaymentSchema
->;
+export type ResumeRegistrationPaymentInput = z.infer<typeof resumeRegistrationPaymentSchema>;
 export type SubmitRegistrationTransactionInput = z.infer<
   typeof submitRegistrationTransactionSchema
 >;
 export type AdminListRegistrationPaymentsQuery = z.infer<
   typeof adminListRegistrationPaymentsQuerySchema
->;
-export type AdminApproveRegistrationPaymentInput = z.infer<
-  typeof adminApproveRegistrationPaymentSchema
->;
-export type AdminRejectRegistrationPaymentInput = z.infer<
-  typeof adminRejectRegistrationPaymentSchema
 >;

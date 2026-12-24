@@ -6,12 +6,7 @@ import {
   USE_MOCK_SERVICES,
 } from "@/services/api/apiClient";
 import * as mockAuthService from "@/services/mock/authService";
-import type {
-  LoginInput,
-  RegisterInput,
-  UpdateProfileInput,
-  User,
-} from "@/types/user";
+import type { LoginInput, RegisterInput, UpdateProfileInput, User } from "@/types/user";
 
 export interface BackendPublicUser {
   id: string;
@@ -24,10 +19,8 @@ export interface BackendPublicUser {
   createdAt: string;
 }
 
-import type {
-  RegistrationPaymentView,
-  TelebirrPaymentInstructions,
-} from "@/services/api/paymentService";
+import type { PaymentInstructions, RegistrationPaymentView } from "@/services/api/paymentService";
+import type { PaymentMethod } from "@/types";
 import {
   clearPendingRegistrationSession,
   savePendingRegistrationSession,
@@ -39,7 +32,8 @@ export interface RegisterResponse {
   requiresVerification: boolean;
   paymentMessage?: string;
   payment?: RegistrationPaymentView;
-  paymentInstructions?: TelebirrPaymentInstructions;
+  paymentInstructions?: PaymentInstructions;
+  paymentOptions?: Record<PaymentMethod, PaymentInstructions>;
 }
 
 export function mapBackendUser(backend: BackendPublicUser): User {
@@ -54,7 +48,10 @@ export function mapBackendUser(backend: BackendPublicUser): User {
   };
 }
 
-function splitFullName(fullName: string): { firstName: string; lastName: string } {
+function splitFullName(fullName: string): {
+  firstName: string;
+  lastName: string;
+} {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   const firstName = parts[0] ?? "User";
   const lastName = parts.slice(1).join(" ") || firstName;
@@ -85,7 +82,8 @@ export async function register(input: RegisterInput): Promise<RegisterResponse> 
     user: BackendPublicUser;
     registrationStatus?: "ACTIVE" | "PENDING_PAYMENT";
     payment?: RegistrationPaymentView;
-    paymentInstructions?: TelebirrPaymentInstructions;
+    paymentInstructions?: PaymentInstructions;
+    paymentOptions?: Record<PaymentMethod, PaymentInstructions>;
   }>("/auth/register", {
     method: "POST",
     body: {
@@ -106,6 +104,7 @@ export async function register(input: RegisterInput): Promise<RegisterResponse> 
       statusToken: data.payment.statusToken,
       payment: data.payment,
       instructions: data.paymentInstructions ?? null,
+      paymentOptions: data.paymentOptions ?? null,
     });
   } else {
     clearPendingRegistrationSession();
@@ -117,6 +116,7 @@ export async function register(input: RegisterInput): Promise<RegisterResponse> 
     requiresVerification: true,
     payment: data.payment,
     paymentInstructions: data.paymentInstructions,
+    paymentOptions: data.paymentOptions,
   };
 }
 
@@ -148,9 +148,7 @@ export async function restoreSession(): Promise<User | null> {
 
   if (getAccessToken()) {
     try {
-      const data = await apiClient.requestData<{ user: BackendPublicUser }>(
-        "/users/me"
-      );
+      const data = await apiClient.requestData<{ user: BackendPublicUser }>("/users/me");
       return mapBackendUser(data.user);
     } catch {
       setAccessToken(null);
@@ -216,11 +214,7 @@ export async function verifyEmail(token: string, userId?: string): Promise<void>
     return;
   }
 
-  await apiClient.post(
-    "/auth/verify-email",
-    { token: token.trim() },
-    { skipAuthRefresh: true }
-  );
+  await apiClient.post("/auth/verify-email", { token: token.trim() }, { skipAuthRefresh: true });
 }
 
 export async function resendVerification(email?: string): Promise<void> {
@@ -246,17 +240,10 @@ export async function forgotPassword(email: string): Promise<void> {
     return;
   }
 
-  await apiClient.post(
-    "/auth/forgot-password",
-    { email: email.trim() },
-    { skipAuthRefresh: true }
-  );
+  await apiClient.post("/auth/forgot-password", { email: email.trim() }, { skipAuthRefresh: true });
 }
 
-export async function resetPassword(
-  token: string,
-  newPassword: string
-): Promise<void> {
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
   if (USE_MOCK_SERVICES) {
     await mockAuthService.resetPassword(token, newPassword);
     return;
@@ -276,16 +263,11 @@ export async function getCurrentUser(): Promise<User | null> {
   if (!getAccessToken()) {
     return restoreSession();
   }
-  const data = await apiClient.requestData<{ user: BackendPublicUser }>(
-    "/users/me"
-  );
+  const data = await apiClient.requestData<{ user: BackendPublicUser }>("/users/me");
   return mapBackendUser(data.user);
 }
 
-export async function updateProfile(
-  userId: string,
-  input: UpdateProfileInput
-): Promise<User> {
+export async function updateProfile(userId: string, input: UpdateProfileInput): Promise<User> {
   if (USE_MOCK_SERVICES) {
     return mockAuthService.updateProfile(userId, input);
   }
@@ -324,13 +306,10 @@ export async function updateProfile(
     return current;
   }
 
-  const data = await apiClient.requestData<{ user: BackendPublicUser }>(
-    "/users/me",
-    {
-      method: "PATCH",
-      body: payload,
-    }
-  );
+  const data = await apiClient.requestData<{ user: BackendPublicUser }>("/users/me", {
+    method: "PATCH",
+    body: payload,
+  });
   return mapBackendUser(data.user);
 }
 

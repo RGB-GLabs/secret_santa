@@ -1,16 +1,28 @@
 import crypto from "node:crypto";
 import { prisma } from "../config/database.js";
-import {
-  Prisma,
-  type Payment as PrismaPayment,
-} from "../generated/prisma/client.js";
+import { env } from "../config/env.js";
+import { Prisma, type Payment as PrismaPayment } from "../generated/prisma/client.js";
 import { AppError } from "../utils/app-error.js";
 import type {
   CreatePaymentRecordInput,
+  PaymentMethod,
   PaymentVerificationStatus,
   SubmitPaymentInput,
 } from "../validators/payment.validator.js";
 import { notificationService } from "./notification.service.js";
+import { verifyEtService } from "./verify-et.service.js";
+
+function buildVerifyEtNote(requestId?: string): string {
+  return requestId ? `Verified via Verify.ET (requestId: ${requestId})` : "Verified via Verify.ET";
+}
+
+function normalizePaymentMethod(value: string | null | undefined): PaymentMethod {
+  return value === "cbe" ? "cbe" : "telebirr";
+}
+
+function getSettlementAccount(method: PaymentMethod): string {
+  return method === "cbe" ? env.CBE_ACCOUNT_NUMBER : env.TELEBIRR_ACCOUNT_NUMBER;
+}
 
 export interface PaymentRecord {
   id: string;
@@ -31,6 +43,7 @@ export interface PaymentRecord {
   verifiedAt: string | null;
   rejectedAt: string | null;
   rejectionReason: string | null;
+  verificationNotes: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -52,31 +65,18 @@ export interface GroupPaymentContext {
   ownerUserId: string;
   adminUserIds?: string[];
   paymentRequired: boolean;
+  paymentProvider?: string | null;
 }
 
 export interface PaymentRepository {
   getGroupContext(groupId: string): Promise<GroupPaymentContext | null>;
   findById(paymentId: string): Promise<PaymentRecord | null>;
-  findByGroupAndParticipant(
-    groupId: string,
-    participantId: string,
-  ): Promise<PaymentRecord | null>;
-  findByGroupAndUser(
-    groupId: string,
-    userId: string,
-  ): Promise<PaymentRecord | null>;
-  findByTransactionReference(
-    transactionReference: string,
-  ): Promise<PaymentRecord | null>;
-  listByGroup(
-    groupId: string,
-    status?: PaymentVerificationStatus,
-  ): Promise<PaymentRecord[]>;
+  findByGroupAndParticipant(groupId: string, participantId: string): Promise<PaymentRecord | null>;
+  findByGroupAndUser(groupId: string, userId: string): Promise<PaymentRecord | null>;
+  findByTransactionReference(transactionReference: string): Promise<PaymentRecord | null>;
+  listByGroup(groupId: string, status?: PaymentVerificationStatus): Promise<PaymentRecord[]>;
   listByUser(userId: string): Promise<PaymentRecord[]>;
-  create(
-    groupId: string,
-    input: CreatePaymentRecordInput,
-  ): Promise<PaymentRecord>;
+  create(groupId: string, input: CreatePaymentRecordInput): Promise<PaymentRecord>;
   ensureRecordsForGroup?(groupId: string, onlyUserId?: string): Promise<void>;
   save(record: PaymentRecord): Promise<PaymentRecord>;
 }
@@ -113,20 +113,14 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     );
   }
 
-  async findByGroupAndUser(
-    groupId: string,
-    userId: string,
-  ): Promise<PaymentRecord | null> {
+  async findByGroupAndUser(groupId: string, userId: string): Promise<PaymentRecord | null> {
     return (
-      Array.from(this.records.values()).find(
-        (r) => r.groupId === groupId && r.userId === userId,
-      ) ?? null
+      Array.from(this.records.values()).find((r) => r.groupId === groupId && r.userId === userId) ??
+      null
     );
   }
 
-  async findByTransactionReference(
-    transactionReference: string,
-  ): Promise<PaymentRecord | null> {
+  async findByTransactionReference(transactionReference: string): Promise<PaymentRecord | null> {
     return (
       Array.from(this.records.values()).find(
         (r) => r.transactionReference === transactionReference,
@@ -134,35 +128,23 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     );
   }
 
-  async listByGroup(
-    groupId: string,
-    status?: PaymentVerificationStatus,
-  ): Promise<PaymentRecord[]> {
+  async listByGroup(groupId: string, status?: PaymentVerificationStatus): Promise<PaymentRecord[]> {
     return Array.from(this.records.values())
       .filter((r) => {
         if (r.groupId !== groupId) return false;
         if (status && r.status !== status) return false;
         return true;
       })
-      .sort(
-        (a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-      );
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }
 
   async listByUser(userId: string): Promise<PaymentRecord[]> {
     return Array.from(this.records.values())
       .filter((r) => r.userId === userId)
-      .sort(
-        (a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-      );
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }
 
-  async create(
-    groupId: string,
-    input: CreatePaymentRecordInput,
-  ): Promise<PaymentRecord> {
+  async create(groupId: string, input: CreatePaymentRecordInput): Promise<PaymentRecord> {
     const now = new Date().toISOString();
     const record: PaymentRecord = {
       id: `pay_${crypto.randomUUID()}`,
@@ -183,6 +165,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
       verifiedAt: null,
       rejectedAt: null,
       rejectionReason: null,
+      verificationNotes: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -193,7 +176,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
   async ensureRecordsForGroup(groupId: string, onlyUserId?: string): Promise<void> {
     const group = await prisma.group.findUnique({
       where: { id: groupId },
-      select: { participationFee: true, currency: true },
+      select: { participationFee: true, currency: true, paymentProvider: true },
     });
     const fee = group?.participationFee ? Number(group.participationFee) : 0;
     if (!group || !Number.isFinite(fee) || fee <= 0) {
@@ -219,7 +202,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
           userId: p.userId ?? null,
           amount: Math.round(fee),
           currency: group.currency || "ETB",
-          provider: "telebirr",
+          provider: normalizePaymentMethod(group.paymentProvider),
         });
       } catch (err) {
         // Ignore duplicate payment record conflicts from concurrent calls.
@@ -252,10 +235,7 @@ export class PaymentService {
       group.ownerUserId !== actorUserId &&
       !(group.adminUserIds?.includes(actorUserId) ?? false)
     ) {
-      throw new AppError(
-        "Only the group administrator can manage group payments",
-        403,
-      );
+      throw new AppError("Only the group administrator can manage group payments", 403);
     }
     return group;
   }
@@ -266,23 +246,14 @@ export class PaymentService {
     input: CreatePaymentRecordInput,
   ): Promise<PaymentRecord> {
     await this.requireAdminContext(actorUserId, groupId);
-    const existing = await this.repo.findByGroupAndParticipant(
-      groupId,
-      input.participantId,
-    );
+    const existing = await this.repo.findByGroupAndParticipant(groupId, input.participantId);
     if (existing) {
-      throw new AppError(
-        "Payment record already exists for this participant",
-        409,
-      );
+      throw new AppError("Payment record already exists for this participant", 409);
     }
     return this.repo.create(groupId, input);
   }
 
-  async getMyPaymentForGroup(
-    userId: string,
-    groupId: string,
-  ): Promise<PaymentRecord> {
+  async getMyPaymentForGroup(userId: string, groupId: string): Promise<PaymentRecord> {
     const group = await this.repo.getGroupContext(groupId);
     if (!group) {
       throw new AppError("Group not found", 404);
@@ -315,25 +286,21 @@ export class PaymentService {
       throw new AppError("Payment record not found", 404);
     }
     if (record.userId !== actorUserId) {
-      throw new AppError(
-        "You are not authorized to submit this payment",
-        403,
-      );
+      throw new AppError("You are not authorized to submit this payment", 403);
     }
     if (record.status === "VERIFIED") {
       throw new AppError("This payment has already been verified", 400);
     }
 
     const normalizedRef = input.transactionReference.trim().toUpperCase();
+    const paymentMethod = input.paymentMethod ?? normalizePaymentMethod(record.provider);
     const existingRef = await this.repo.findByTransactionReference(normalizedRef);
     if (existingRef && existingRef.id !== record.id) {
-      throw new AppError(
-        "This Telebirr transaction ID has already been submitted",
-        409,
-      );
+      throw new AppError("This payment reference has already been submitted", 409);
     }
 
     record.status = "PENDING_VERIFICATION";
+    record.provider = paymentMethod;
     record.transactionReference = normalizedRef;
     record.receiptUrl = input.receiptUrl ?? null;
     record.receiptFileName = input.receiptFileName ?? null;
@@ -352,6 +319,64 @@ export class PaymentService {
       status: "SUBMITTED",
     });
 
+    const verification = await verifyEtService.verifyPayment({
+      paymentMethod,
+      transactionId: normalizedRef,
+      expectedAmount: saved.amount,
+      expectedCurrency: saved.currency,
+      settlementAccount: getSettlementAccount(paymentMethod),
+      idempotencyKey: `group-payment-${saved.id}-${paymentMethod}-${normalizedRef}`,
+    });
+
+    if (verification.status === "verified") {
+      record.status = "VERIFIED";
+      record.verifiedAt = new Date().toISOString();
+      record.rejectedAt = null;
+      record.rejectionReason = null;
+      record.verificationNotes = buildVerifyEtNote(verification.requestId);
+
+      const verified = await this.repo.save(record);
+
+      if (verified.userId) {
+        await notificationService.notifyPaymentStatus({
+          userId: verified.userId,
+          groupId: group.groupId,
+          groupName: group.groupName,
+          status: "VERIFIED",
+        });
+      }
+
+      return verified;
+    }
+
+    if (verification.status === "rejected") {
+      const reason = verification.reason ?? "Verify.ET could not verify this payment";
+      record.status = "REJECTED";
+      record.rejectedAt = new Date().toISOString();
+      record.rejectionReason = reason;
+      record.verificationNotes = `Verify.ET rejected submission: ${reason}`;
+
+      const rejected = await this.repo.save(record);
+
+      if (rejected.userId) {
+        await notificationService.notifyPaymentStatus({
+          userId: rejected.userId,
+          groupId: group.groupId,
+          groupName: group.groupName,
+          status: "REJECTED",
+          reason,
+        });
+      }
+
+      return rejected;
+    }
+
+    if (env.NODE_ENV !== "test") {
+      console.warn(
+        `[Payment] Verify.ET unavailable for payment ${saved.id}: ${verification.reason ?? "unknown error"}`,
+      );
+    }
+
     return saved;
   }
 
@@ -365,18 +390,13 @@ export class PaymentService {
     return this.repo.listByGroup(groupId, status);
   }
 
-  async getGroupPaymentSummary(
-    actorUserId: string,
-    groupId: string,
-  ): Promise<GroupPaymentSummary> {
+  async getGroupPaymentSummary(actorUserId: string, groupId: string): Promise<GroupPaymentSummary> {
     await this.requireAdminContext(actorUserId, groupId);
     await this.repo.ensureRecordsForGroup?.(groupId);
     const records = await this.repo.listByGroup(groupId);
 
     const verifiedCount = records.filter((r) => r.status === "VERIFIED").length;
-    const pendingCount = records.filter(
-      (r) => r.status === "PENDING_VERIFICATION",
-    ).length;
+    const pendingCount = records.filter((r) => r.status === "PENDING_VERIFICATION").length;
     const rejectedCount = records.filter((r) => r.status === "REJECTED").length;
     const unpaidCount = records.filter((r) => r.status === "UNPAID").length;
     const expectedAmount = records.reduce((sum, r) => sum + r.amount, 0);
@@ -394,86 +414,6 @@ export class PaymentService {
       rejectedCount,
       unpaidCount,
     };
-  }
-
-  /**
-   * Manual admin approval.
-   * Enforces: unsubmitted/unpaid/rejected payments CANNOT be approved directly.
-   */
-  async approvePayment(
-    actorUserId: string,
-    groupId: string,
-    paymentId: string,
-  ): Promise<PaymentRecord> {
-    const group = await this.requireAdminContext(actorUserId, groupId);
-    const record = await this.repo.findById(paymentId);
-    if (!record || record.groupId !== groupId) {
-      throw new AppError("Payment record not found", 404);
-    }
-
-    if (record.status !== "PENDING_VERIFICATION") {
-      throw new AppError(
-        `Only payments pending verification can be approved (current status: ${record.status})`,
-        400,
-      );
-    }
-
-    record.status = "VERIFIED";
-    record.verifiedByUserId = actorUserId;
-    record.verifiedAt = new Date().toISOString();
-    record.rejectedAt = null;
-    record.rejectionReason = null;
-
-    const saved = await this.repo.save(record);
-
-    if (saved.userId) {
-      await notificationService.notifyPaymentStatus({
-        userId: saved.userId,
-        groupId: group.groupId,
-        groupName: group.groupName,
-        status: "VERIFIED",
-      });
-    }
-
-    return saved;
-  }
-
-  async rejectPayment(
-    actorUserId: string,
-    groupId: string,
-    paymentId: string,
-    reason: string,
-  ): Promise<PaymentRecord> {
-    const group = await this.requireAdminContext(actorUserId, groupId);
-    const record = await this.repo.findById(paymentId);
-    if (!record || record.groupId !== groupId) {
-      throw new AppError("Payment record not found", 404);
-    }
-
-    if (record.status !== "PENDING_VERIFICATION") {
-      throw new AppError(
-        `Only payments pending verification can be rejected (current status: ${record.status})`,
-        400,
-      );
-    }
-
-    record.status = "REJECTED";
-    record.rejectedAt = new Date().toISOString();
-    record.rejectionReason = reason.trim();
-
-    const saved = await this.repo.save(record);
-
-    if (saved.userId) {
-      await notificationService.notifyPaymentStatus({
-        userId: saved.userId,
-        groupId: group.groupId,
-        groupName: group.groupName,
-        status: "REJECTED",
-        reason: saved.rejectionReason ?? undefined,
-      });
-    }
-
-    return saved;
   }
 }
 
@@ -497,6 +437,7 @@ function toPaymentRecord(row: PrismaPayment): PaymentRecord {
     verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
     rejectedAt: row.rejectedAt ? row.rejectedAt.toISOString() : null,
     rejectionReason: row.rejectionReason,
+    verificationNotes: row.verificationNotes,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -528,17 +469,15 @@ export class PrismaPaymentRepository implements PaymentRepository {
     });
     if (!group) return null;
 
-    const adminUserIds = group.memberships
-      .filter((m) => m.role === "ADMIN")
-      .map((m) => m.userId);
+    const adminUserIds = group.memberships.filter((m) => m.role === "ADMIN").map((m) => m.userId);
 
     return {
       groupId: group.id,
       groupName: group.name,
       ownerUserId: group.createdById,
       adminUserIds,
-      paymentRequired:
-        group.participationFee !== null && Number(group.participationFee) > 0,
+      paymentRequired: group.participationFee !== null && Number(group.participationFee) > 0,
+      paymentProvider: group.paymentProvider,
     };
   }
 
@@ -557,29 +496,21 @@ export class PrismaPaymentRepository implements PaymentRepository {
     return row ? toPaymentRecord(row) : null;
   }
 
-  async findByGroupAndUser(
-    groupId: string,
-    userId: string,
-  ): Promise<PaymentRecord | null> {
+  async findByGroupAndUser(groupId: string, userId: string): Promise<PaymentRecord | null> {
     const row = await prisma.payment.findFirst({
       where: { groupId, userId },
     });
     return row ? toPaymentRecord(row) : null;
   }
 
-  async findByTransactionReference(
-    transactionReference: string,
-  ): Promise<PaymentRecord | null> {
+  async findByTransactionReference(transactionReference: string): Promise<PaymentRecord | null> {
     const row = await prisma.payment.findUnique({
       where: { transactionReference },
     });
     return row ? toPaymentRecord(row) : null;
   }
 
-  async listByGroup(
-    groupId: string,
-    status?: PaymentVerificationStatus,
-  ): Promise<PaymentRecord[]> {
+  async listByGroup(groupId: string, status?: PaymentVerificationStatus): Promise<PaymentRecord[]> {
     const rows = await prisma.payment.findMany({
       where: {
         groupId,
@@ -598,10 +529,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     return rows.map(toPaymentRecord);
   }
 
-  async create(
-    groupId: string,
-    input: CreatePaymentRecordInput,
-  ): Promise<PaymentRecord> {
+  async create(groupId: string, input: CreatePaymentRecordInput): Promise<PaymentRecord> {
     const participant = await prisma.participant.findUnique({
       where: { id: input.participantId },
       select: { id: true, groupId: true, userId: true },
@@ -624,14 +552,8 @@ export class PrismaPaymentRepository implements PaymentRepository {
       });
       return toPaymentRecord(created);
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      ) {
-        throw new AppError(
-          "Payment record already exists for this participant",
-          409,
-        );
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new AppError("Payment record already exists for this participant", 409);
       }
       throw error;
     }
@@ -640,7 +562,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
   async ensureRecordsForGroup(groupId: string, onlyUserId?: string): Promise<void> {
     const group = await prisma.group.findUnique({
       where: { id: groupId },
-      select: { participationFee: true, currency: true },
+      select: { participationFee: true, currency: true, paymentProvider: true },
     });
     const fee = group?.participationFee ? Number(group.participationFee) : 0;
     if (!group || !Number.isFinite(fee) || fee <= 0) {
@@ -666,7 +588,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
           userId: p.userId ?? null,
           amount: Math.round(fee),
           currency: group.currency || "ETB",
-          provider: "telebirr",
+          provider: normalizePaymentMethod(group.paymentProvider),
         });
       } catch (err) {
         // Ignore duplicate payment record conflicts from concurrent calls.
@@ -683,6 +605,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
         where: { id: record.id },
         data: {
           status: record.status,
+          provider: record.provider,
           transactionReference: record.transactionReference,
           receiptUrl: record.receiptUrl,
           receiptFileName: record.receiptFileName,
@@ -693,6 +616,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
           verifiedAt: record.verifiedAt ? new Date(record.verifiedAt) : null,
           rejectedAt: record.rejectedAt ? new Date(record.rejectedAt) : null,
           rejectionReason: record.rejectionReason,
+          verificationNotes: record.verificationNotes,
         },
       });
 

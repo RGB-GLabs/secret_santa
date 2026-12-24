@@ -82,13 +82,14 @@ export default function Register() {
       if (result.registrationStatus === "PENDING_PAYMENT") {
         toast.info(
           "Registration created — payment required",
-          "Send 30 ETB via Telebirr and submit your transaction ID to activate your account."
+          "Pay 30 ETB via Telebirr or CBE and submit your payment reference to activate your account."
         );
         navigate("/register/payment", {
           state: {
             email: result.user.email,
             payment: result.payment,
             instructions: result.paymentInstructions ?? null,
+            paymentOptions: result.paymentOptions ?? null,
           },
         });
       } else {
@@ -116,7 +117,10 @@ export default function Register() {
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {serverError && (
-          <div role="alert" className="rounded-xl border border-wine/30 bg-wine/10 px-4 py-3 text-sm text-wine">
+          <div
+            role="alert"
+            className="rounded-xl border border-wine/30 bg-wine/10 px-4 py-3 text-sm text-wine"
+          >
             {serverError}
           </div>
         )}
@@ -171,10 +175,10 @@ export default function Register() {
                       ? strength.score <= 1
                         ? "bg-wine"
                         : strength.score <= 2
-                          ? "bg-beige-dark"
-                          : strength.score === 3
-                            ? "bg-forest/60"
-                            : "bg-forest"
+                        ? "bg-beige-dark"
+                        : strength.score === 3
+                        ? "bg-forest/60"
+                        : "bg-forest"
                       : "bg-beige"
                   )}
                 />

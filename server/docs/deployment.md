@@ -1,6 +1,7 @@
 # Secret Santa — Production Deployment Guide (Frontend + Backend)
 
 This guide covers deploying:
+
 1. **Database:** Supabase PostgreSQL (`prisma migrate deploy` + pooler + backups)
 2. **Backend:** Node.js / Express 5 / Socket.IO API (`secret_santa/server`) on Render, Railway, Fly.io, or a VPS
 3. **Frontend:** React + Vite PWA (`secret_santa/client`) on Vercel or Netlify
@@ -27,9 +28,10 @@ This guide covers deploying:
 ## Step 2 — Deploy the Backend (`secret_santa/server`)
 
 Recommended platforms with persistent Node.js + WebSocket support: **Render (Web Service)**, **Railway**, or **Fly.io**.
-*(Note: Do NOT deploy Express + Socket.IO to serverless functions like Vercel Functions because Socket.IO requires a long-running Node server.)*
+_(Note: Do NOT deploy Express + Socket.IO to serverless functions like Vercel Functions because Socket.IO requires a long-running Node server.)_
 
 ### Service Configuration (Render / Railway)
+
 - **Root Directory:** `secret_santa/server`
 - **Build Command:**
   ```bash
@@ -46,6 +48,7 @@ Recommended platforms with persistent Node.js + WebSocket support: **Render (Web
 - **Health Check Path:** `/api/v1/health`
 
 ### Required Production Environment Variables
+
 Configure these in your Node.js host dashboard (never commit `.env`):
 
 ```env
@@ -75,12 +78,16 @@ EMAIL_PROVIDER=brevo
 EMAIL_FROM=Secret Santa <verified-sender@yourdomain.com>
 BREVO_API_KEY=your-brevo-api-key
 
-# Manual 30 ETB Telebirr Registration Payment
+# Verify.ET 30 ETB Registration Payment (Telebirr / CBE)
 REQUIRE_REGISTRATION_PAYMENT=true
 REGISTRATION_FEE_ETB=30
 REGISTRATION_PENDING_USER_TTL_HOURS=24
 TELEBIRR_ACCOUNT_NUMBER=09XXXXXXXX
-TELEBIRR_ACCOUNT_NAME=Your Real Name
+TELEBIRR_ACCOUNT_NAME="Your Real Name"
+CBE_ACCOUNT_NUMBER=1000XXXXXXXXX
+CBE_ACCOUNT_NAME="Your Real Name"
+VERIFY_ET_API_KEY=your-verify-et-api-key
+VERIFY_ET_BASE_URL=https://verify.et
 ```
 
 > **Cross-domain cookie note:** When frontend (`vercel.app`) and backend (`onrender.com`) are on different domains, both MUST use **HTTPS**. `src/utils/cookies.ts` automatically sets `secure: true` and `sameSite: "none"` when `NODE_ENV=production`.
@@ -122,8 +129,9 @@ Deploy `secret_santa/admin` as a **second independent Vercel or Netlify project*
 
 ## Step 4 — Admin Setup, Monitoring & Post-Deploy Verification
 
-1. **Promote Admin Account (for 30 ETB Telebirr verification):**
+1. **Promote Admin Account (for read-only payment monitoring):**
    In Supabase SQL Editor (never ship an automated admin-promotion script in production), set your administrator user's role/activation status:
+
    ```sql
    UPDATE users
    SET role = 'ADMIN',
@@ -132,7 +140,8 @@ Deploy `secret_santa/admin` as a **second independent Vercel or Netlify project*
        registration_payment_status = 'VERIFIED'
    WHERE email = 'your-admin@example.com';
    ```
-   Once signed in as that admin, **`30 ETB Approvals`** (`/admin/payments`) appears in the sidebar.
+
+   Once signed in as that admin, **`Registration Payments`** (`/admin/payments`) appears in the sidebar as a read-only monitoring view — verification is handled automatically by Verify.ET.
 
 2. **Monitoring & Logging:**
    - Configure **UptimeRobot / Better Stack / Render Health Checks** to ping `GET https://your-santa-api.onrender.com/api/v1/health` every 5 minutes (expects HTTP `200`).
@@ -140,8 +149,25 @@ Deploy `secret_santa/admin` as a **second independent Vercel or Netlify project*
 
 3. **Smoke-Test Checklist After Deployment:**
    - [ ] `GET /api/v1/health` returns `200` (`database: connected`).
-   - [ ] Register new user → navigates to `/register/payment` with your real Telebirr number & 30 ETB instructions.
-   - [ ] Submit Telebirr TXN ID → appears in `/admin/payments` under **Pending review**.
-   - [ ] Admin approves TXN ID → verification email arrives via Brevo/SMTP → user verifies email & logs in.
+   - [ ] Register new user → navigates to `/register/payment` with your real Telebirr and CBE account details & 30 ETB instructions.
+   - [ ] Submit a Telebirr transaction ID or CBE reference → Verify.ET confirms or rejects it automatically; the result appears in `/admin/payments` for read-only monitoring.
+   - [ ] Once Verify.ET confirms the payment → verification email arrives via Brevo/SMTP → user verifies email & logs in.
    - [ ] Create group, add/import participants, run draw, reveal assignment, verify anonymous gift preferences & real-time Socket.IO chat (`wss://`).
    - [ ] Refresh browser across `/dashboard` and `/groups/:id` → refresh-token cookie re-authenticates seamlessly without redirect to `/login`.
+
+## Verify.ET Payment Verification
+
+Set these backend environment variables so Telebirr and CBE payments are verified through Verify.ET:
+
+```env
+TELEBIRR_ACCOUNT_NUMBER=0900000000
+TELEBIRR_ACCOUNT_NAME="Secret Santa Admin"
+CBE_ACCOUNT_NUMBER=1000123456789
+CBE_ACCOUNT_NAME="Secret Santa Admin"
+VERIFY_ET_API_KEY=YOUR_VERIFY_ET_API_KEY
+VERIFY_ET_BASE_URL=https://verify.et
+VERIFY_ET_WAIT_MS=8000
+VERIFY_ET_TIMEOUT_MS=30000
+```
+
+`VERIFY_ET_API_KEY` must have `verification:read` and `verification:write` permissions. Never expose it to the browser or admin frontend.

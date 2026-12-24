@@ -1,15 +1,10 @@
 import type { PaymentProvider } from "./group";
 
-export type PaymentVerificationStatus =
-  | "unpaid"
-  | "pending_verification"
-  | "verified"
-  | "rejected";
+export type PaymentMethod = "telebirr" | "cbe";
 
-export const PAYMENT_VERIFICATION_LABELS: Record<
-  PaymentVerificationStatus,
-  string
-> = {
+export type PaymentVerificationStatus = "unpaid" | "pending_verification" | "verified" | "rejected";
+
+export const PAYMENT_VERIFICATION_LABELS: Record<PaymentVerificationStatus, string> = {
   unpaid: "Unpaid",
   pending_verification: "Pending verification",
   verified: "Verified",
@@ -39,6 +34,7 @@ export interface PaymentRecord {
 
 export interface SubmitPaymentInput {
   transactionReference: string;
+  paymentMethod?: PaymentMethod;
   receiptImageUrl: string | null;
   receiptFileName: string | null;
 }

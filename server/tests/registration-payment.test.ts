@@ -14,6 +14,53 @@ import { attachSocketServer, clearSocketServer } from "../src/sockets/index.js";
 import { hashPassword, hashToken } from "../src/utils/crypto.js";
 import { signAccessToken } from "../src/utils/jwt.js";
 import type { createInMemoryPrismaStore } from "./helpers/mock-prisma.js";
+import {
+  verifyEtService,
+  type VerifyEtProvider,
+  type VerifyEtVerificationResult,
+  type VerifyPaymentInput,
+} from "../src/services/verify-et.service.js";
+
+class FakeVerifyEtProvider implements VerifyEtProvider {
+  public readonly calls: VerifyPaymentInput[] = [];
+  public nextResult: VerifyEtVerificationResult = {
+    status: "unavailable",
+    verified: false,
+    reason: "Verify.ET mocked as unavailable",
+  };
+
+  reset(): void {
+    this.calls.length = 0;
+    this.nextResult = {
+      status: "unavailable",
+      verified: false,
+      reason: "Verify.ET mocked as unavailable",
+    };
+  }
+
+  setVerified(requestId = "vrf_test_123"): void {
+    this.nextResult = {
+      status: "verified",
+      verified: true,
+      requestId,
+      amount: env.REGISTRATION_FEE_ETB,
+      currency: "ETB",
+    };
+  }
+
+  setRejected(reason = "Transaction not found"): void {
+    this.nextResult = {
+      status: "rejected",
+      verified: false,
+      reason,
+    };
+  }
+
+  async verifyPayment(input: VerifyPaymentInput): Promise<VerifyEtVerificationResult> {
+    this.calls.push(input);
+    return this.nextResult;
+  }
+}
 
 const mockStore = vi.hoisted(() => ({
   instance: null as ReturnType<typeof createInMemoryPrismaStore> | null,
@@ -64,6 +111,7 @@ class CapturingEmailProvider implements EmailProvider {
 
 describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (Keri)", () => {
   let emailProvider: CapturingEmailProvider;
+  let verifyProvider: FakeVerifyEtProvider;
   const originalRequirePayment = env.REQUIRE_REGISTRATION_PAYMENT;
   let httpServer: Server | null = null;
   const openClients: ClientSocket[] = [];
@@ -120,6 +168,8 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
     mockStore.instance!.reset();
     emailProvider = new CapturingEmailProvider();
     emailService.setProvider(emailProvider);
+    verifyProvider = new FakeVerifyEtProvider();
+    verifyEtService.setProvider(verifyProvider);
     env.REQUIRE_REGISTRATION_PAYMENT = true;
   });
 
@@ -134,14 +184,13 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
       httpServer = null;
     }
     env.REQUIRE_REGISTRATION_PAYMENT = originalRequirePayment;
+    verifyEtService.resetProvider();
     vi.restoreAllMocks();
   });
 
   describe("Registration, Telebirr instructions & .env toggle", () => {
     it("creates inactive user and 30 ETB PENDING Telebirr payment with no JWTs or email when REQUIRE_REGISTRATION_PAYMENT=true", async () => {
-      const res = await request(app)
-        .post("/api/v1/auth/register")
-        .send(basePayload);
+      const res = await request(app).post("/api/v1/auth/register").send(basePayload);
 
       expect(res.status).toBe(201);
       expect(res.headers["set-cookie"]).toBeUndefined();
@@ -179,9 +228,7 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
     it("bypasses 30 ETB Telebirr payment and activates user immediately when REQUIRE_REGISTRATION_PAYMENT=false", async () => {
       env.REQUIRE_REGISTRATION_PAYMENT = false;
 
-      const res = await request(app)
-        .post("/api/v1/auth/register")
-        .send(basePayload);
+      const res = await request(app).post("/api/v1/auth/register").send(basePayload);
 
       expect(res.status).toBe(201);
       expect(res.body.data.registrationStatus).toBe("ACTIVE");
@@ -196,9 +243,7 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
 
   describe("Manual Telebirr transaction ID submission & validation", () => {
     it("transitions PENDING -> PENDING_VERIFICATION on valid transaction ID while keeping account inactive", async () => {
-      const reg = await request(app)
-        .post("/api/v1/auth/register")
-        .send(basePayload);
+      const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
       const statusToken = reg.body.data.payment.statusToken as string;
 
       const submitRes = await request(app)
@@ -216,20 +261,19 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
       expect(emailProvider.sentMessages).toHaveLength(0);
 
       // Status polling shows PENDING_VERIFICATION and isActive: false
-      const statusRes = await request(app)
-        .get(`/api/v1/payments/registration/status?token=${statusToken}`);
+      const statusRes = await request(app).get(
+        `/api/v1/payments/registration/status?token=${statusToken}`,
+      );
       expect(statusRes.status).toBe(200);
       expect(statusRes.body.data.payment.status).toBe("PENDING_VERIFICATION");
       expect(statusRes.body.data.account.isActive).toBe(false);
     });
 
     it("rejects missing, malformed, and excessively long transaction IDs with 400", async () => {
-      const reg = await request(app)
-        .post("/api/v1/auth/register")
-        .send(basePayload);
+      const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
       const statusToken = reg.body.data.payment.statusToken as string;
 
-      for (const badId of ["", "   ", "123", "INVALID SPACE!", "<script>", "A".repeat(65)]) {
+      for (const badId of ["", "   ", "123", "INVALID SPACE!", "<script>", "A".repeat(256)]) {
         const res = await request(app)
           .post("/api/v1/payments/registration/submit")
           .send({ statusToken, transactionId: badId });
@@ -273,59 +317,52 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
       expect(resumed.body.data.payment.id).toBe(first.body.data.payment.id);
       expect(resumed.body.data.payment.statusToken).not.toBe(firstToken);
 
-      const oldTokenCheck = await request(app)
-        .get(`/api/v1/payments/registration/status?token=${firstToken}`);
+      const oldTokenCheck = await request(app).get(
+        `/api/v1/payments/registration/status?token=${firstToken}`,
+      );
       expect(oldTokenCheck.status).toBe(404);
     });
   });
 
-  describe("Admin-only verification endpoints, concurrency, rejection & activation", () => {
-    it("blocks non-admin users from all admin payment verification endpoints (403)", async () => {
+  describe("Read-only admin monitoring and Verify.ET-driven activation", () => {
+    it("keeps admin payment monitoring read-only and blocks non-admin access (403)", async () => {
       const { normalUserToken } = await seedAdminAndNormalUser();
       const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
       const paymentId = reg.body.data.payment.id as string;
 
-      const endpoints = [
+      const monitoringEndpoints = [
         request(app).get("/api/v1/payments/admin/registration"),
         request(app).get("/api/v1/payments/admin/registration/pending"),
         request(app).get("/api/v1/payments/admin/registration/approved"),
         request(app).get("/api/v1/payments/admin/registration/rejected"),
         request(app).get(`/api/v1/payments/admin/registration/${paymentId}`),
-        request(app).post(`/api/v1/payments/admin/registration/${paymentId}/approve`).send({}),
-        request(app).post(`/api/v1/payments/admin/registration/${paymentId}/reject`).send({ reason: "Nope" }),
       ];
 
-      for (const reqCall of endpoints) {
+      for (const reqCall of monitoringEndpoints) {
         const res = await reqCall.set("Authorization", `Bearer ${normalUserToken}`);
         expect(res.status).toBe(403);
       }
     });
 
-    it("prevents users/admins from approving their own registration payment (403)", async () => {
+    it("removes manual admin approval/rejection endpoints (404)", async () => {
+      const { adminToken } = await seedAdminAndNormalUser();
       const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
-      const userId = reg.body.data.user.id as string;
       const paymentId = reg.body.data.payment.id as string;
-      const statusToken = reg.body.data.payment.statusToken as string;
 
-      await request(app)
-        .post("/api/v1/payments/registration/submit")
-        .send({ statusToken, transactionId: "TBSELF9991" });
-
-      // Suppose a user also had ADMIN role — self-approval MUST still be blocked (403)
-      const selfAdminToken = signAccessToken(userId, "ADMIN");
-      const dbUser = mockStore.instance!.tables.users.get(userId)!;
-      dbUser.isActive = true;
-      dbUser.registrationPaymentStatus = "VERIFIED";
-      dbUser.role = "ADMIN";
-
-      const res = await request(app)
+      const approve = await request(app)
         .post(`/api/v1/payments/admin/registration/${paymentId}/approve`)
-        .set("Authorization", `Bearer ${selfAdminToken}`)
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({});
-      expect(res.status).toBe(403);
+      expect(approve.status).toBe(404);
+
+      const reject = await request(app)
+        .post(`/api/v1/payments/admin/registration/${paymentId}/reject`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ reason: "Manual rejection should not be possible" });
+      expect(reject.status).toBe(404);
     });
 
-    it("lists pending/approved/rejected payments with date filtering, supports reject -> resubmit -> approve, and blocks concurrent/duplicate approval", async () => {
+    it("lists pending/approved/rejected payments read-only while Verify.ET drives reject and approve outcomes", async () => {
       const { adminToken } = await seedAdminAndNormalUser();
 
       const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
@@ -333,14 +370,7 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
       const paymentId = reg.body.data.payment.id as string;
       const statusToken = reg.body.data.payment.statusToken as string;
 
-      // Cannot approve before transaction ID submission
-      const prematureApprove = await request(app)
-        .post(`/api/v1/payments/admin/registration/${paymentId}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`)
-        .send({});
-      expect(prematureApprove.status).toBe(400);
-
-      // Submit TXN ID -> appears in pending queue
+      // Submit TXN ID while Verify.ET is unavailable -> stays pending in admin monitoring
       await request(app)
         .post("/api/v1/payments/registration/submit")
         .send({ statusToken, transactionId: "TBWRONG001" });
@@ -352,19 +382,19 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
       expect(pendingList.body.data.payments).toHaveLength(1);
       expect(pendingList.body.data.payments[0].transactionId).toBe("TBWRONG001");
 
-      // Admin rejects with reason -> user stays inactive and sees rejection reason
-      const rejectRes = await request(app)
-        .post(`/api/v1/payments/admin/registration/${paymentId}/reject`)
-        .set("Authorization", `Bearer ${adminToken}`)
-        .send({
-          reason: "Amount received was 10 ETB instead of 30 ETB",
-          verificationNotes: "Checked Telebirr ledger",
-        });
-      expect(rejectRes.status).toBe(200);
-      expect(rejectRes.body.data.payment).toMatchObject({
+      // Verify.ET definitively rejects on resubmission -> REJECTED, user inactive
+      verifyProvider.nextResult = {
+        status: "rejected",
+        verified: false,
+        reason: "Amount received was 10 ETB instead of 30 ETB",
+      };
+      const rejectedResubmit = await request(app)
+        .post("/api/v1/payments/registration/submit")
+        .send({ statusToken, transactionId: "TBWRONG001" });
+      expect(rejectedResubmit.status).toBe(200);
+      expect(rejectedResubmit.body.data.payment).toMatchObject({
         status: "REJECTED",
         rejectionReason: "Amount received was 10 ETB instead of 30 ETB",
-        reviewedByAdminId: adminId,
       });
       expect(mockStore.instance!.tables.users.get(userId)!.isActive).toBe(false);
 
@@ -373,35 +403,16 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
         .set("Authorization", `Bearer ${adminToken}`);
       expect(rejectedList.body.data.payments).toHaveLength(1);
 
-      // User resubmits corrected Telebirr transaction ID -> PENDING_VERIFICATION again
-      const resubmit = await request(app)
+      // User resubmits corrected reference; Verify.ET confirms -> PAID + active + email
+      verifyProvider.setVerified("vrf_reg_corrected");
+      const verifiedResubmit = await request(app)
         .post("/api/v1/payments/registration/submit")
         .send({ statusToken, transactionId: "TBCORRECT30" });
-      expect(resubmit.status).toBe(200);
-      expect(resubmit.body.data.payment.status).toBe("PENDING_VERIFICATION");
-      expect(resubmit.body.data.payment.rejectionReason).toBeNull();
-
-      // Concurrent approval race: exactly ONE succeeds (200), the other returns 409, ONE email sent!
-      const [a1, a2] = await Promise.all([
-        request(app)
-          .post(`/api/v1/payments/admin/registration/${paymentId}/approve`)
-          .set("Authorization", `Bearer ${adminToken}`)
-          .send({ verificationNotes: "Verified 30 ETB in Telebirr" }),
-        request(app)
-          .post(`/api/v1/payments/admin/registration/${paymentId}/approve`)
-          .set("Authorization", `Bearer ${adminToken}`)
-          .send({ verificationNotes: "Verified 30 ETB in Telebirr" }),
-      ]);
-
-      expect([a1.status, a2.status].sort()).toEqual([200, 409]);
+      expect(verifiedResubmit.status).toBe(200);
+      expect(verifiedResubmit.body.data.payment.status).toBe("PAID");
+      expect(verifiedResubmit.body.data.payment.rejectionReason).toBeNull();
+      expect(mockStore.instance!.tables.users.get(userId)!.isActive).toBe(true);
       expect(emailProvider.sentMessages).toHaveLength(1);
-
-      // Duplicate sequential approval fails (409)
-      const dupApprove = await request(app)
-        .post(`/api/v1/payments/admin/registration/${paymentId}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`)
-        .send({});
-      expect(dupApprove.status).toBe(409);
 
       // Approved payment transaction ID cannot be modified by user
       const modifyPaid = await request(app)
@@ -409,17 +420,19 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
         .send({ statusToken, transactionId: "TBNEWATTEMPT" });
       expect(modifyPaid.status).toBe(409);
 
-      // Approved queue & detail endpoint reflect PAID + admin reviewer + active user
+      // Approved queue & detail endpoint reflect PAID + Verify.ET notes, without admin reviewer
       const approvedList = await request(app)
-        .get(`/api/v1/payments/admin/registration/approved?from=${new Date(Date.now() - 86_400_000).toISOString()}`)
+        .get(
+          `/api/v1/payments/admin/registration/approved?from=${new Date(Date.now() - 86_400_000).toISOString()}`,
+        )
         .set("Authorization", `Bearer ${adminToken}`);
       expect(approvedList.status).toBe(200);
       expect(approvedList.body.data.payments).toHaveLength(1);
       expect(approvedList.body.data.payments[0]).toMatchObject({
         status: "PAID",
-        reviewedByAdminId: adminId,
-        verificationNotes: "Verified 30 ETB in Telebirr",
+        reviewedByAdminId: null,
       });
+      expect(approvedList.body.data.payments[0].verificationNotes).toContain("Verify.ET");
 
       const detailRes = await request(app)
         .get(`/api/v1/payments/admin/registration/${paymentId}`)
@@ -429,24 +442,21 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
     });
 
     it("keeps payment PAID and user active even if email delivery fails, allowing resend-verification", async () => {
-      const { adminToken } = await seedAdminAndNormalUser();
       const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
       const userId = reg.body.data.user.id as string;
-      const paymentId = reg.body.data.payment.id as string;
       const statusToken = reg.body.data.payment.statusToken as string;
 
-      await request(app)
+      emailProvider.shouldFail = true;
+      verifyProvider.setVerified("vrf_reg_email_fail");
+      const approved = await request(app)
         .post("/api/v1/payments/registration/submit")
         .send({ statusToken, transactionId: "TBEMAILFAIL30" });
-
-      emailProvider.shouldFail = true;
-      const approved = await request(app)
-        .post(`/api/v1/payments/admin/registration/${paymentId}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`)
-        .send({});
       expect(approved.status).toBe(200);
+      expect(approved.body.data.payment.status).toBe("PAID");
       expect(mockStore.instance!.tables.users.get(userId)!.isActive).toBe(true);
-      expect(mockStore.instance!.tables.users.get(userId)!.registrationPaymentStatus).toBe("VERIFIED");
+      expect(mockStore.instance!.tables.users.get(userId)!.registrationPaymentStatus).toBe(
+        "VERIFIED",
+      );
 
       emailProvider.shouldFail = false;
       const resend = await request(app)
@@ -457,12 +467,139 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
     });
   });
 
-  describe("Authentication & access protection matrix", () => {
-    it("blocks unpaid users across login, refresh, protected APIs, Socket.IO, and email verification until admin-approved & email-verified", async () => {
+  describe("Verify.ET powered payment verification", () => {
+    it("automatically verifies a submitted Telebirr transaction, activates the user, and emails verification", async () => {
+      verifyProvider.setVerified("vrf_auto_001");
+      const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
+      const userId = reg.body.data.user.id as string;
+      const statusToken = reg.body.data.payment.statusToken as string;
+
+      const submitted = await request(app)
+        .post("/api/v1/payments/registration/submit")
+        .send({ statusToken, transactionId: "  tbauto123  " });
+
+      expect(submitted.status).toBe(200);
+      expect(submitted.body.data.payment).toMatchObject({
+        status: "PAID",
+        transactionId: "TBAUTO123",
+      });
+      expect(submitted.body.data.payment.verifiedAt).toBeTruthy();
+      expect(submitted.body.data.paymentInstructions).toBeNull();
+
+      expect(verifyProvider.calls).toHaveLength(1);
+      expect(verifyProvider.calls[0]).toMatchObject({
+        paymentMethod: "telebirr",
+        transactionId: "TBAUTO123",
+        expectedAmount: env.REGISTRATION_FEE_ETB,
+        expectedCurrency: "ETB",
+        settlementAccount: env.TELEBIRR_ACCOUNT_NUMBER,
+      });
+      expect(verifyProvider.calls[0].idempotencyKey).toContain("TBAUTO123");
+
+      const dbUser = mockStore.instance!.tables.users.get(userId)!;
+      expect(dbUser.isActive).toBe(true);
+      expect(dbUser.registrationPaymentStatus).toBe("VERIFIED");
+      expect(emailProvider.sentMessages).toHaveLength(1);
+    });
+
+    it("rejects automatically when Verify.ET cannot verify the transaction and keeps the user inactive", async () => {
+      verifyProvider.setRejected("Transaction number not found");
+      const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
+      const userId = reg.body.data.user.id as string;
+      const statusToken = reg.body.data.payment.statusToken as string;
+
+      const submitted = await request(app)
+        .post("/api/v1/payments/registration/submit")
+        .send({ statusToken, transactionId: "TBMISSING1" });
+
+      expect(submitted.status).toBe(200);
+      expect(submitted.body.data.payment).toMatchObject({
+        status: "REJECTED",
+        rejectionReason: "Transaction number not found",
+      });
+      expect(submitted.body.data.payment.rejectedAt).toBeTruthy();
+      expect(mockStore.instance!.tables.users.get(userId)!.isActive).toBe(false);
+      expect(emailProvider.sentMessages).toHaveLength(0);
+    });
+
+    it("keeps the payment pending when Verify.ET is unavailable and lets the user resubmit to retry", async () => {
       const { adminToken } = await seedAdminAndNormalUser();
       const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
       const userId = reg.body.data.user.id as string;
       const paymentId = reg.body.data.payment.id as string;
+      const statusToken = reg.body.data.payment.statusToken as string;
+
+      const submitted = await request(app)
+        .post("/api/v1/payments/registration/submit")
+        .send({ statusToken, transactionId: "TBRETRY001" });
+      expect(submitted.body.data.payment.status).toBe("PENDING_VERIFICATION");
+
+      const adminRetry = await request(app)
+        .post(`/api/v1/payments/admin/registration/${paymentId}/approve`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({});
+      expect(adminRetry.status).toBe(404);
+
+      const row = Array.from(mockStore.instance!.tables.registrationPayments.values())[0];
+      expect(row.status).toBe("PENDING_VERIFICATION");
+      expect(mockStore.instance!.tables.users.get(userId)!.isActive).toBe(false);
+
+      // User resubmits the same reference; Verify.ET now confirms it
+      verifyProvider.setVerified("vrf_reg_retry");
+      const retried = await request(app)
+        .post("/api/v1/payments/registration/submit")
+        .send({ statusToken, transactionId: "TBRETRY001" });
+      expect(retried.status).toBe(200);
+      expect(retried.body.data.payment.status).toBe("PAID");
+      expect(mockStore.instance!.tables.users.get(userId)!.isActive).toBe(true);
+      expect(verifyProvider.calls).toHaveLength(2);
+    });
+
+    it("supports CBE registration payments and verifies them with Verify.ET using the CBE account", async () => {
+      const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
+      expect(reg.body.data.paymentOptions).toMatchObject({
+        telebirr: {
+          paymentMethod: "telebirr",
+          accountNumber: env.TELEBIRR_ACCOUNT_NUMBER,
+        },
+        cbe: {
+          paymentMethod: "cbe",
+          accountNumber: env.CBE_ACCOUNT_NUMBER,
+          accountName: env.CBE_ACCOUNT_NAME,
+        },
+      });
+
+      const userId = reg.body.data.user.id as string;
+      const statusToken = reg.body.data.payment.statusToken as string;
+      verifyProvider.setVerified("vrf_reg_cbe");
+      const submitted = await request(app).post("/api/v1/payments/registration/submit").send({
+        statusToken,
+        transactionId: "CBE778899",
+        paymentMethod: "cbe",
+      });
+
+      expect(submitted.status).toBe(200);
+      expect(submitted.body.data.payment).toMatchObject({
+        status: "PAID",
+        paymentMethod: "cbe",
+        transactionId: "CBE778899",
+      });
+      expect(verifyProvider.calls[0]).toMatchObject({
+        paymentMethod: "cbe",
+        transactionId: "CBE778899",
+        expectedAmount: env.REGISTRATION_FEE_ETB,
+        expectedCurrency: "ETB",
+        settlementAccount: env.CBE_ACCOUNT_NUMBER,
+      });
+      expect(mockStore.instance!.tables.users.get(userId)!.isActive).toBe(true);
+    });
+  });
+
+  describe("Authentication & access protection matrix", () => {
+    it("blocks unpaid users across login, refresh, protected APIs, Socket.IO, and email verification until Verify.ET-verified & email-verified", async () => {
+      await seedAdminAndNormalUser();
+      const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
+      const userId = reg.body.data.user.id as string;
       const statusToken = reg.body.data.payment.statusToken as string;
 
       await request(app)
@@ -508,10 +645,7 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
         .post("/api/v1/auth/refresh")
         .set("Origin", "http://localhost:5173")
         .set("X-CSRF-Token", "csrf-123")
-        .set(
-          "Cookie",
-          "refresh_token=raw_refresh_unpaid_1234567890; csrf_token=csrf-123",
-        );
+        .set("Cookie", "refresh_token=raw_refresh_unpaid_1234567890; csrf_token=csrf-123");
       expect(refreshDenied.status).toBe(403);
 
       const accessToken = signAccessToken(userId, "USER");
@@ -537,12 +671,13 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
         }),
       ).rejects.toThrow();
 
-      // 5. Admin approves Telebirr payment -> user active, email pending -> login still requires email verification
+      // 5. Verify.ET confirms the resubmitted payment -> user active, email pending -> login still requires email verification
+      verifyProvider.setVerified("vrf_reg_gate");
       const approved = await request(app)
-        .post(`/api/v1/payments/admin/registration/${paymentId}/approve`)
-        .set("Authorization", `Bearer ${adminToken}`)
-        .send({});
+        .post("/api/v1/payments/registration/submit")
+        .send({ statusToken, transactionId: "TBGATE1234" });
       expect(approved.status).toBe(200);
+      expect(approved.body.data.payment.status).toBe("PAID");
 
       const loginBeforeEmailVerify = await request(app)
         .post("/api/v1/auth/login")

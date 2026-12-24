@@ -155,6 +155,7 @@ model Group {
   visibility           GroupVisibility @default(PRIVATE)
   budget               Decimal?        @db.Decimal(10, 2)
   participationFee     Decimal?        @db.Decimal(10, 2)
+  paymentProvider      String?         @map("payment_provider")
   currency             String          @default("ETB")
   registrationDeadline DateTime?
   drawDate             DateTime?

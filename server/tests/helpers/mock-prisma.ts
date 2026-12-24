@@ -141,6 +141,7 @@ export interface MockGroupRow {
   visibility: GroupVisibility;
   budget: number | null;
   participationFee: number | null;
+  paymentProvider?: string | null;
   currency: string;
   registrationDeadline: Date | null;
   drawDate: Date | null;
@@ -812,7 +813,8 @@ export function createInMemoryPrismaStore() {
             where.OR!.some(
               (clause) =>
                 (clause.giverUserId !== undefined && a.giverUserId === clause.giverUserId) ||
-                (clause.recipientUserId !== undefined && a.recipientUserId === clause.recipientUserId),
+                (clause.recipientUserId !== undefined &&
+                  a.recipientUserId === clause.recipientUserId),
             ),
           );
         }
@@ -875,12 +877,19 @@ export function createInMemoryPrismaStore() {
         const found = groups.get(where.id);
         if (!found) return null;
         const result: Record<string, unknown> = { ...found };
-        const memberRows = Array.from(groupMemberships.values()).filter((m) => m.groupId === found.id);
-        const participantRows = Array.from(participants.values()).filter((p) => p.groupId === found.id);
+        const memberRows = Array.from(groupMemberships.values()).filter(
+          (m) => m.groupId === found.id,
+        );
+        const participantRows = Array.from(participants.values()).filter(
+          (p) => p.groupId === found.id,
+        );
         if (include?.memberships) {
           if (typeof include.memberships === "object" && include.memberships.select) {
             result.memberships = memberRows.map((m) =>
-              pickFields(m as unknown as Record<string, unknown>, (include.memberships as { select?: Record<string, boolean> }).select),
+              pickFields(
+                m as unknown as Record<string, unknown>,
+                (include.memberships as { select?: Record<string, boolean> }).select,
+              ),
             );
           } else {
             result.memberships = memberRows.map((m) => ({ ...m }));
@@ -962,8 +971,11 @@ export function createInMemoryPrismaStore() {
         }
         if (include?._count) {
           result._count = {
-            memberships: Array.from(groupMemberships.values()).filter((m) => m.groupId === updated.id).length,
-            participants: Array.from(participants.values()).filter((p) => p.groupId === updated.id).length,
+            memberships: Array.from(groupMemberships.values()).filter(
+              (m) => m.groupId === updated.id,
+            ).length,
+            participants: Array.from(participants.values()).filter((p) => p.groupId === updated.id)
+              .length,
           };
         }
         return result;
@@ -983,6 +995,7 @@ export function createInMemoryPrismaStore() {
           visibility: data.visibility ?? "PRIVATE",
           budget: data.budget ?? null,
           participationFee: data.participationFee ?? null,
+          paymentProvider: data.paymentProvider ?? null,
           currency: data.currency ?? "ETB",
           registrationDeadline: data.registrationDeadline ?? null,
           drawDate: data.drawDate ?? null,
@@ -1013,7 +1026,13 @@ export function createInMemoryPrismaStore() {
         const found = where.id
           ? giftPreferences.get(where.id)
           : Array.from(giftPreferences.values()).find((p) => p.userId === where.userId);
-        return found ? { ...found, favoriteColors: [...found.favoriteColors], favoriteCategories: [...found.favoriteCategories] } : null;
+        return found
+          ? {
+              ...found,
+              favoriteColors: [...found.favoriteColors],
+              favoriteCategories: [...found.favoriteCategories],
+            }
+          : null;
       },
 
       create: async ({
@@ -1055,7 +1074,9 @@ export function createInMemoryPrismaStore() {
         create: Omit<MockGiftPreferenceRow, "id" | "createdAt" | "updatedAt">;
         update: Partial<Omit<MockGiftPreferenceRow, "id" | "userId" | "createdAt" | "updatedAt">>;
       }) => {
-        const existing = Array.from(giftPreferences.values()).find((p) => p.userId === where.userId);
+        const existing = Array.from(giftPreferences.values()).find(
+          (p) => p.userId === where.userId,
+        );
         if (!existing) {
           const now = new Date();
           const row: MockGiftPreferenceRow = {
@@ -1077,7 +1098,9 @@ export function createInMemoryPrismaStore() {
         const updated: MockGiftPreferenceRow = {
           ...existing,
           ...update,
-          favoriteColors: update.favoriteColors ? [...update.favoriteColors] : [...existing.favoriteColors],
+          favoriteColors: update.favoriteColors
+            ? [...update.favoriteColors]
+            : [...existing.favoriteColors],
           favoriteCategories: update.favoriteCategories
             ? [...update.favoriteCategories]
             : [...existing.favoriteCategories],
@@ -1153,7 +1176,11 @@ export function createInMemoryPrismaStore() {
           (c) => c.assignmentId === where.assignmentId,
         );
         if (existing) {
-          const updated = { ...existing, ...update, updatedAt: update.updatedAt ?? existing.updatedAt };
+          const updated = {
+            ...existing,
+            ...update,
+            updatedAt: update.updatedAt ?? existing.updatedAt,
+          };
           conversations.set(updated.id, updated);
           return enrichConversation(updated, include);
         }
@@ -1249,13 +1276,17 @@ export function createInMemoryPrismaStore() {
       }) => {
         let count = 0;
         for (const [id, msg] of messages.entries()) {
-          if (where.conversationId !== undefined && msg.conversationId !== where.conversationId) continue;
+          if (where.conversationId !== undefined && msg.conversationId !== where.conversationId)
+            continue;
           if (where.readByGiver !== undefined && msg.readByGiver !== where.readByGiver) continue;
-          if (where.readByRecipient !== undefined && msg.readByRecipient !== where.readByRecipient) continue;
+          if (where.readByRecipient !== undefined && msg.readByRecipient !== where.readByRecipient)
+            continue;
           messages.set(id, {
             ...msg,
             ...(data.readByGiver !== undefined ? { readByGiver: data.readByGiver } : {}),
-            ...(data.readByRecipient !== undefined ? { readByRecipient: data.readByRecipient } : {}),
+            ...(data.readByRecipient !== undefined
+              ? { readByRecipient: data.readByRecipient }
+              : {}),
           });
           count += 1;
         }
@@ -1273,9 +1304,12 @@ export function createInMemoryPrismaStore() {
         };
       }) => {
         return Array.from(messages.values()).filter((msg) => {
-          if (where?.conversationId !== undefined && msg.conversationId !== where.conversationId) return false;
-          if (where?.readByGiver !== undefined && msg.readByGiver !== where.readByGiver) return false;
-          if (where?.readByRecipient !== undefined && msg.readByRecipient !== where.readByRecipient) return false;
+          if (where?.conversationId !== undefined && msg.conversationId !== where.conversationId)
+            return false;
+          if (where?.readByGiver !== undefined && msg.readByGiver !== where.readByGiver)
+            return false;
+          if (where?.readByRecipient !== undefined && msg.readByRecipient !== where.readByRecipient)
+            return false;
           if (where?.senderRole !== undefined && msg.senderRole !== where.senderRole) return false;
           return true;
         }).length;
@@ -1286,7 +1320,10 @@ export function createInMemoryPrismaStore() {
       create: async ({
         data,
       }: {
-        data: Omit<MockNotificationRow, "id" | "read" | "createdAt"> & { id?: string; read?: boolean };
+        data: Omit<MockNotificationRow, "id" | "read" | "createdAt"> & {
+          id?: string;
+          read?: boolean;
+        };
       }) => {
         const row: MockNotificationRow = {
           id: data.id ?? crypto.randomUUID(),
@@ -1423,10 +1460,13 @@ export function createInMemoryPrismaStore() {
           (m) => m.groupId === data.groupId && m.userId === data.userId,
         );
         if (dup) {
-          throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed on groupId_userId", {
-            code: "P2002",
-            clientVersion: "7.10.1",
-          });
+          throw new Prisma.PrismaClientKnownRequestError(
+            "Unique constraint failed on groupId_userId",
+            {
+              code: "P2002",
+              clientVersion: "7.10.1",
+            },
+          );
         }
         const row: MockGroupMembershipRow = {
           id: data.id ?? crypto.randomUUID(),
@@ -1461,8 +1501,12 @@ export function createInMemoryPrismaStore() {
         return rows.map((m) => {
           if (include?.group) {
             const grp = groups.get(m.groupId);
-            const membersList = Array.from(groupMemberships.values()).filter((mb) => mb.groupId === m.groupId);
-            const participantCount = Array.from(participants.values()).filter((p) => p.groupId === m.groupId).length;
+            const membersList = Array.from(groupMemberships.values()).filter(
+              (mb) => mb.groupId === m.groupId,
+            );
+            const participantCount = Array.from(participants.values()).filter(
+              (p) => p.groupId === m.groupId,
+            ).length;
             return {
               ...m,
               group: grp
@@ -1500,22 +1544,14 @@ export function createInMemoryPrismaStore() {
         return found ? { ...found } : null;
       },
 
-      findUnique: async ({
-        where,
-      }: {
-        where: { id?: string; code?: string };
-      }) => {
+      findUnique: async ({ where }: { where: { id?: string; code?: string } }) => {
         const found = where.id
           ? invitations.get(where.id)
           : Array.from(invitations.values()).find((inv) => inv.code === where.code);
         return found ? { ...found } : null;
       },
 
-      findMany: async ({
-        where,
-      }: {
-        where?: { groupId?: string };
-      }) => {
+      findMany: async ({ where }: { where?: { groupId?: string } }) => {
         let rows = Array.from(invitations.values());
         if (where?.groupId !== undefined) {
           rows = rows.filter((inv) => inv.groupId === where.groupId);
@@ -1526,7 +1562,10 @@ export function createInMemoryPrismaStore() {
       create: async ({
         data,
       }: {
-        data: Omit<MockInvitationRow, "id" | "status" | "acceptedAt" | "createdAt" | "updatedAt"> & {
+        data: Omit<
+          MockInvitationRow,
+          "id" | "status" | "acceptedAt" | "createdAt" | "updatedAt"
+        > & {
           id?: string;
           status?: InvitationStatus;
           acceptedAt?: Date | null;
@@ -1633,7 +1672,10 @@ export function createInMemoryPrismaStore() {
             : null;
           base.user =
             normalizedUser && typeof include.user === "object" && include.user.select
-              ? pickFields(normalizedUser as unknown as Record<string, unknown>, include.user.select)
+              ? pickFields(
+                  normalizedUser as unknown as Record<string, unknown>,
+                  include.user.select,
+                )
               : normalizedUser
                 ? { ...normalizedUser }
                 : null;
@@ -1642,7 +1684,10 @@ export function createInMemoryPrismaStore() {
           const admin = found.reviewedByAdminId ? users.get(found.reviewedByAdminId) : null;
           base.reviewedByAdmin =
             admin && typeof include.reviewedByAdmin === "object" && include.reviewedByAdmin.select
-              ? pickFields(admin as unknown as Record<string, unknown>, include.reviewedByAdmin.select)
+              ? pickFields(
+                  admin as unknown as Record<string, unknown>,
+                  include.reviewedByAdmin.select,
+                )
               : admin
                 ? { ...admin }
                 : null;
@@ -1664,7 +1709,11 @@ export function createInMemoryPrismaStore() {
           if (where?.userId !== undefined && p.userId !== where.userId) return false;
           if (where?.status !== undefined) {
             if (typeof where.status === "string" && p.status !== where.status) return false;
-            if (typeof where.status === "object" && where.status.in && !where.status.in.includes(p.status)) {
+            if (
+              typeof where.status === "object" &&
+              where.status.in &&
+              !where.status.in.includes(p.status)
+            ) {
               return false;
             }
           }
@@ -1725,13 +1774,17 @@ export function createInMemoryPrismaStore() {
             const u = users.get(row.userId);
             const normalizedUser = u
               ? {
-                  registrationPaymentStatus: u.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
+                  registrationPaymentStatus:
+                    u.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
                   ...u,
                 }
               : null;
             out.user =
               normalizedUser && typeof include.user === "object" && include.user.select
-                ? pickFields(normalizedUser as unknown as Record<string, unknown>, include.user.select)
+                ? pickFields(
+                    normalizedUser as unknown as Record<string, unknown>,
+                    include.user.select,
+                  )
                 : normalizedUser
                   ? { ...normalizedUser }
                   : null;
@@ -1740,7 +1793,10 @@ export function createInMemoryPrismaStore() {
             const admin = row.reviewedByAdminId ? users.get(row.reviewedByAdminId) : null;
             out.reviewedByAdmin =
               admin && typeof include.reviewedByAdmin === "object" && include.reviewedByAdmin.select
-                ? pickFields(admin as unknown as Record<string, unknown>, include.reviewedByAdmin.select)
+                ? pickFields(
+                    admin as unknown as Record<string, unknown>,
+                    include.reviewedByAdmin.select,
+                  )
                 : admin
                   ? { ...admin }
                   : null;
@@ -1837,10 +1893,13 @@ export function createInMemoryPrismaStore() {
             (p) => p.id !== where.id && p.transactionId === data.transactionId,
           );
           if (dupTxn) {
-            throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed on transaction_id", {
-              code: "P2002",
-              clientVersion: "7.10.1",
-            });
+            throw new Prisma.PrismaClientKnownRequestError(
+              "Unique constraint failed on transaction_id",
+              {
+                code: "P2002",
+                clientVersion: "7.10.1",
+              },
+            );
           }
         }
         const updated: MockRegistrationPaymentRow = {
@@ -1932,10 +1991,13 @@ export function createInMemoryPrismaStore() {
           (p) => p.groupId === data.groupId && p.email === data.email,
         );
         if (dup) {
-          throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed on groupId_email", {
-            code: "P2002",
-            clientVersion: "7.10.1",
-          });
+          throw new Prisma.PrismaClientKnownRequestError(
+            "Unique constraint failed on groupId_email",
+            {
+              code: "P2002",
+              clientVersion: "7.10.1",
+            },
+          );
         }
         const now = new Date();
         const row: MockParticipantRow = {
@@ -2041,9 +2103,18 @@ export function createInMemoryPrismaStore() {
           rows = rows.filter((p) =>
             where.OR!.some((clause) => {
               const { firstName, lastName, email } = clause;
-              if (firstName?.contains && p.firstName.toLowerCase().includes(firstName.contains.toLowerCase())) return true;
-              if (lastName?.contains && p.lastName.toLowerCase().includes(lastName.contains.toLowerCase())) return true;
-              if (email?.contains && p.email.toLowerCase().includes(email.contains.toLowerCase())) return true;
+              if (
+                firstName?.contains &&
+                p.firstName.toLowerCase().includes(firstName.contains.toLowerCase())
+              )
+                return true;
+              if (
+                lastName?.contains &&
+                p.lastName.toLowerCase().includes(lastName.contains.toLowerCase())
+              )
+                return true;
+              if (email?.contains && p.email.toLowerCase().includes(email.contains.toLowerCase()))
+                return true;
               return false;
             }),
           );
@@ -2060,7 +2131,9 @@ export function createInMemoryPrismaStore() {
         }
         if (typeof skip === "number") rows = rows.slice(skip);
         if (typeof take === "number") rows = rows.slice(0, take);
-        return rows.map((p) => select ? pickFields(p as unknown as Record<string, unknown>, select) : { ...p });
+        return rows.map((p) =>
+          select ? pickFields(p as unknown as Record<string, unknown>, select) : { ...p },
+        );
       },
 
       count: async ({ where }: { where?: { groupId?: string } } = {}) => {
@@ -2113,11 +2186,7 @@ export function createInMemoryPrismaStore() {
         return found ? { ...found } : null;
       },
 
-      findFirst: async ({
-        where,
-      }: {
-        where?: { groupId?: string; userId?: string };
-      }) => {
+      findFirst: async ({ where }: { where?: { groupId?: string; userId?: string } }) => {
         const found = Array.from(payments.values()).find((p) => {
           if (where?.groupId !== undefined && p.groupId !== where.groupId) return false;
           if (where?.userId !== undefined && p.userId !== where.userId) return false;
@@ -2206,13 +2275,7 @@ export function createInMemoryPrismaStore() {
         return { ...row };
       },
 
-      update: async ({
-        where,
-        data,
-      }: {
-        where: { id: string };
-        data: Partial<MockPaymentRow>;
-      }) => {
+      update: async ({ where, data }: { where: { id: string }; data: Partial<MockPaymentRow> }) => {
         const existing = payments.get(where.id);
         if (!existing) {
           throw new Prisma.PrismaClientKnownRequestError("Payment not found", {

@@ -7,23 +7,14 @@ import type {
 } from "@/types";
 import { GENDER_LABELS } from "@/types/participant";
 import { getGroupById, logActivity } from "./groupService";
-import {
-  generateId,
-  seedIfEmpty,
-  writeCollection,
-} from "./persistence";
+import { generateId, seedIfEmpty, writeCollection } from "./persistence";
 import { SEED_PARTICIPANTS } from "./seed";
 
 const PARTICIPANTS_KEY = "participants";
 
 export class ParticipantError extends Error {
   constructor(
-    public code:
-      | "not_found"
-      | "duplicate_id"
-      | "forbidden"
-      | "admin_protected"
-      | "invalid_input",
+    public code: "not_found" | "duplicate_id" | "forbidden" | "admin_protected" | "invalid_input",
     message: string
   ) {
     super(message);
@@ -58,10 +49,7 @@ export function getParticipantById(participantRowId: string): Participant | null
   return load().find((p) => p.id === participantRowId) ?? null;
 }
 
-export function findByParticipantId(
-  groupId: string,
-  participantId: string
-): Participant | null {
+export function findByParticipantId(groupId: string, participantId: string): Participant | null {
   const normalized = participantId.trim().toUpperCase();
   return (
     load().find(
@@ -75,8 +63,7 @@ export function findByParticipantId(
 
 export function isMember(userId: string, groupId: string): boolean {
   return load().some(
-    (p) =>
-      p.groupId === groupId && p.userId === userId && p.registrationStatus !== "left"
+    (p) => p.groupId === groupId && p.userId === userId && p.registrationStatus !== "left"
   );
 }
 
@@ -184,11 +171,7 @@ export function updateParticipant(
   return updated;
 }
 
-export function removeParticipant(
-  actor: User,
-  group: Group,
-  participantRowId: string
-): void {
+export function removeParticipant(actor: User, group: Group, participantRowId: string): void {
   assertManager(actor, group);
 
   const participants = load();
@@ -200,10 +183,7 @@ export function removeParticipant(
     );
   }
   if (participant.userId === group.ownerId) {
-    throw new ParticipantError(
-      "admin_protected",
-      "The group administrator cannot be removed."
-    );
+    throw new ParticipantError("admin_protected", "The group administrator cannot be removed.");
   }
 
   save(participants.filter((p) => p.id !== participantRowId));
@@ -217,10 +197,7 @@ export function removeParticipant(
 }
 
 /** A participant leaves the group on their own (only before the draw). */
-export function leaveGroup(
-  participant: Participant,
-  group: Group
-): void {
+export function leaveGroup(participant: Participant, group: Group): void {
   if (group.status === "draw_completed" || group.status === "exchange_completed") {
     throw new ParticipantError(
       "forbidden",
@@ -308,19 +285,6 @@ export function bulkImportParticipants(
   return { imported, skipped };
 }
 
-/** Marks a participant's payment as received (mock). */
-export function markPayment(
-  participantRowId: string,
-  status: Participant["paymentStatus"]
-): Participant | null {
-  const participants = load();
-  const index = participants.findIndex((p) => p.id === participantRowId);
-  if (index === -1) return null;
-  participants[index].paymentStatus = status;
-  save(participants);
-  return participants[index];
-}
-
 export const genderOptions = Object.entries(GENDER_LABELS).map(([value, label]) => ({
   value: value as Participant["gender"],
   label,
@@ -337,10 +301,7 @@ export function groupById(groupId: string): Group | null {
  */
 export function addJoinedParticipant(user: User, group: Group): Participant {
   if (group.ownerId === user.id || isMember(user.id, group.id)) {
-    throw new ParticipantError(
-      "duplicate_id",
-      "You are already a member of this group."
-    );
+    throw new ParticipantError("duplicate_id", "You are already a member of this group.");
   }
 
   const participants = load();

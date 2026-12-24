@@ -7,6 +7,8 @@ const isoDateString = z.string().datetime({ message: "Must be a valid ISO 8601 d
 
 const optionalIsoDate = isoDateString.optional();
 
+export const groupPaymentProviderEnum = z.enum(["telebirr", "cbe"]);
+
 // ── Group validators ──────────────────────────────────────────────────────────
 
 export const createGroupSchema = z
@@ -24,6 +26,7 @@ export const createGroupSchema = z
     visibility: z.enum([GroupVisibility.PUBLIC, GroupVisibility.PRIVATE]).optional(),
     budget: z.number().positive("Budget must be positive").optional(),
     participationFee: z.number().nonnegative("Participation fee cannot be negative").optional(),
+    paymentProvider: groupPaymentProviderEnum.nullable().optional(),
     currency: z
       .string()
       .trim()
@@ -72,6 +75,7 @@ export const updateGroupSchema = z
     visibility: z.enum([GroupVisibility.PUBLIC, GroupVisibility.PRIVATE]).optional(),
     budget: z.number().positive().optional(),
     participationFee: z.number().nonnegative().optional(),
+    paymentProvider: groupPaymentProviderEnum.nullable().optional(),
     currency: z.string().trim().length(3).toUpperCase().optional(),
     registrationDeadline: optionalIsoDate,
     drawDate: optionalIsoDate,

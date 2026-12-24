@@ -23,10 +23,7 @@ import { Logo } from "./Logo";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import { useChatStore } from "@/stores/chatStore";
-import {
-  selectUnreadNotificationCount,
-  useNotificationStore,
-} from "@/stores/notificationStore";
+import { selectUnreadNotificationCount, useNotificationStore } from "@/stores/notificationStore";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { toast } from "@/stores/toastStore";
 import { relativeTime } from "@/lib/format";
@@ -120,7 +117,11 @@ export function AppLayout() {
     user?.role === "admin"
       ? [
           ...SIDEBAR_ITEMS,
-          { to: "/admin/payments", label: "30 ETB Approvals", icon: ShieldCheck },
+          {
+            to: "/admin/payments",
+            label: "Registration Payments",
+            icon: ShieldCheck,
+          },
         ]
       : SIDEBAR_ITEMS;
 
@@ -225,9 +226,7 @@ export function AppLayout() {
                       className="fixed inset-x-3 top-16 z-40 mt-1 overflow-hidden rounded-2xl border border-beige-dark/70 bg-white shadow-card sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-96"
                     >
                       <div className="flex items-center justify-between border-b border-beige-dark/50 px-4 py-3">
-                        <p className="text-sm font-semibold text-charcoal">
-                          Notifications
-                        </p>
+                        <p className="text-sm font-semibold text-charcoal">Notifications</p>
                         {unreadCount > 0 && (
                           <button
                             type="button"
@@ -515,9 +514,6 @@ function NotificationDot() {
     );
   if (!pending) return null;
   return (
-    <span
-      className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-wine"
-      aria-hidden="true"
-    />
+    <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-wine" aria-hidden="true" />
   );
 }

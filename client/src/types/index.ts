@@ -33,21 +33,11 @@ export type {
   MatchingPolicy,
   MyAssignmentView,
 } from "./assignment";
+export type { CreateNotificationInput, NotificationItem, NotificationType } from "./notification";
+export type { GiftPreferences, UpsertGiftPreferencesInput } from "./preferences";
+export type { AnonymousChatThread, ChatMessage, ChatViewerRole } from "./message";
 export type {
-  CreateNotificationInput,
-  NotificationItem,
-  NotificationType,
-} from "./notification";
-export type {
-  GiftPreferences,
-  UpsertGiftPreferencesInput,
-} from "./preferences";
-export type {
-  AnonymousChatThread,
-  ChatMessage,
-  ChatViewerRole,
-} from "./message";
-export type {
+  PaymentMethod,
   PaymentRecord,
   PaymentSummary,
   PaymentVerificationStatus,

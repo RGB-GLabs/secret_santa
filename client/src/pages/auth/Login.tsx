@@ -62,7 +62,10 @@ export default function Login() {
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {serverError && (
-          <div role="alert" className="rounded-xl border border-wine/30 bg-wine/10 px-4 py-3 text-sm text-wine">
+          <div
+            role="alert"
+            className="rounded-xl border border-wine/30 bg-wine/10 px-4 py-3 text-sm text-wine"
+          >
             {serverError}
           </div>
         )}
@@ -96,10 +99,7 @@ export default function Login() {
 
         <div className="flex items-center justify-between">
           <Checkbox checked={remember} onChange={setRemember} name="remember" label="Remember me" />
-          <Link
-            to="/forgot-password"
-            className="text-sm font-medium text-wine hover:underline"
-          >
+          <Link to="/forgot-password" className="text-sm font-medium text-wine hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -129,11 +129,8 @@ export default function Login() {
       {!USE_MOCK_SERVICES && (
         <p className="mt-2 text-center text-xs text-charcoal-soft">
           Registered with an unpaid 30 ETB fee?{" "}
-          <Link
-            to="/register/payment"
-            className="font-medium text-forest hover:underline"
-          >
-            Submit or check Telebirr payment
+          <Link to="/register/payment" className="font-medium text-forest hover:underline">
+            Submit or check registration payment
           </Link>
         </p>
       )}

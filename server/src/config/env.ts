@@ -105,14 +105,30 @@ const envSchema = z
 
     // --- Phase 5-6: Sockets, Notifications & Payments (Keri) ---
     SOCKET_CORS_ORIGIN: z.string().trim().default("http://localhost:5173"),
-    MAX_RECEIPT_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+    MAX_RECEIPT_SIZE_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(5 * 1024 * 1024),
 
-    // --- Phase 6: Manual Telebirr Registration Payment (Keri) ---
+    // --- Phase 6: Verify.ET Registration Payment (Telebirr / CBE) (Keri) ---
     REQUIRE_REGISTRATION_PAYMENT: booleanStringSchema(true),
     REGISTRATION_FEE_ETB: z.coerce.number().int().positive().default(30),
     REGISTRATION_PENDING_USER_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(24),
     TELEBIRR_ACCOUNT_NUMBER: z.string().trim().min(4).default("0900000000"),
     TELEBIRR_ACCOUNT_NAME: z.string().trim().min(2).default("Secret Santa Admin"),
+    CBE_ACCOUNT_NUMBER: z.string().trim().min(5).default("1000123456789"),
+    CBE_ACCOUNT_NAME: z.string().trim().min(2).default("Secret Santa Admin"),
+
+    // --- Verify.ET payment verification ---
+    VERIFY_ET_API_KEY: z.string().trim().optional(),
+    VERIFY_ET_BASE_URL: z
+      .string()
+      .trim()
+      .url("VERIFY_ET_BASE_URL must be a valid URL")
+      .default("https://verify.et"),
+    VERIFY_ET_WAIT_MS: z.coerce.number().int().min(0).max(8000).default(8000),
+    VERIFY_ET_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" && data.BCRYPT_SALT_ROUNDS < 10) {

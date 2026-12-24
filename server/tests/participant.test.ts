@@ -181,7 +181,9 @@ describe("GET /api/v1/groups/:groupId/participants", () => {
       .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    const names = (res.body.data.participants as Array<{ firstName: string }>).map((p) => p.firstName);
+    const names = (res.body.data.participants as Array<{ firstName: string }>).map(
+      (p) => p.firstName,
+    );
     expect(names).toContain("Daniel");
     expect(names).not.toContain("Meron");
   });
@@ -235,7 +237,7 @@ describe("PATCH /api/v1/groups/:groupId/participants/:participantId", () => {
     expect(res.body.data.registrationStatus).toBe("REGISTERED");
   });
 
-  it("admin can update paymentStatus", async () => {
+  it("admin cannot manually update paymentStatus (Verify.ET only)", async () => {
     const user = createUser();
     const token = tokenFor(user.id);
     const groupId = await createGroup(token);
@@ -247,8 +249,11 @@ describe("PATCH /api/v1/groups/:groupId/participants/:participantId", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({ paymentStatus: "PAID" });
 
-    expect(res.status).toBe(200);
-    expect(res.body.data.paymentStatus).toBe("PAID");
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/Verify\.ET/);
+    expect(mockStore.instance!.tables.participants.get(participantId)!.paymentStatus).toBe(
+      "UNPAID",
+    );
   });
 
   it("403 non-admin cannot update paymentStatus", async () => {

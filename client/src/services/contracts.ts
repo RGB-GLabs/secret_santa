@@ -23,12 +23,7 @@ import type {
   UpdateParticipantInput,
   UpsertGiftPreferencesInput,
 } from "@/types";
-import type {
-  LoginInput,
-  RegisterInput,
-  UpdateProfileInput,
-  User,
-} from "@/types/user";
+import type { LoginInput, RegisterInput, UpdateProfileInput, User } from "@/types/user";
 
 /**
  * Service contracts separating UI/stores from data transport.
@@ -45,11 +40,7 @@ export interface AuthServiceContract {
   forgotPassword(email: string): Promise<void>;
   resetPassword(token: string, newPassword: string): Promise<void>;
   updateProfile(userId: string, input: UpdateProfileInput): Promise<User>;
-  changePassword(
-    userId: string,
-    currentPassword: string,
-    newPassword: string
-  ): Promise<void>;
+  changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void>;
 }
 
 export interface GroupServiceContract {
@@ -63,33 +54,21 @@ export interface GroupServiceContract {
 
 export interface ParticipantServiceContract {
   getParticipants(groupId: string): Participant[];
-  addParticipant(
-    actor: User,
-    group: Group,
-    input: AddParticipantInput
-  ): Participant;
+  addParticipant(actor: User, group: Group, input: AddParticipantInput): Participant;
   updateParticipant(
     actor: User,
     group: Group,
     participantRowId: string,
     input: UpdateParticipantInput
   ): Participant;
-  removeParticipant(
-    actor: User,
-    group: Group,
-    participantRowId: string
-  ): void;
+  removeParticipant(actor: User, group: Group, participantRowId: string): void;
 }
 
 export interface InvitationServiceContract {
   getInvitations(groupId: string): Invitation[];
   getInvitationsForUser(user: User): Invitation[];
   validateInvitationCode(user: User, code: string): InvitationValidation;
-  createInvitation(
-    actor: User,
-    group: Group,
-    input: CreateInvitationInput
-  ): Invitation;
+  createInvitation(actor: User, group: Group, input: CreateInvitationInput): Invitation;
   acceptInvitation(user: User, code: string): { group: Group };
   declineInvitation(user: User, invitationId: string): void;
 }
@@ -120,27 +99,15 @@ export interface AssignmentServiceContract {
 export interface NotificationServiceContract {
   getNotificationsForUser(userId: string): NotificationItem[];
   createNotification(input: CreateNotificationInput): NotificationItem;
-  markNotificationRead(
-    userId: string,
-    notificationId: string
-  ): NotificationItem[];
+  markNotificationRead(userId: string, notificationId: string): NotificationItem[];
   markAllNotificationsRead(userId: string): NotificationItem[];
-  deleteNotification(
-    userId: string,
-    notificationId: string
-  ): NotificationItem[];
+  deleteNotification(userId: string, notificationId: string): NotificationItem[];
 }
 
 export interface PreferencesServiceContract {
   getMyPreferences(userId: string): GiftPreferences | null;
-  upsertMyPreferences(
-    user: User,
-    input: UpsertGiftPreferencesInput
-  ): GiftPreferences;
-  getRecipientPreferencesForGiver(
-    giver: User,
-    groupId: string
-  ): GiftPreferences | null;
+  upsertMyPreferences(user: User, input: UpsertGiftPreferencesInput): GiftPreferences;
+  getRecipientPreferencesForGiver(giver: User, groupId: string): GiftPreferences | null;
 }
 
 export interface ChatServiceContract {
@@ -151,23 +118,12 @@ export interface ChatServiceContract {
 
 export interface PaymentServiceContract {
   getPaymentsForGroup(group: Group, participants: Participant[]): PaymentRecord[];
-  getMyPayment(
-    group: Group,
-    participants: Participant[],
-    user: User
-  ): PaymentRecord | null;
+  getMyPayment(group: Group, participants: Participant[], user: User): PaymentRecord | null;
   submitPayment(
     actor: User,
     group: Group,
     participants: Participant[],
     input: SubmitPaymentInput
-  ): PaymentRecord;
-  approvePayment(actor: User, group: Group, paymentId: string): PaymentRecord;
-  rejectPayment(
-    actor: User,
-    group: Group,
-    paymentId: string,
-    reason: string
   ): PaymentRecord;
   getPaymentSummary(records: PaymentRecord[]): PaymentSummary;
 }

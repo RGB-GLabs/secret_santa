@@ -23,9 +23,7 @@ export default function LoginPage() {
       navigate("/", { replace: true });
     } catch (err) {
       setError(
-        err instanceof AdminApiError || err instanceof Error
-          ? err.message
-          : "Unable to sign in."
+        err instanceof AdminApiError || err instanceof Error ? err.message : "Unable to sign in."
       );
     } finally {
       setSubmitting(false);
@@ -45,7 +43,7 @@ export default function LoginPage() {
             </h1>
             <p className="flex items-center gap-1 text-xs font-medium text-forest">
               <ShieldCheck size={13} />
-              Telebirr verification & platform monitor
+              Verify.ET payment monitoring
             </p>
           </div>
         </div>
@@ -61,10 +59,7 @@ export default function LoginPage() {
           )}
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="admin-email"
-              className="block text-sm font-medium text-charcoal"
-            >
+            <label htmlFor="admin-email" className="block text-sm font-medium text-charcoal">
               Administrator email
             </label>
             <div className="relative">
@@ -86,10 +81,7 @@ export default function LoginPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="admin-password"
-              className="block text-sm font-medium text-charcoal"
-            >
+            <label htmlFor="admin-password" className="block text-sm font-medium text-charcoal">
               Password
             </label>
             <div className="relative">
@@ -126,8 +118,6 @@ export default function LoginPage() {
             {submitting ? "Signing in…" : "Sign in to Admin Portal"}
           </button>
         </form>
-
-
       </div>
     </div>
   );

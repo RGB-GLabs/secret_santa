@@ -10,18 +10,11 @@ import {
   UsersRound,
   Wallet,
 } from "lucide-react";
-import {
-  fetchAdminOverview,
-  fetchApiHealth,
-  type AdminOverview,
-  type ApiHealth,
-} from "@/lib/api";
+import { fetchAdminOverview, fetchApiHealth, type AdminOverview, type ApiHealth } from "@/lib/api";
 
 export default function OverviewPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
-  const [health, setHealth] = useState<{ ok: boolean; data: ApiHealth } | null>(
-    null
-  );
+  const [health, setHealth] = useState<{ ok: boolean; data: ApiHealth } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,9 +29,7 @@ export default function OverviewPage() {
       setOverview(ov);
       if (hl) setHealth({ ok: hl.ok, data: hl.data });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load platform overview."
-      );
+      setError(err instanceof Error ? err.message : "Failed to load platform overview.");
     } finally {
       setLoading(false);
     }
@@ -56,8 +47,8 @@ export default function OverviewPage() {
             Platform Overview
           </h1>
           <p className="mt-1 text-sm text-charcoal-soft">
-            Live registration payments, user activations, groups, and Telebirr
-            revenue monitoring.
+            Live registration payments, user activations, groups, and Telebirr/CBE revenue
+            monitoring.
           </p>
         </div>
         <button
@@ -82,13 +73,13 @@ export default function OverviewPage() {
 
       {overview && (
         <>
-          {/* Telebirr & Health Strip */}
+          {/* Receiving accounts & health strip */}
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="rounded-2xl border border-beige-dark/70 bg-white/85 p-5 shadow-soft">
               <div className="flex items-center justify-between">
                 <p className="flex items-center gap-2 text-sm font-semibold text-charcoal">
                   <Smartphone size={16} className="text-wine" />
-                  Active Telebirr Receiving Account
+                  Active Receiving Accounts
                 </p>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -104,15 +95,21 @@ export default function OverviewPage() {
               </div>
               <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-beige-dark/50 bg-cream/70 p-3 text-xs">
                 <div>
-                  <span className="text-charcoal-faint">Account Name</span>
+                  <span className="text-charcoal-faint">Telebirr Account</span>
                   <p className="mt-0.5 font-semibold text-charcoal">
                     {overview.telebirrConfig.accountName}
                   </p>
-                </div>
-                <div>
-                  <span className="text-charcoal-faint">Telebirr Number</span>
                   <p className="mt-0.5 font-mono font-semibold text-charcoal">
                     {overview.telebirrConfig.accountNumber}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-charcoal-faint">CBE Account</span>
+                  <p className="mt-0.5 font-semibold text-charcoal">
+                    {overview.cbeConfig.accountName}
+                  </p>
+                  <p className="mt-0.5 font-mono font-semibold text-charcoal">
+                    {overview.cbeConfig.accountNumber}
                   </p>
                 </div>
               </div>
@@ -126,9 +123,7 @@ export default function OverviewPage() {
                 </p>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                    health?.ok
-                      ? "bg-forest/10 text-forest"
-                      : "bg-wine/10 text-wine"
+                    health?.ok ? "bg-forest/10 text-forest" : "bg-wine/10 text-wine"
                   }`}
                 >
                   {health?.ok ? "Healthy" : "Check Required"}
@@ -154,9 +149,9 @@ export default function OverviewPage() {
           {/* KPI Grid */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <KpiCard
-              label="Pending 30 ETB Review"
+              label="Pending 30 ETB Verification"
               value={overview.registrationPayments.pendingVerification}
-              sub={`${overview.registrationPayments.pending} awaiting TXN submission`}
+              sub={`${overview.registrationPayments.pending} awaiting reference submission`}
               icon={<Clock size={18} />}
               tone="wine"
             />
@@ -188,19 +183,19 @@ export default function OverviewPage() {
             <div>
               <h2 className="font-display text-lg font-semibold text-charcoal">
                 {overview.registrationPayments.pendingVerification > 0
-                  ? `${overview.registrationPayments.pendingVerification} Telebirr transaction(s) waiting for manual verification`
-                  : "Registration verification queue is up to date"}
+                  ? `${overview.registrationPayments.pendingVerification} payment(s) awaiting Verify.ET verification`
+                  : "Verify.ET verification queue is up to date"}
               </h2>
               <p className="mt-0.5 text-xs text-charcoal-soft">
-                Compare each submitted TXN ID in your Telebirr merchant/app
-                history before approving to activate the user account.
+                Verify.ET automatically checks each submitted Telebirr or CBE reference and
+                activates accounts. This console is read-only monitoring.
               </p>
             </div>
             <Link
               to="/registration-payments"
               className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-wine px-4 py-2.5 text-xs font-semibold text-cream shadow-soft hover:bg-wine-dark"
             >
-              Open verification queue
+              Open payment monitor
               <ArrowRight size={14} />
             </Link>
           </div>
@@ -227,22 +222,18 @@ function KpiCard({
     tone === "wine"
       ? "bg-wine/10 text-wine"
       : tone === "forest"
-        ? "bg-forest/10 text-forest"
-        : "bg-beige text-charcoal";
+      ? "bg-forest/10 text-forest"
+      : "bg-beige text-charcoal";
 
   return (
     <div className="rounded-2xl border border-beige-dark/60 bg-white/85 p-5 shadow-soft">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-charcoal-soft">{label}</span>
-        <span
-          className={`flex h-8 w-8 items-center justify-center rounded-xl ${badgeTone}`}
-        >
+        <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${badgeTone}`}>
           {icon}
         </span>
       </div>
-      <p className="mt-3 font-display text-2xl font-semibold text-charcoal">
-        {value}
-      </p>
+      <p className="mt-3 font-display text-2xl font-semibold text-charcoal">{value}</p>
       <p className="mt-1 text-[11px] text-charcoal-faint">{sub}</p>
     </div>
   );

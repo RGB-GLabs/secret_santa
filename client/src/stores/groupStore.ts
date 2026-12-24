@@ -89,11 +89,7 @@ interface GroupState {
   ) => Promise<Participant>;
   removeParticipant: (groupId: string, participantRowId: string) => Promise<void>;
   leaveGroup: (groupId: string) => Promise<void>;
-  bulkImport: (
-    groupId: string,
-    rows: BulkImportInputRow[]
-  ) => Promise<BulkImportResult>;
-  markPayment: (participantRowId: string, paid: boolean) => Promise<void>;
+  bulkImport: (groupId: string, rows: BulkImportInputRow[]) => Promise<BulkImportResult>;
 
   createInvitation: (groupId: string, input: CreateInvitationInput) => Promise<Invitation>;
   resendInvitation: (groupId: string, invitationId: string) => Promise<void>;
@@ -122,9 +118,7 @@ export const useGroupStore = create<GroupState>((set, get) => {
     const memberOf = user
       ? new Set(
           participants
-            .filter(
-              (p) => p.userId === user.id && p.registrationStatus !== "left"
-            )
+            .filter((p) => p.userId === user.id && p.registrationStatus !== "left")
             .map((p) => p.groupId)
         )
       : new Set<string>();
@@ -394,21 +388,6 @@ export const useGroupStore = create<GroupState>((set, get) => {
       };
     },
 
-    markPayment: async (participantRowId, paid) => {
-      const participant = get().participants.find((p) => p.id === participantRowId);
-      if (participant && participantApiService.canUseParticipantBackend(participant.groupId)) {
-        await participantApiService.updateParticipant(
-          participant.groupId,
-          participantRowId,
-          { paymentStatus: paid ? "paid" : "pending" }
-        );
-        await loadGroupDetails(participant.groupId);
-        return;
-      }
-      participantService.markPayment(participantRowId, paid ? "paid" : "pending");
-      reloadMock();
-    },
-
     createInvitation: async (groupId, input) => {
       const user = withUser();
       if (invitationApiService.canUseInvitationBackend(groupId)) {
@@ -477,13 +456,7 @@ export const useGroupStore = create<GroupState>((set, get) => {
 
       if (drawApiService.canUseDrawBackend(groupId)) {
         const group = groupService.getGroupById(groupId) ?? { id: groupId };
-        const result = await drawApiService.executeDraw(
-          user,
-          group,
-          [],
-          policy,
-          revealAt
-        );
+        const result = await drawApiService.executeDraw(user, group, [], policy, revealAt);
         set((state) => ({
           groups: state.groups.map((g) =>
             g.id === groupId ? { ...g, status: "draw_completed" } : g
@@ -498,20 +471,14 @@ export const useGroupStore = create<GroupState>((set, get) => {
 
       const group = findGroup(groupId);
       const groupParticipants = participantService.getParticipants(groupId);
-      const result = assignmentService.executeDraw(
-        user,
-        group,
-        groupParticipants,
-        policy
-      );
+      const result = assignmentService.executeDraw(user, group, groupParticipants, policy);
 
       // Notify every registered participant with a linked user account.
       const userIds = new Set<string>();
       for (const p of groupParticipants) {
         if (
           p.userId &&
-          (p.registrationStatus === "registered" ||
-            p.registrationStatus === "admin")
+          (p.registrationStatus === "registered" || p.registrationStatus === "admin")
         ) {
           userIds.add(p.userId);
         }
@@ -542,10 +509,7 @@ export const useGroupStore = create<GroupState>((set, get) => {
 
     revealAssignment: async (groupId) => {
       const user = withUser();
-      const revealed = await assignmentApiService.revealMyAssignment(
-        user,
-        groupId
-      );
+      const revealed = await assignmentApiService.revealMyAssignment(user, groupId);
       if (!drawApiService.canUseDrawBackend(groupId)) {
         reloadMock();
       }
@@ -562,15 +526,10 @@ export function selectUserGroups(state: GroupState): Group[] {
   return state.userGroups;
 }
 
-export function selectGroupParticipants(
-  state: GroupState,
-  groupId: string
-): Participant[] {
+export function selectGroupParticipants(state: GroupState, groupId: string): Participant[] {
   return state.participants
     .filter((p) => p.groupId === groupId && p.registrationStatus !== "left")
-    .sort(
-      (a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()
-    );
+    .sort((a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime());
 }
 
 export function selectUserActivities(state: GroupState): Activity[] {

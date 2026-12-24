@@ -54,6 +54,10 @@ export interface AdminOverview {
     accountNumber: string;
     accountName: string;
   };
+  cbeConfig: {
+    accountNumber: string;
+    accountName: string;
+  };
   users: {
     total: number;
     active: number;
@@ -133,7 +137,7 @@ export class AdminApiError extends Error {
 }
 
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api/v1"
+  import.meta.env.VITE_API_BASE_URL ?? "https://secret-santa-oalj.onrender.com/api/v1"
 ).replace(/\/+$/, "");
 
 let inMemoryToken: string | null = null;
@@ -307,41 +311,7 @@ export async function fetchRegistrationPayments(params?: {
   return data.payments;
 }
 
-export async function approveRegistrationPayment(
-  paymentId: string,
-  verificationNotes?: string
-): Promise<AdminRegistrationPayment> {
-  const data = await apiRequest<{ payment: AdminRegistrationPayment }>(
-    `/payments/admin/registration/${paymentId}/approve`,
-    {
-      method: "POST",
-      body: verificationNotes?.trim()
-        ? { verificationNotes: verificationNotes.trim() }
-        : {},
-    }
-  );
-  return data.payment;
-}
 
-export async function rejectRegistrationPayment(
-  paymentId: string,
-  reason: string,
-  verificationNotes?: string
-): Promise<AdminRegistrationPayment> {
-  const data = await apiRequest<{ payment: AdminRegistrationPayment }>(
-    `/payments/admin/registration/${paymentId}/reject`,
-    {
-      method: "POST",
-      body: {
-        reason: reason.trim(),
-        ...(verificationNotes?.trim()
-          ? { verificationNotes: verificationNotes.trim() }
-          : {}),
-      },
-    }
-  );
-  return data.payment;
-}
 
 export async function fetchApiHealth(): Promise<{
   ok: boolean;

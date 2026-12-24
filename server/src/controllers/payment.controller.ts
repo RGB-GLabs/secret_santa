@@ -1,10 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { paymentService } from "../services/payment.service.js";
 import {
-  adminApproveRegistrationPayment,
   adminGetRegistrationPaymentById,
   adminListRegistrationPayments,
-  adminRejectRegistrationPayment,
   getAdminPlatformOverview,
   getRegistrationPaymentStatusByToken,
   resumeRegistrationPayment,
@@ -13,16 +11,13 @@ import {
 import { sendSuccess } from "../utils/api-response.js";
 import { AppError } from "../utils/app-error.js";
 import {
-  adminApproveRegistrationPaymentSchema,
   adminListRegistrationPaymentsQuerySchema,
-  adminRejectRegistrationPaymentSchema,
   createPaymentRecordSchema,
   groupIdParamsSchema,
   listPaymentsQuerySchema,
   paymentParamsSchema,
   registrationPaymentIdParamsSchema,
   registrationStatusTokenSchema,
-  rejectPaymentSchema,
   resumeRegistrationPaymentSchema,
   submitPaymentSchema,
   submitRegistrationTransactionSchema,
@@ -73,11 +68,7 @@ export async function createPaymentRecordController(
     const userId = requireActorId(req);
     const { groupId } = groupIdParamsSchema.parse(req.params);
     const input = createPaymentRecordSchema.parse(req.body);
-    const payment = await paymentService.createPaymentRecord(
-      userId,
-      groupId,
-      input,
-    );
+    const payment = await paymentService.createPaymentRecord(userId, groupId, input);
     sendSuccess(res, 201, "Payment record created", { payment });
   } catch (err) {
     next(err);
@@ -93,11 +84,7 @@ export async function listGroupPaymentsController(
     const userId = requireActorId(req);
     const { groupId } = groupIdParamsSchema.parse(req.params);
     const { status } = listPaymentsQuerySchema.parse(req.query);
-    const payments = await paymentService.listGroupPayments(
-      userId,
-      groupId,
-      status,
-    );
+    const payments = await paymentService.listGroupPayments(userId, groupId, status);
     sendSuccess(res, 200, "Group payments retrieved", { payments });
   } catch (err) {
     next(err);
@@ -112,10 +99,7 @@ export async function getGroupPaymentSummaryController(
   try {
     const userId = requireActorId(req);
     const { groupId } = groupIdParamsSchema.parse(req.params);
-    const summary = await paymentService.getGroupPaymentSummary(
-      userId,
-      groupId,
-    );
+    const summary = await paymentService.getGroupPaymentSummary(userId, groupId);
     sendSuccess(res, 200, "Payment summary retrieved", { summary });
   } catch (err) {
     next(err);
@@ -131,53 +115,8 @@ export async function submitPaymentController(
     const userId = requireActorId(req);
     const { groupId, paymentId } = paymentParamsSchema.parse(req.params);
     const input = submitPaymentSchema.parse(req.body);
-    const payment = await paymentService.submitPayment(
-      userId,
-      groupId,
-      paymentId,
-      input,
-    );
+    const payment = await paymentService.submitPayment(userId, groupId, paymentId, input);
     sendSuccess(res, 200, "Payment submitted for verification", { payment });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function approvePaymentController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const userId = requireActorId(req);
-    const { groupId, paymentId } = paymentParamsSchema.parse(req.params);
-    const payment = await paymentService.approvePayment(
-      userId,
-      groupId,
-      paymentId,
-    );
-    sendSuccess(res, 200, "Payment verified", { payment });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function rejectPaymentController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const userId = requireActorId(req);
-    const { groupId, paymentId } = paymentParamsSchema.parse(req.params);
-    const { reason } = rejectPaymentSchema.parse(req.body);
-    const payment = await paymentService.rejectPayment(
-      userId,
-      groupId,
-      paymentId,
-      reason,
-    );
-    sendSuccess(res, 200, "Payment rejected", { payment });
   } catch (err) {
     next(err);
   }
@@ -190,11 +129,8 @@ export async function getRegistrationPaymentStatusController(
 ): Promise<void> {
   try {
     const rawHeaderToken = req.get("x-registration-token");
-    const rawQueryToken =
-      typeof req.query.token === "string" ? req.query.token : undefined;
-    const token = registrationStatusTokenSchema.parse(
-      rawHeaderToken ?? rawQueryToken,
-    );
+    const rawQueryToken = typeof req.query.token === "string" ? req.query.token : undefined;
+    const token = registrationStatusTokenSchema.parse(rawHeaderToken ?? rawQueryToken);
     const result = await getRegistrationPaymentStatusByToken(token);
     sendSuccess(res, 200, "Registration payment status retrieved", result);
   } catch (err) {
@@ -228,12 +164,7 @@ export async function submitRegistrationTransactionController(
       : undefined;
     const input = submitRegistrationTransactionSchema.parse(req.body);
     const result = await submitRegistrationTransactionId(input, headerToken);
-    sendSuccess(
-      res,
-      200,
-      "Telebirr transaction ID submitted and pending admin verification",
-      result,
-    );
+    sendSuccess(res, 200, "Payment reference submitted for Verify.ET verification", result);
   } catch (err) {
     next(err);
   }
@@ -334,52 +265,6 @@ export async function adminGetRegistrationPaymentController(
     sendSuccess(res, 200, "Registration payment details retrieved", {
       payment,
     });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function adminApproveRegistrationPaymentController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const adminId = requireActorId(req);
-    const { paymentId } = registrationPaymentIdParamsSchema.parse(req.params);
-    const { verificationNotes } = adminApproveRegistrationPaymentSchema.parse(
-      req.body ?? {},
-    );
-    const payment = await adminApproveRegistrationPayment(
-      adminId,
-      paymentId,
-      verificationNotes,
-    );
-    sendSuccess(res, 200, "Registration payment approved and user activated", {
-      payment,
-    });
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function adminRejectRegistrationPaymentController(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const adminId = requireActorId(req);
-    const { paymentId } = registrationPaymentIdParamsSchema.parse(req.params);
-    const { reason, verificationNotes } =
-      adminRejectRegistrationPaymentSchema.parse(req.body);
-    const payment = await adminRejectRegistrationPayment(
-      adminId,
-      paymentId,
-      reason,
-      verificationNotes,
-    );
-    sendSuccess(res, 200, "Registration payment rejected", { payment });
   } catch (err) {
     next(err);
   }

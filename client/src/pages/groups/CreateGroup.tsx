@@ -21,11 +21,7 @@ import type { GroupVisibility, PaymentProvider } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
-import {
-  formatBudget,
-  formatDate,
-  fromDateTimeInputValue,
-} from "@/lib/format";
+import { formatBudget, formatDate, fromDateTimeInputValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface WizardForm {
@@ -112,11 +108,7 @@ export default function CreateGroup() {
       if (!Number.isFinite(max) || max <= 0) {
         next.budgetMax = "Enter a valid maximum budget.";
       }
-      if (
-        Number.isFinite(min) &&
-        Number.isFinite(max) &&
-        min > max
-      ) {
+      if (Number.isFinite(min) && Number.isFinite(max) && min > max) {
         next.budgetMin = "Minimum budget cannot exceed the maximum budget.";
       }
     }
@@ -135,8 +127,7 @@ export default function CreateGroup() {
         const reg = new Date(`${form.registrationDeadline}T23:59:59`).getTime();
         const draw = new Date(`${form.drawDate}T23:59:59`).getTime();
         if (reg >= draw) {
-          next.registrationDeadline =
-            "Registration must close before the draw date.";
+          next.registrationDeadline = "Registration must close before the draw date.";
         }
       }
       if (form.drawDate && form.exchangeDate) {
@@ -235,8 +226,8 @@ export default function CreateGroup() {
             Your group is ready!
           </h1>
           <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-charcoal-soft">
-            “{form.name}” has been created and you are its administrator. Invite
-            your participants and share the joy.
+            “{form.name}” has been created and you are its administrator. Invite your participants
+            and share the joy.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Button size="lg" onClick={finish} iconRight={<ArrowRight size={17} />}>
@@ -275,7 +266,13 @@ export default function CreateGroup() {
           </span>
           <span>{Math.round(progress)}%</span>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-beige" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+        <div
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-beige"
+          role="progressbar"
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
           <motion.div
             className="h-full rounded-full bg-wine"
             animate={{ width: `${progress}%` }}
@@ -293,7 +290,11 @@ export default function CreateGroup() {
                 i > step && "bg-beige/40 text-charcoal-faint"
               )}
             >
-              {i < step ? <Check size={12} aria-hidden="true" /> : <Icon size={12} aria-hidden="true" />}
+              {i < step ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <Icon size={12} aria-hidden="true" />
+              )}
               <span className="hidden truncate sm:inline">{title}</span>
             </li>
           ))}
@@ -335,11 +336,7 @@ export default function CreateGroup() {
             Continue
           </Button>
         ) : (
-          <Button
-            type="submit"
-            loading={submitting}
-            icon={<PartyPopper size={16} />}
-          >
+          <Button type="submit" loading={submitting} icon={<PartyPopper size={16} />}>
             {submitting ? "Creating…" : "Create group"}
           </Button>
         )}
@@ -535,13 +532,14 @@ function StepParticipation({
               onChange={(e) => set("participationFee", e.target.value)}
             />
             <Select
-              label="Payment method"
-              options={[{ value: "telebirr", label: "Manual Telebirr transfer" }]}
+              label="Preferred payment method"
+              options={[
+                { value: "telebirr", label: "Telebirr" },
+                { value: "cbe", label: "CBE" },
+              ]}
               value={form.paymentProvider ?? "telebirr"}
-              onChange={(e) =>
-                set("paymentProvider", e.target.value as PaymentProvider)
-              }
-              hint="Organizer verifies submitted Telebirr transaction IDs."
+              onChange={(e) => set("paymentProvider", e.target.value as PaymentProvider)}
+              hint="Verify.ET automatically confirms submitted payment references."
             />
           </div>
         </motion.div>
@@ -549,7 +547,11 @@ function StepParticipation({
 
       <div>
         <p className="mb-2 text-sm font-medium text-charcoal">Group visibility</p>
-        <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Group visibility">
+        <div
+          className="grid gap-2.5 sm:grid-cols-2"
+          role="radiogroup"
+          aria-label="Group visibility"
+        >
           <VisibilityOption
             active={form.visibility === "invitation_only"}
             onClick={() => set("visibility", "invitation_only")}
@@ -605,30 +607,42 @@ function StepReview({ form }: { form: WizardForm }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-charcoal-soft">
-        Almost there — review your group before creating it. You can step back
-        to any section to make changes.
+        Almost there — review your group before creating it. You can step back to any section to
+        make changes.
       </p>
       <ReviewSection title="Basics" icon={Gift}>
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-beige-dark/60 bg-cream text-xl" aria-hidden="true">
+          <span
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-beige-dark/60 bg-cream text-xl"
+            aria-hidden="true"
+          >
             {form.avatar}
           </span>
           <div>
             <p className="text-sm font-semibold text-charcoal">{form.name || "—"}</p>
-            <p className="text-xs text-charcoal-soft">
-              {form.description || "No description"}
-            </p>
+            <p className="text-xs text-charcoal-soft">{form.description || "No description"}</p>
           </div>
         </div>
         <p className="text-sm text-charcoal-soft">
-          Budget: <strong className="text-charcoal">{formatBudget(Number(form.budgetMin) || 0, Number(form.budgetMax) || 0)}</strong>
+          Budget:{" "}
+          <strong className="text-charcoal">
+            {formatBudget(Number(form.budgetMin) || 0, Number(form.budgetMax) || 0)}
+          </strong>
         </p>
       </ReviewSection>
       <ReviewSection title="Important dates" icon={CalendarClock}>
         <ul className="space-y-1.5 text-sm text-charcoal-soft">
-          <li>Registration closes: <strong className="text-charcoal">{formatDate(form.registrationDeadline)}</strong></li>
-          <li>Draw: <strong className="text-charcoal">{formatDate(form.drawDate)}</strong></li>
-          <li>Gift exchange: <strong className="text-charcoal">{formatDate(form.exchangeDate)}</strong></li>
+          <li>
+            Registration closes:{" "}
+            <strong className="text-charcoal">{formatDate(form.registrationDeadline)}</strong>
+          </li>
+          <li>
+            Draw: <strong className="text-charcoal">{formatDate(form.drawDate)}</strong>
+          </li>
+          <li>
+            Gift exchange:{" "}
+            <strong className="text-charcoal">{formatDate(form.exchangeDate)}</strong>
+          </li>
         </ul>
       </ReviewSection>
       <ReviewSection title="Participation" icon={Wallet}>
@@ -636,7 +650,10 @@ function StepReview({ form }: { form: WizardForm }) {
           {form.paymentRequired ? (
             <>
               Fee: <strong className="text-charcoal">{form.participationFee} ETB</strong> via{" "}
-              <strong className="text-charcoal">Telebirr</strong> (manual verification)
+              <strong className="text-charcoal">
+                {form.paymentProvider === "cbe" ? "CBE" : "Telebirr"}
+              </strong>{" "}
+              (verified automatically by Verify.ET)
             </>
           ) : (
             "No participation fee — joining is free."
@@ -645,15 +662,16 @@ function StepReview({ form }: { form: WizardForm }) {
         <p className="text-sm text-charcoal-soft">
           Visibility:{" "}
           <strong className="text-charcoal">
-            {form.visibility === "invitation_only" ? "Invitation only" : "Public discovery (coming soon)"}
+            {form.visibility === "invitation_only"
+              ? "Invitation only"
+              : "Public discovery (coming soon)"}
           </strong>
         </p>
       </ReviewSection>
       <div className="rounded-xl border border-beige-dark/60 bg-beige/30 p-4">
         <p className="flex items-start gap-2 text-xs leading-relaxed text-charcoal-soft">
           <Settings2 size={15} className="mt-0.5 shrink-0 text-wine" aria-hidden="true" />
-          You'll be the group administrator and the invitation code will be
-          generated automatically.
+          You'll be the group administrator and the invitation code will be generated automatically.
         </p>
       </div>
     </div>
@@ -679,4 +697,3 @@ function ReviewSection({
     </section>
   );
 }
-

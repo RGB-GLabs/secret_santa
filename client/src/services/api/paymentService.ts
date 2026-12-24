@@ -1,12 +1,9 @@
-import {
-  apiClient,
-  getAccessToken,
-  USE_MOCK_SERVICES,
-} from "@/services/api/apiClient";
+import { apiClient, getAccessToken, USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import * as mockPaymentService from "@/services/mock/paymentService";
 import type {
   Group,
   Participant,
+  PaymentMethod,
   PaymentRecord,
   PaymentSummary,
   PaymentVerificationStatus,
@@ -14,8 +11,7 @@ import type {
   User,
 } from "@/types";
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function canUsePaymentBackend(groupId?: string): boolean {
   if (USE_MOCK_SERVICES || !getAccessToken()) return false;
@@ -47,9 +43,7 @@ interface BackendGroupPayment {
   updatedAt: string;
 }
 
-function mapStatusToClient(
-  status: BackendGroupPayment["status"]
-): PaymentVerificationStatus {
+function mapStatusToClient(status: BackendGroupPayment["status"]): PaymentVerificationStatus {
   switch (status) {
     case "PENDING_VERIFICATION":
       return "pending_verification";
@@ -69,9 +63,7 @@ function toClientPaymentRecord(
 ): PaymentRecord {
   const matched =
     participants.find((p) => p.id === row.participantId) ??
-    (row.userId
-      ? participants.find((p) => p.userId === row.userId)
-      : undefined);
+    (row.userId ? participants.find((p) => p.userId === row.userId) : undefined);
 
   return {
     id: row.id,
@@ -83,7 +75,7 @@ function toClientPaymentRecord(
     userId: row.userId,
     amount: row.amount,
     currency: "ETB",
-    provider: row.provider === "Payo" ? "Payo" : "telebirr",
+    provider: row.provider === "cbe" ? "cbe" : row.provider === "Payo" ? "Payo" : "telebirr",
     status: mapStatusToClient(row.status),
     transactionReference: row.transactionReference,
     receiptImageUrl: row.receiptUrl,
@@ -157,6 +149,9 @@ export async function submitGroupPayment(
     receiptUrl: input.receiptImageUrl ?? null,
     receiptFileName: input.receiptFileName ?? null,
   };
+  if (input.paymentMethod) {
+    body.paymentMethod = input.paymentMethod;
+  }
   if (input.receiptMimeType) {
     body.receiptMimeType = input.receiptMimeType;
   }
@@ -171,51 +166,9 @@ export async function submitGroupPayment(
   return toClientPaymentRecord(data.payment, participants);
 }
 
-export async function approveGroupPayment(
-  admin: User,
-  group: Group,
-  participants: Participant[],
-  paymentId: string
-): Promise<PaymentRecord> {
-  if (!canUsePaymentBackend(group.id)) {
-    return mockPaymentService.approvePayment(admin, group, paymentId);
-  }
+// ── 30 ETB Registration Payment (Verify.ET — Telebirr or CBE) ───────────────
 
-  const data = await apiClient.requestData<{ payment: BackendGroupPayment }>(
-    `/payments/groups/${group.id}/${paymentId}/approve`,
-    { method: "POST" }
-  );
-  return toClientPaymentRecord(data.payment, participants);
-}
-
-export async function rejectGroupPayment(
-  admin: User,
-  group: Group,
-  participants: Participant[],
-  paymentId: string,
-  reason: string
-): Promise<PaymentRecord> {
-  if (!canUsePaymentBackend(group.id)) {
-    return mockPaymentService.rejectPayment(admin, group, paymentId, reason);
-  }
-
-  const data = await apiClient.requestData<{ payment: BackendGroupPayment }>(
-    `/payments/groups/${group.id}/${paymentId}/reject`,
-    {
-      method: "POST",
-      body: { reason: reason.trim() },
-    }
-  );
-  return toClientPaymentRecord(data.payment, participants);
-}
-
-// ── 30 ETB Registration Payment (Manual Telebirr) ────────────────────────────
-
-export type RegistrationPaymentStatus =
-  | "PENDING"
-  | "PENDING_VERIFICATION"
-  | "PAID"
-  | "REJECTED";
+export type RegistrationPaymentStatus = "PENDING" | "PENDING_VERIFICATION" | "PAID" | "REJECTED";
 
 export interface RegistrationPaymentView {
   id: string;
@@ -233,14 +186,16 @@ export interface RegistrationPaymentView {
   statusToken?: string;
 }
 
-export interface TelebirrPaymentInstructions {
-  paymentMethod: string;
+export interface PaymentInstructions {
+  paymentMethod: PaymentMethod;
   amount: number;
   currency: string;
   accountNumber: string;
   accountName: string;
   instructions: string;
 }
+
+export type TelebirrPaymentInstructions = PaymentInstructions;
 
 export interface RegistrationStatusLookupResult {
   payment: RegistrationPaymentView;
@@ -249,7 +204,8 @@ export interface RegistrationStatusLookupResult {
     isActive: boolean;
     isEmailVerified: boolean;
   };
-  paymentInstructions: TelebirrPaymentInstructions | null;
+  paymentInstructions: PaymentInstructions | null;
+  paymentOptions: Record<PaymentMethod, PaymentInstructions>;
 }
 
 export interface AdminRegistrationPaymentView {
@@ -289,14 +245,13 @@ export interface PendingRegistrationSession {
   email: string;
   statusToken?: string;
   payment?: RegistrationPaymentView;
-  instructions?: TelebirrPaymentInstructions | null;
+  instructions?: PaymentInstructions | null;
+  paymentOptions?: Record<PaymentMethod, PaymentInstructions> | null;
 }
 
 const PENDING_REG_KEY = "santa_pending_reg_payment";
 
-export function savePendingRegistrationSession(
-  session: PendingRegistrationSession
-): void {
+export function savePendingRegistrationSession(session: PendingRegistrationSession): void {
   try {
     sessionStorage.setItem(PENDING_REG_KEY, JSON.stringify(session));
   } catch {
@@ -336,7 +291,8 @@ export async function resumeRegistrationPayment(
 ): Promise<{
   registrationStatus: "PENDING_PAYMENT";
   payment: RegistrationPaymentView;
-  paymentInstructions: TelebirrPaymentInstructions;
+  paymentInstructions: PaymentInstructions;
+  paymentOptions: Record<PaymentMethod, PaymentInstructions>;
 }> {
   return apiClient.requestData("/payments/registration/resume", {
     method: "POST",
@@ -347,11 +303,21 @@ export async function resumeRegistrationPayment(
 
 export async function submitRegistrationTransaction(
   input:
-    | { statusToken: string; transactionId: string }
-    | { email: string; password: string; transactionId: string }
+    | {
+        statusToken: string;
+        transactionId: string;
+        paymentMethod?: PaymentMethod;
+      }
+    | {
+        email: string;
+        password: string;
+        transactionId: string;
+        paymentMethod?: PaymentMethod;
+      }
 ): Promise<{
   payment: RegistrationPaymentView;
-  paymentInstructions: TelebirrPaymentInstructions;
+  paymentInstructions: PaymentInstructions | null;
+  paymentOptions: Record<PaymentMethod, PaymentInstructions>;
 }> {
   return apiClient.requestData("/payments/registration/submit", {
     method: "POST",
@@ -379,38 +345,4 @@ export async function adminListRegistrationPayments(params?: {
     payments: AdminRegistrationPaymentView[];
   }>(`/payments/admin/registration${suffix}`);
   return data.payments;
-}
-
-export async function adminApproveRegistrationPayment(
-  paymentId: string,
-  verificationNotes?: string
-): Promise<AdminRegistrationPaymentView> {
-  const data = await apiClient.requestData<{
-    payment: AdminRegistrationPaymentView;
-  }>(`/payments/admin/registration/${paymentId}/approve`, {
-    method: "POST",
-    body: verificationNotes?.trim()
-      ? { verificationNotes: verificationNotes.trim() }
-      : {},
-  });
-  return data.payment;
-}
-
-export async function adminRejectRegistrationPayment(
-  paymentId: string,
-  reason: string,
-  verificationNotes?: string
-): Promise<AdminRegistrationPaymentView> {
-  const data = await apiClient.requestData<{
-    payment: AdminRegistrationPaymentView;
-  }>(`/payments/admin/registration/${paymentId}/reject`, {
-    method: "POST",
-    body: {
-      reason: reason.trim(),
-      ...(verificationNotes?.trim()
-        ? { verificationNotes: verificationNotes.trim() }
-        : {}),
-    },
-  });
-  return data.payment;
 }

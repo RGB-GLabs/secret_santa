@@ -11,7 +11,7 @@ import { Card, CardBody } from "@/components/ui/Card";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { GROUP_AVATARS } from "@/types/group";
-import type { GroupStatus } from "@/types";
+import type { GroupStatus, PaymentMethod } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
 import { fromDateTimeInputValue, toDateInputValue } from "@/lib/format";
@@ -42,6 +42,7 @@ export default function GroupSettings() {
   const [exchangeDate, setExchangeDate] = useState("");
   const [paymentRequired, setPaymentRequired] = useState(false);
   const [participationFee, setParticipationFee] = useState("50");
+  const [paymentProvider, setPaymentProvider] = useState<PaymentMethod>("telebirr");
   const [visibility, setVisibility] = useState<"invitation_only" | "public">("invitation_only");
   const [status, setStatus] = useState<GroupStatus>("registration_open");
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -60,6 +61,7 @@ export default function GroupSettings() {
     setExchangeDate(toDateInputValue(group.exchangeDate));
     setPaymentRequired(group.paymentRequired);
     setParticipationFee(String(group.participationFee || 50));
+    setPaymentProvider(group.paymentProvider === "cbe" ? "cbe" : "telebirr");
     setVisibility(group.visibility);
     setStatus(group.status);
   }, [group]);
@@ -126,7 +128,8 @@ export default function GroupSettings() {
     }
     if (paymentRequired) {
       const fee = Number(participationFee);
-      if (!Number.isFinite(fee) || fee < 1) next.participationFee = "Enter a valid fee (at least 1 ETB).";
+      if (!Number.isFinite(fee) || fee < 1)
+        next.participationFee = "Enter a valid fee (at least 1 ETB).";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -148,7 +151,7 @@ export default function GroupSettings() {
         exchangeDate: fromDateTimeInputValue(exchangeDate, "15:00"),
         paymentRequired,
         participationFee: paymentRequired ? Number(participationFee) : 0,
-        paymentProvider: paymentRequired ? "telebirr" : null,
+        paymentProvider: paymentRequired ? paymentProvider : null,
         visibility,
         status,
       });
@@ -180,10 +183,7 @@ export default function GroupSettings() {
         Back to group
       </Link>
 
-      <PageHeader
-        title="Group settings"
-        subtitle="Update the details of your gift exchange."
-      />
+      <PageHeader title="Group settings" subtitle="Update the details of your gift exchange." />
 
       <GroupTabs isAdmin />
 
@@ -206,7 +206,11 @@ export default function GroupSettings() {
           />
           <div>
             <p className="mb-2 text-sm font-medium text-charcoal">Group avatar</p>
-            <div className="grid grid-cols-5 gap-2 sm:grid-cols-10" role="radiogroup" aria-label="Group avatar">
+            <div
+              className="grid grid-cols-5 gap-2 sm:grid-cols-10"
+              role="radiogroup"
+              aria-label="Group avatar"
+            >
               {GROUP_AVATARS.map((emoji) => (
                 <button
                   key={emoji}
@@ -217,7 +221,9 @@ export default function GroupSettings() {
                   onClick={() => setAvatar(emoji)}
                   className={cn(
                     "flex h-11 items-center justify-center rounded-xl border text-xl transition-all",
-                    avatar === emoji ? "border-wine bg-wine/10 scale-105" : "border-beige-dark bg-cream hover:border-charcoal-faint/60"
+                    avatar === emoji
+                      ? "border-wine bg-wine/10 scale-105"
+                      : "border-beige-dark bg-cream hover:border-charcoal-faint/60"
                   )}
                 >
                   {emoji}
@@ -255,9 +261,7 @@ export default function GroupSettings() {
                 ? "This exchange has finished — status cannot move backwards."
                 : "Closing registration stops new participants from joining."
             }
-            disabled={
-              group.status === "draw_completed" || group.status === "exchange_completed"
-            }
+            disabled={group.status === "draw_completed" || group.status === "exchange_completed"}
           />
         </CardBody>
       </Card>
@@ -312,10 +316,15 @@ export default function GroupSettings() {
                 error={errors.participationFee}
                 onChange={(e) => setParticipationFee(e.target.value)}
               />
-              <Input
-                label="Payment method"
-                value="Manual Telebirr transfer"
-                readOnly
+              <Select
+                label="Preferred payment method"
+                value={paymentProvider}
+                options={[
+                  { value: "telebirr", label: "Telebirr" },
+                  { value: "cbe", label: "CBE" },
+                ]}
+                onChange={(e) => setPaymentProvider(e.target.value === "cbe" ? "cbe" : "telebirr")}
+                hint="Verify.ET automatically confirms submitted payment references."
               />
             </div>
           )}
@@ -349,8 +358,7 @@ export default function GroupSettings() {
 
       {membership && (
         <p className="text-xs text-charcoal-faint">
-          You are the administrator of this group — you cannot be removed as a
-          participant.
+          You are the administrator of this group — you cannot be removed as a participant.
         </p>
       )}
 
@@ -363,9 +371,8 @@ export default function GroupSettings() {
         destructive
         message={
           <>
-            Delete <strong className="text-charcoal">{group.name}</strong>? All
-            participants, invitations, and history will be permanently removed.
-            This cannot be undone.
+            Delete <strong className="text-charcoal">{group.name}</strong>? All participants,
+            invitations, and history will be permanently removed. This cannot be undone.
           </>
         }
       />
@@ -373,13 +380,7 @@ export default function GroupSettings() {
   );
 }
 
-function SectionTitle({
-  icon: Icon,
-  children,
-}: {
-  icon: typeof Gift;
-  children: React.ReactNode;
-}) {
+function SectionTitle({ icon: Icon, children }: { icon: typeof Gift; children: React.ReactNode }) {
   return (
     <h2 className="flex items-center gap-2 border-b border-beige-dark/50 pb-3 font-display text-base font-semibold text-charcoal">
       <Icon size={16} className="text-wine" aria-hidden="true" />

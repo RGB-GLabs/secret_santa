@@ -21,6 +21,10 @@ function formatGroup(
     visibility: group.visibility,
     budget: group.budget?.toString() ?? null,
     participationFee: group.participationFee?.toString() ?? null,
+    paymentProvider:
+      group.paymentProvider === "cbe" || group.paymentProvider === "telebirr"
+        ? group.paymentProvider
+        : null,
     currency: group.currency,
     registrationDeadline: group.registrationDeadline?.toISOString() ?? null,
     drawDate: group.drawDate?.toISOString() ?? null,
@@ -76,6 +80,7 @@ export const groupService = {
           visibility: body.visibility ?? GroupVisibility.PRIVATE,
           budget: body.budget,
           participationFee: body.participationFee,
+          paymentProvider: body.paymentProvider ?? null,
           currency: body.currency ?? "ETB",
           registrationDeadline: body.registrationDeadline
             ? new Date(body.registrationDeadline)
@@ -160,6 +165,7 @@ export const groupService = {
         ...(body.visibility !== undefined && { visibility: body.visibility }),
         ...(body.budget !== undefined && { budget: body.budget }),
         ...(body.participationFee !== undefined && { participationFee: body.participationFee }),
+        ...(body.paymentProvider !== undefined && { paymentProvider: body.paymentProvider }),
         ...(body.currency !== undefined && { currency: body.currency }),
         ...(body.registrationDeadline !== undefined && {
           registrationDeadline: new Date(body.registrationDeadline),

@@ -116,6 +116,32 @@ describe("POST /api/v1/groups", () => {
     expect(errors.some((e) => e.field === "drawDate")).toBe(true);
   });
 
+  it("supports Telebirr and CBE payment provider configuration", async () => {
+    const user = createUser();
+    const token = tokenFor(user.id);
+
+    const created = await createGroupViaApi(token, {
+      participationFee: 50,
+      paymentProvider: "cbe",
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data.paymentProvider).toBe("cbe");
+
+    const updated = await request(app)
+      .patch(`/api/v1/groups/${created.body.data.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ paymentProvider: "telebirr" });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.paymentProvider).toBe("telebirr");
+
+    const cleared = await request(app)
+      .patch(`/api/v1/groups/${created.body.data.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ paymentProvider: null, participationFee: 0 });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data.paymentProvider).toBeNull();
+  });
+
   it("401 when no token", async () => {
     const res = await request(app).post("/api/v1/groups").send({ name: "No Auth" });
     expect(res.status).toBe(401);
@@ -132,9 +158,7 @@ describe("GET /api/v1/groups", () => {
     await createGroupViaApi(tokenA, { name: "Group A" });
     await createGroupViaApi(tokenB, { name: "Group B" });
 
-    const res = await request(app)
-      .get("/api/v1/groups")
-      .set("Authorization", `Bearer ${tokenA}`);
+    const res = await request(app).get("/api/v1/groups").set("Authorization", `Bearer ${tokenA}`);
 
     expect(res.status).toBe(200);
     const groups = res.body.data.groups as Array<{ name: string }>;

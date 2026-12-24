@@ -15,6 +15,7 @@ export interface GroupResponse {
   visibility: GroupVisibility;
   budget: string | null;
   participationFee: string | null;
+  paymentProvider: "telebirr" | "cbe" | null;
   currency: string;
   registrationDeadline: string | null;
   drawDate: string | null;
@@ -33,6 +34,7 @@ export interface CreateGroupBody {
   visibility?: GroupVisibility;
   budget?: number;
   participationFee?: number;
+  paymentProvider?: "telebirr" | "cbe" | null;
   currency?: string;
   registrationDeadline?: string;
   drawDate?: string;
@@ -46,6 +48,7 @@ export interface UpdateGroupBody {
   visibility?: GroupVisibility;
   budget?: number;
   participationFee?: number;
+  paymentProvider?: "telebirr" | "cbe" | null;
   currency?: string;
   registrationDeadline?: string;
   drawDate?: string;

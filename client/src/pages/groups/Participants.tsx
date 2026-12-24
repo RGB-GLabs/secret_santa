@@ -10,7 +10,6 @@ import {
   Search,
   Trash2,
   UsersRound,
-  Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -21,7 +20,10 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { PaymentStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { GroupTabs } from "@/components/groups/GroupTabs";
-import { ParticipantFormModal, type ParticipantFormValues } from "@/components/participants/ParticipantFormModal";
+import {
+  ParticipantFormModal,
+  type ParticipantFormValues,
+} from "@/components/participants/ParticipantFormModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BulkUpload } from "@/components/participants/BulkUpload";
 import { REGISTRATION_STATUS_LABELS, GENDER_LABELS } from "@/types/participant";
@@ -40,7 +42,6 @@ export default function Participants() {
   const addParticipant = useGroupStore((s) => s.addParticipant);
   const updateParticipant = useGroupStore((s) => s.updateParticipant);
   const removeParticipant = useGroupStore((s) => s.removeParticipant);
-  const markPayment = useGroupStore((s) => s.markPayment);
 
   const [query, setQuery] = useState("");
   const [gender, setGender] = useState("all");
@@ -78,7 +79,11 @@ export default function Participants() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const rows = participants.filter((p) => {
-      if (q && !p.fullName.toLowerCase().includes(q) && !p.participantId.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !p.fullName.toLowerCase().includes(q) &&
+        !p.participantId.toLowerCase().includes(q)
+      ) {
         return false;
       }
       if (gender !== "all" && p.gender !== gender) return false;
@@ -96,9 +101,7 @@ export default function Participants() {
         case "gender":
           return a.gender.localeCompare(b.gender) * dir;
         default:
-          return (
-            (new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()) * dir
-          );
+          return (new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()) * dir;
       }
     });
   }, [participants, query, gender, registration, payment, sortField, sortDir]);
@@ -190,7 +193,9 @@ export default function Participants() {
 
       <PageHeader
         title="Participants"
-        subtitle={`${participants.length} ${participants.length === 1 ? "person" : "people"} in “${group.name}”.`}
+        subtitle={`${participants.length} ${participants.length === 1 ? "person" : "people"} in “${
+          group.name
+        }”.`}
         actions={
           canManage ? (
             <Button onClick={openAdd} icon={<Plus size={16} />}>
@@ -274,19 +279,35 @@ export default function Participants() {
         <table className="w-full text-left text-sm">
           <thead className="border-b border-beige-dark/60 bg-beige/30 text-xs uppercase tracking-wide text-charcoal-soft">
             <tr>
-              <Th onClick={() => toggleSort("fullName")} active={sortField === "fullName"} dir={sortDir}>
+              <Th
+                onClick={() => toggleSort("fullName")}
+                active={sortField === "fullName"}
+                dir={sortDir}
+              >
                 Name
               </Th>
-              <Th onClick={() => toggleSort("participantId")} active={sortField === "participantId"} dir={sortDir}>
+              <Th
+                onClick={() => toggleSort("participantId")}
+                active={sortField === "participantId"}
+                dir={sortDir}
+              >
                 ID
               </Th>
-              <Th onClick={() => toggleSort("gender")} active={sortField === "gender"} dir={sortDir}>
+              <Th
+                onClick={() => toggleSort("gender")}
+                active={sortField === "gender"}
+                dir={sortDir}
+              >
                 Gender
               </Th>
               <Th>Email</Th>
               <Th>Registration</Th>
               <Th>Payment</Th>
-              <Th onClick={() => toggleSort("joinedAt")} active={sortField === "joinedAt"} dir={sortDir}>
+              <Th
+                onClick={() => toggleSort("joinedAt")}
+                active={sortField === "joinedAt"}
+                dir={sortDir}
+              >
                 Joined
               </Th>
               <Th className="text-right">Actions</Th>
@@ -294,10 +315,7 @@ export default function Participants() {
           </thead>
           <tbody className="divide-y divide-beige-dark/40">
             {pageRows.map((p) => (
-              <tr
-                key={p.id}
-                className="transition-colors hover:bg-beige/20"
-              >
+              <tr key={p.id} className="transition-colors hover:bg-beige/20">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2.5">
                     <span
@@ -311,17 +329,13 @@ export default function Participants() {
                       {p.fullName.charAt(0).toUpperCase()}
                     </span>
                     <span className="font-medium text-charcoal">{p.fullName}</span>
-                    {p.registrationStatus === "admin" && (
-                      <Badge variant="wine">Admin</Badge>
-                    )}
+                    {p.registrationStatus === "admin" && <Badge variant="wine">Admin</Badge>}
                   </div>
                 </td>
                 <td className="px-4 py-3 font-mono text-xs text-charcoal-soft">
                   {p.participantId}
                 </td>
-                <td className="px-4 py-3 text-charcoal-soft">
-                  {GENDER_LABELS[p.gender]}
-                </td>
+                <td className="px-4 py-3 text-charcoal-soft">{GENDER_LABELS[p.gender]}</td>
                 <td className="px-4 py-3 text-charcoal-soft">
                   {p.email ? (
                     <a href={`mailto:${p.email}`} className="hover:text-wine">
@@ -337,8 +351,8 @@ export default function Participants() {
                       p.registrationStatus === "admin"
                         ? "wine"
                         : p.registrationStatus === "registered"
-                          ? "forest"
-                          : "beige"
+                        ? "forest"
+                        : "beige"
                     }
                   >
                     {REGISTRATION_STATUS_LABELS[p.registrationStatus]}
@@ -346,30 +360,7 @@ export default function Participants() {
                 </td>
                 <td className="px-4 py-3">
                   {group.paymentRequired && p.registrationStatus !== "admin" ? (
-                    <div className="flex items-center gap-2">
-                      <PaymentStatusBadge status={p.paymentStatus} />
-                      {p.paymentStatus === "pending" && canManage && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await markPayment(p.id, true);
-                              toast.success("Payment recorded", `${p.fullName} has paid the fee.`);
-                            } catch (err) {
-                              toast.error(
-                                "Payment update failed",
-                                err instanceof Error ? err.message : "Please try again."
-                              );
-                            }
-                          }}
-                          aria-label={`Mark payment as received for ${p.fullName}`}
-                          className="rounded-md p-1 text-forest transition-colors hover:bg-forest/10"
-                          title="Mark as paid"
-                        >
-                          <Wallet size={14} />
-                        </button>
-                      )}
-                    </div>
+                    <PaymentStatusBadge status={p.paymentStatus} />
                   ) : (
                     <span className="text-charcoal-faint">—</span>
                   )}
@@ -453,8 +444,8 @@ export default function Participants() {
                   p.registrationStatus === "admin"
                     ? "wine"
                     : p.registrationStatus === "registered"
-                      ? "forest"
-                      : "beige"
+                    ? "forest"
+                    : "beige"
                 }
               >
                 {REGISTRATION_STATUS_LABELS[p.registrationStatus]}
@@ -479,25 +470,6 @@ export default function Participants() {
                   <dd>
                     <PaymentStatusBadge status={p.paymentStatus} />
                   </dd>
-                  {p.paymentStatus === "pending" && canManage && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await markPayment(p.id, true);
-                          toast.success("Payment recorded");
-                        } catch (err) {
-                          toast.error(
-                            "Payment update failed",
-                            err instanceof Error ? err.message : "Please try again."
-                          );
-                        }
-                      }}
-                      className="text-forest underline-offset-2 hover:underline"
-                    >
-                      Mark paid
-                    </button>
-                  )}
                 </div>
               )}
             </dl>
@@ -545,8 +517,8 @@ export default function Participants() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between" aria-label="Pagination">
           <p className="text-xs text-charcoal-soft">
-            Showing {(safePage - 1) * perPage + 1}–
-            {Math.min(safePage * perPage, filtered.length)} of {filtered.length}
+            Showing {(safePage - 1) * perPage + 1}–{Math.min(safePage * perPage, filtered.length)}{" "}
+            of {filtered.length}
           </p>
           <div className="flex gap-1.5">
             <Button
@@ -584,7 +556,10 @@ export default function Participants() {
             <DetailRow label="Gender" value={GENDER_LABELS[detail.gender]} />
             <DetailRow label="Email" value={detail.email ?? "—"} />
             <DetailRow label="Phone" value={detail.phone ?? "—"} />
-            <DetailRow label="Registration" value={REGISTRATION_STATUS_LABELS[detail.registrationStatus]} />
+            <DetailRow
+              label="Registration"
+              value={REGISTRATION_STATUS_LABELS[detail.registrationStatus]}
+            />
             <DetailRow label="Payment" value={detail.paymentStatus.replace("_", " ")} />
             <DetailRow label="Joined" value={formatDate(detail.joinedAt)} />
             <DetailRow
@@ -615,8 +590,8 @@ export default function Participants() {
         destructive
         message={
           <>
-            Remove <strong className="text-charcoal">{removing?.fullName}</strong> from
-            “{group.name}”? This cannot be undone.
+            Remove <strong className="text-charcoal">{removing?.fullName}</strong> from “
+            {group.name}”? This cannot be undone.
           </>
         }
       />
@@ -627,10 +602,12 @@ export default function Participants() {
           <BulkUpload
             group={group}
             existingIds={existingIds}
-            onImported={(count) => toast.success(
-              "Import complete",
-              `${count} participant${count === 1 ? "" : "s"} added to the group.`
-            )}
+            onImported={(count) =>
+              toast.success(
+                "Import complete",
+                `${count} participant${count === 1 ? "" : "s"} added to the group.`
+              )
+            }
           />
         </section>
       )}
@@ -638,8 +615,8 @@ export default function Participants() {
       {/* Non-admin note */}
       {!canManage && membership && (
         <p className="text-center text-xs text-charcoal-faint">
-          You are viewing this group as a participant. Participant management is
-          available to group administrators.
+          You are viewing this group as a participant. Participant management is available to group
+          administrators.
         </p>
       )}
     </div>

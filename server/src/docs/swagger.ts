@@ -27,12 +27,22 @@ export const openApiSpec = {
   tags: [
     { name: "Health", description: "Service and database readiness checks" },
     { name: "Auth", description: "Authentication and user profile (Phase 2 — Mahi)" },
-    { name: "Groups", description: "Group management, participants, imports, invitations (Phase 3 — Meazi)" },
-    { name: "Draw", description: "Secret Santa draw and private assignment reveal (Phase 4 — Mahi)" },
+    {
+      name: "Groups",
+      description: "Group management, participants, imports, invitations (Phase 3 — Meazi)",
+    },
+    {
+      name: "Draw",
+      description: "Secret Santa draw and private assignment reveal (Phase 4 — Mahi)",
+    },
     { name: "Preferences", description: "Gift preferences (Phase 5 — Keri)" },
     { name: "Chat", description: "Anonymous two-way chat & Socket.IO events (Phase 5 — Keri)" },
     { name: "Notifications", description: "In-app and email notifications (Phase 5 — Keri)" },
-    { name: "Payments", description: "Manual Telebirr registration & group participation payment verification (Phase 6 — Keri)" },
+    {
+      name: "Payments",
+      description:
+        "Verify.ET-verified Telebirr/CBE registration & group participation payments (Phase 6 — Keri)",
+    },
   ],
   paths: {
     "/health": {
@@ -51,7 +61,10 @@ export const openApiSpec = {
         tags: ["Auth"],
         security: [],
         summary: "Register a new user account",
-        responses: { "201": { description: "Account created" }, "409": { description: "Email already taken" } },
+        responses: {
+          "201": { description: "Account created" },
+          "409": { description: "Email already taken" },
+        },
       },
     },
     "/auth/login": {
@@ -59,7 +72,10 @@ export const openApiSpec = {
         tags: ["Auth"],
         security: [],
         summary: "Sign in with email and password",
-        responses: { "200": { description: "Authenticated with access & refresh tokens" }, "401": { description: "Invalid credentials" } },
+        responses: {
+          "200": { description: "Authenticated with access & refresh tokens" },
+          "401": { description: "Invalid credentials" },
+        },
       },
     },
     "/groups": {
@@ -79,7 +95,10 @@ export const openApiSpec = {
         tags: ["Draw"],
         summary: "Execute Secret Santa weighted bipartite draw (Admin)",
         parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "201": { description: "Draw executed" }, "400": { description: "Not ready or already drawn" } },
+        responses: {
+          "201": { description: "Draw executed" },
+          "400": { description: "Not ready or already drawn" },
+        },
       },
     },
     "/groups/{groupId}/assignment/me": {
@@ -87,7 +106,10 @@ export const openApiSpec = {
         tags: ["Draw"],
         summary: "Retrieve the signed-in participant's private assignment",
         parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Private recipient projection" }, "404": { description: "No assignment found" } },
+        responses: {
+          "200": { description: "Private recipient projection" },
+          "404": { description: "No assignment found" },
+        },
       },
     },
     "/preferences/me": {
@@ -112,7 +134,10 @@ export const openApiSpec = {
         tags: ["Preferences"],
         summary: "Retrieve assigned recipient's gift preferences (Secret Santa only)",
         parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Recipient preferences" }, "403": { description: "Not assigned a recipient in this group" } },
+        responses: {
+          "200": { description: "Recipient preferences" },
+          "403": { description: "Not assigned a recipient in this group" },
+        },
       },
     },
     "/chat/conversations": {
@@ -134,21 +159,33 @@ export const openApiSpec = {
       get: {
         tags: ["Chat"],
         summary: "Get message history for an authorized conversation",
-        parameters: [{ name: "conversationId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Privacy-safe messages" }, "403": { description: "Not a conversation participant" } },
+        parameters: [
+          { name: "conversationId", in: "path", required: true, schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Privacy-safe messages" },
+          "403": { description: "Not a conversation participant" },
+        },
       },
       post: {
         tags: ["Chat"],
         summary: "Send an anonymous message in an authorized conversation",
-        parameters: [{ name: "conversationId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "201": { description: "Message sent and delivered via Socket.IO" }, "403": { description: "Forbidden" } },
+        parameters: [
+          { name: "conversationId", in: "path", required: true, schema: { type: "string" } },
+        ],
+        responses: {
+          "201": { description: "Message sent and delivered via Socket.IO" },
+          "403": { description: "Forbidden" },
+        },
       },
     },
     "/chat/conversations/{conversationId}/read": {
       patch: {
         tags: ["Chat"],
         summary: "Mark conversation messages as read for the current viewer role",
-        parameters: [{ name: "conversationId", in: "path", required: true, schema: { type: "string" } }],
+        parameters: [
+          { name: "conversationId", in: "path", required: true, schema: { type: "string" } },
+        ],
         responses: { "200": { description: "Marked read" } },
       },
     },
@@ -177,7 +214,9 @@ export const openApiSpec = {
       patch: {
         tags: ["Notifications"],
         summary: "Mark a single notification as read",
-        parameters: [{ name: "notificationId", in: "path", required: true, schema: { type: "string" } }],
+        parameters: [
+          { name: "notificationId", in: "path", required: true, schema: { type: "string" } },
+        ],
         responses: { "200": { description: "Marked read" }, "403": { description: "Forbidden" } },
       },
     },
@@ -185,7 +224,9 @@ export const openApiSpec = {
       delete: {
         tags: ["Notifications"],
         summary: "Delete a notification",
-        parameters: [{ name: "notificationId", in: "path", required: true, schema: { type: "string" } }],
+        parameters: [
+          { name: "notificationId", in: "path", required: true, schema: { type: "string" } },
+        ],
         responses: { "200": { description: "Deleted" }, "403": { description: "Forbidden" } },
       },
     },
@@ -209,7 +250,10 @@ export const openApiSpec = {
         tags: ["Payments"],
         summary: "List all group payment records (Admin)",
         parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Group payments" }, "403": { description: "Admin only" } },
+        responses: {
+          "200": { description: "Group payments" },
+          "403": { description: "Admin only" },
+        },
       },
       post: {
         tags: ["Payments"],
@@ -223,60 +267,47 @@ export const openApiSpec = {
         tags: ["Payments"],
         summary: "Get aggregated payment summary for a group (Admin)",
         parameters: [{ name: "groupId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Payment summary" }, "403": { description: "Admin only" } },
+        responses: {
+          "200": { description: "Payment summary" },
+          "403": { description: "Admin only" },
+        },
       },
     },
     "/payments/groups/{groupId}/{paymentId}/submit": {
       post: {
         tags: ["Payments"],
-        summary: "Submit Telebirr transaction reference and optional receipt metadata",
+        summary:
+          "Submit a Telebirr transaction ID or CBE reference (paymentMethod: telebirr | cbe) and optional receipt metadata for Verify.ET verification",
         parameters: [
           { name: "groupId", in: "path", required: true, schema: { type: "string" } },
           { name: "paymentId", in: "path", required: true, schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Pending verification" }, "403": { description: "Not your payment" } },
-      },
-    },
-    "/payments/groups/{groupId}/{paymentId}/approve": {
-      post: {
-        tags: ["Payments"],
-        summary: "Approve a submitted payment (Admin; blocks unsubmitted payments)",
-        parameters: [
-          { name: "groupId", in: "path", required: true, schema: { type: "string" } },
-          { name: "paymentId", in: "path", required: true, schema: { type: "string" } },
-        ],
-        responses: { "200": { description: "Verified" }, "400": { description: "Payment not submitted yet" } },
-      },
-    },
-    "/payments/groups/{groupId}/{paymentId}/reject": {
-      post: {
-        tags: ["Payments"],
-        summary: "Reject a submitted payment with reason (Admin)",
-        parameters: [
-          { name: "groupId", in: "path", required: true, schema: { type: "string" } },
-          { name: "paymentId", in: "path", required: true, schema: { type: "string" } },
-        ],
-        responses: { "200": { description: "Rejected" }, "400": { description: "Missing reason or invalid state" } },
+        responses: {
+          "200": { description: "Pending verification" },
+          "403": { description: "Not your payment" },
+        },
       },
     },
     "/payments/registration/status": {
       get: {
         tags: ["Payments"],
         security: [],
-        summary: "Check pending Telebirr registration payment status using opaque statusToken",
-        parameters: [
-          { name: "token", in: "query", required: false, schema: { type: "string" } },
-        ],
-        responses: { "200": { description: "Payment & account activation status" }, "404": { description: "Not found" } },
+        summary: "Check pending Telebirr/CBE registration payment status using opaque statusToken",
+        parameters: [{ name: "token", in: "query", required: false, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Payment & account activation status" },
+          "404": { description: "Not found" },
+        },
       },
     },
     "/payments/registration/submit": {
       post: {
         tags: ["Payments"],
         security: [],
-        summary: "Submit manual Telebirr transaction ID for 30 ETB registration payment (moves status to PENDING_VERIFICATION)",
+        summary:
+          "Submit a Telebirr transaction ID or CBE reference (paymentMethod: telebirr | cbe) for 30 ETB registration payment; Verify.ET confirms or rejects it automatically",
         responses: {
-          "200": { description: "Transaction ID saved for admin verification" },
+          "200": { description: "Payment verified, rejected, or pending Verify.ET verification" },
           "400": { description: "Invalid transaction ID format" },
           "409": { description: "Duplicate transaction ID or already approved" },
         },
@@ -286,36 +317,65 @@ export const openApiSpec = {
       post: {
         tags: ["Payments"],
         security: [],
-        summary: "Resume pending 30 ETB Telebirr registration payment and retrieve instructions",
-        responses: { "200": { description: "Payment record ready" }, "401": { description: "Invalid credentials" }, "409": { description: "Already paid" } },
+        summary:
+          "Resume pending 30 ETB registration payment and retrieve Telebirr/CBE instructions",
+        responses: {
+          "200": { description: "Payment record ready" },
+          "401": { description: "Invalid credentials" },
+          "409": { description: "Already paid" },
+        },
+      },
+    },
+    "/payments/admin/overview": {
+      get: {
+        tags: ["Payments"],
+        summary:
+          "Get read-only platform payment overview including Telebirr/CBE receiving accounts (Admin only)",
+        responses: {
+          "200": { description: "Platform overview" },
+          "403": { description: "Admin role required" },
+        },
       },
     },
     "/payments/admin/registration": {
       get: {
         tags: ["Payments"],
-        summary: "List registration payments with optional status and date filters (Admin only)",
-        responses: { "200": { description: "Filtered registration payments" }, "403": { description: "Admin role required" } },
+        summary:
+          "List registration payments with optional status and date filters for read-only monitoring (Admin only)",
+        responses: {
+          "200": { description: "Filtered registration payments" },
+          "403": { description: "Admin role required" },
+        },
       },
     },
     "/payments/admin/registration/pending": {
       get: {
         tags: ["Payments"],
-        summary: "List registration payments pending manual Telebirr verification (Admin only)",
-        responses: { "200": { description: "Pending registration payments" }, "403": { description: "Admin role required" } },
+        summary: "List registration payments pending Verify.ET verification (Admin only)",
+        responses: {
+          "200": { description: "Pending registration payments" },
+          "403": { description: "Admin role required" },
+        },
       },
     },
     "/payments/admin/registration/approved": {
       get: {
         tags: ["Payments"],
-        summary: "List approved registration payments (Admin only)",
-        responses: { "200": { description: "Approved registration payments" }, "403": { description: "Admin role required" } },
+        summary: "List Verify.ET-approved registration payments (Admin only)",
+        responses: {
+          "200": { description: "Approved registration payments" },
+          "403": { description: "Admin role required" },
+        },
       },
     },
     "/payments/admin/registration/rejected": {
       get: {
         tags: ["Payments"],
-        summary: "List rejected registration payments (Admin only)",
-        responses: { "200": { description: "Rejected registration payments" }, "403": { description: "Admin role required" } },
+        summary: "List Verify.ET-rejected registration payments (Admin only)",
+        responses: {
+          "200": { description: "Rejected registration payments" },
+          "403": { description: "Admin role required" },
+        },
       },
     },
     "/payments/admin/registration/{paymentId}": {
@@ -323,23 +383,11 @@ export const openApiSpec = {
         tags: ["Payments"],
         summary: "Get registration payment details by ID (Admin only)",
         parameters: [{ name: "paymentId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Payment details" }, "403": { description: "Admin role required" }, "404": { description: "Not found" } },
-      },
-    },
-    "/payments/admin/registration/{paymentId}/approve": {
-      post: {
-        tags: ["Payments"],
-        summary: "Approve manual Telebirr registration payment, activate account, and send verification email (Admin only)",
-        parameters: [{ name: "paymentId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Approved & account activated" }, "400": { description: "Missing TXN ID or invalid state" }, "403": { description: "Forbidden" }, "409": { description: "Already approved" } },
-      },
-    },
-    "/payments/admin/registration/{paymentId}/reject": {
-      post: {
-        tags: ["Payments"],
-        summary: "Reject manual Telebirr registration payment with reason (Admin only)",
-        parameters: [{ name: "paymentId", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Rejected" }, "400": { description: "Missing reason or invalid state" }, "403": { description: "Forbidden" } },
+        responses: {
+          "200": { description: "Payment details" },
+          "403": { description: "Admin role required" },
+          "404": { description: "Not found" },
+        },
       },
     },
   },

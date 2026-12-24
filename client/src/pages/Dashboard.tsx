@@ -71,20 +71,15 @@ export default function Dashboard() {
         g.status === "draw_completed"
     ).length,
     pendingInvitations: pendingInvites.length,
-    completedExchanges: groups.filter((g) => g.status === "exchange_completed")
-      .length,
+    completedExchanges: groups.filter((g) => g.status === "exchange_completed").length,
   };
 
   const upcoming = getUpcomingEventsFromGroups(groups, 5);
 
   const countFor = (groupId: string) =>
-    participants.filter(
-      (p) => p.groupId === groupId && p.registrationStatus !== "left"
-    ).length;
+    participants.filter((p) => p.groupId === groupId && p.registrationStatus !== "left").length;
 
-  const previewGroups = groups
-    .filter((g) => g.status !== "exchange_completed")
-    .slice(0, 3);
+  const previewGroups = groups.filter((g) => g.status !== "exchange_completed").slice(0, 3);
   const empty = groups.length === 0 && pendingInvites.length === 0;
 
   return (
@@ -218,9 +213,7 @@ export default function Dashboard() {
           {previewGroups.length > 0 && (
             <section aria-label="My groups">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl font-semibold text-charcoal">
-                  My groups
-                </h2>
+                <h2 className="font-display text-xl font-semibold text-charcoal">My groups</h2>
                 <Link
                   to="/groups"
                   className="inline-flex items-center gap-1 text-sm font-medium text-wine hover:underline"
@@ -290,10 +283,7 @@ export default function Dashboard() {
 
           <div className="grid gap-6 lg:grid-cols-5">
             {/* Upcoming events */}
-            <section
-              className="lg:col-span-2"
-              aria-label="Upcoming events"
-            >
+            <section className="lg:col-span-2" aria-label="Upcoming events">
               <div className="h-full rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft">
                 <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-charcoal">
                   <CalendarClock size={18} className="text-wine" aria-hidden="true" />
@@ -311,7 +301,10 @@ export default function Dashboard() {
                           to={`/groups/${event.groupId}`}
                           className="flex flex-wrap items-center gap-3 rounded-xl border border-beige-dark/50 bg-cream/60 p-3.5 transition-colors hover:border-wine/40 sm:flex-nowrap"
                         >
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-beige-dark/50 bg-white text-lg" aria-hidden="true">
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-beige-dark/50 bg-white text-lg"
+                            aria-hidden="true"
+                          >
                             {event.avatar}
                           </span>
                           <div className="min-w-0 flex-1">
@@ -382,10 +375,7 @@ function UnpaidNudges() {
   const participants = useGroupStore((s) => s.participants);
 
   const unpaid = participants.filter(
-    (p) =>
-      p.userId === user?.id &&
-      p.paymentStatus === "pending" &&
-      p.registrationStatus !== "left"
+    (p) => p.userId === user?.id && p.paymentStatus === "pending" && p.registrationStatus !== "left"
   );
 
   if (unpaid.length === 0) return null;
@@ -393,7 +383,10 @@ function UnpaidNudges() {
   if (!group) return null;
 
   return (
-    <section aria-label="Payment reminder" className="rounded-2xl border border-forest/25 bg-forest/5 p-5">
+    <section
+      aria-label="Payment reminder"
+      className="rounded-2xl border border-forest/25 bg-forest/5 p-5"
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
@@ -404,8 +397,9 @@ function UnpaidNudges() {
               Payment pending for “{group.name}”
             </p>
             <p className="mt-0.5 text-sm text-charcoal-soft">
-              This group requires a {group.participationFee} {group.currency} participation
-              fee via {group.paymentProvider}. Submit your payment reference to join the draw.
+              This group requires a {group.participationFee} {group.currency} participation fee via{" "}
+              {group.paymentProvider === "cbe" ? "CBE" : "Telebirr"}. Submit your payment reference
+              for automatic Verify.ET verification.
             </p>
           </div>
         </div>

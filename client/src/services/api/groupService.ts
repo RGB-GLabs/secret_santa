@@ -5,17 +5,12 @@
  * when no access token is present, or when the groupId is not a backend UUID.
  */
 
-import {
-  apiClient,
-  getAccessToken,
-  USE_MOCK_SERVICES,
-} from "@/services/api/apiClient";
+import { apiClient, getAccessToken, USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import type { Group, CreateGroupInput, UpdateGroupInput } from "@/types";
 
 // ── UUID guard (same pattern as drawService.ts) ───────────────────────────────
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isBackendGroupId(groupId: string): boolean {
   return UUID_REGEX.test(groupId);
@@ -36,6 +31,7 @@ interface BackendGroup {
   visibility: string;
   budget: string | null;
   participationFee: string | null;
+  paymentProvider?: string | null;
   currency: string;
   registrationDeadline: string | null;
   drawDate: string | null;
@@ -48,9 +44,7 @@ interface BackendGroup {
   myRole?: string;
 }
 
-function mapStatusToClient(
-  backendStatus: string
-): Group["status"] {
+function mapStatusToClient(backendStatus: string): Group["status"] {
   const map: Record<string, Group["status"]> = {
     DRAFT: "draft",
     ACTIVE: "registration_open",
@@ -74,12 +68,18 @@ function toClientGroup(bg: BackendGroup): Group {
     budgetMin: bg.budget ? Math.floor(Number(bg.budget) * 0.8) : 0,
     budgetMax: bg.budget ? Number(bg.budget) : 0,
     currency: "ETB",
-    registrationDeadline: bg.registrationDeadline ?? new Date(Date.now() + 7 * 86400000).toISOString(),
+    registrationDeadline:
+      bg.registrationDeadline ?? new Date(Date.now() + 7 * 86400000).toISOString(),
     drawDate: bg.drawDate ?? new Date(Date.now() + 14 * 86400000).toISOString(),
     exchangeDate: bg.revealDate ?? new Date(Date.now() + 21 * 86400000).toISOString(),
     paymentRequired: bg.participationFee ? Number(bg.participationFee) > 0 : false,
     participationFee: bg.participationFee ? Number(bg.participationFee) : 0,
-    paymentProvider: bg.participationFee && Number(bg.participationFee) > 0 ? "telebirr" : null,
+    paymentProvider:
+      bg.participationFee && Number(bg.participationFee) > 0
+        ? bg.paymentProvider === "cbe"
+          ? "cbe"
+          : "telebirr"
+        : null,
     visibility: mapVisibilityToClient(bg.visibility),
     ownerId: bg.createdById,
     status: mapStatusToClient(bg.status),
@@ -100,10 +100,7 @@ export interface UpcomingEvent {
 }
 
 /** Pure helper computing upcoming milestones from loaded groups. */
-export function getUpcomingEventsFromGroups(
-  groups: Group[],
-  limit = 6
-): UpcomingEvent[] {
+export function getUpcomingEventsFromGroups(groups: Group[], limit = 6): UpcomingEvent[] {
   const now = Date.now();
   const events: UpcomingEvent[] = [];
   for (const group of groups) {
@@ -152,6 +149,11 @@ export async function createGroup(input: CreateGroupInput): Promise<Group> {
     visibility: input.visibility === "public" ? "PUBLIC" : "PRIVATE",
     budget: input.budgetMax || undefined,
     participationFee: input.participationFee || undefined,
+    paymentProvider: input.paymentRequired
+      ? input.paymentProvider === "cbe"
+        ? "cbe"
+        : "telebirr"
+      : undefined,
     currency: "ETB",
     registrationDeadline: input.registrationDeadline,
     drawDate: input.drawDate,
@@ -168,16 +170,18 @@ export async function createGroup(input: CreateGroupInput): Promise<Group> {
   return created;
 }
 
-export async function updateGroup(
-  groupId: string,
-  input: UpdateGroupInput
-): Promise<Group> {
+export async function updateGroup(groupId: string, input: UpdateGroupInput): Promise<Group> {
   const body: Record<string, unknown> = {};
   if (input.name !== undefined) body.name = input.name;
   if (input.description !== undefined) body.description = input.description;
   if (input.budgetMax !== undefined) body.budget = input.budgetMax;
   if (input.participationFee !== undefined) body.participationFee = input.participationFee;
-  if (input.registrationDeadline !== undefined) body.registrationDeadline = input.registrationDeadline;
+  if (input.paymentProvider !== undefined) {
+    body.paymentProvider =
+      input.paymentProvider === "cbe" ? "cbe" : input.paymentProvider === null ? null : "telebirr";
+  }
+  if (input.registrationDeadline !== undefined)
+    body.registrationDeadline = input.registrationDeadline;
   if (input.drawDate !== undefined) body.drawDate = input.drawDate;
   if (input.exchangeDate !== undefined) body.revealDate = input.exchangeDate;
   if (input.visibility !== undefined) {
@@ -212,14 +216,19 @@ export async function updateGroupSettings(
   const body: Record<string, unknown> = {};
   if (input.budgetMax !== undefined) body.budget = input.budgetMax;
   if (input.participationFee !== undefined) body.participationFee = input.participationFee;
-  if (input.registrationDeadline !== undefined) body.registrationDeadline = input.registrationDeadline;
+  if (input.paymentProvider !== undefined) {
+    body.paymentProvider =
+      input.paymentProvider === "cbe" ? "cbe" : input.paymentProvider === null ? null : "telebirr";
+  }
+  if (input.registrationDeadline !== undefined)
+    body.registrationDeadline = input.registrationDeadline;
   if (input.visibility !== undefined) {
     body.visibility = input.visibility === "public" ? "PUBLIC" : "PRIVATE";
   }
 
-  const data = await apiClient.requestData<BackendGroup>(
-    `/groups/${groupId}/settings`,
-    { method: "PATCH", body }
-  );
+  const data = await apiClient.requestData<BackendGroup>(`/groups/${groupId}/settings`, {
+    method: "PATCH",
+    body,
+  });
   return toClientGroup(data);
 }

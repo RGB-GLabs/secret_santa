@@ -35,7 +35,7 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
 }
 
 const DEFAULT_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api/v1";
+  import.meta.env.VITE_API_BASE_URL ?? "https://secret-santa-oalj.onrender.com/api/v1";
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
@@ -90,7 +90,7 @@ function extractErrorMessage(status: number, payload: unknown): string {
 }
 
 export class ApiClient {
-  constructor(private readonly baseUrl: string = DEFAULT_BASE_URL) {}
+  constructor(private readonly baseUrl: string = DEFAULT_BASE_URL) { }
 
   private async executeFetch<T>(
     path: string,

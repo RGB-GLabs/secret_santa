@@ -1,28 +1,21 @@
 import { prisma } from "../config/database.js";
 import { env } from "../config/env.js";
-import {
-  Prisma,
-  type RegistrationPayment,
-  type User,
-} from "../generated/prisma/client.js";
+import { Prisma, type RegistrationPayment, type User } from "../generated/prisma/client.js";
 import type { PublicUser } from "../types/auth.types.js";
 import { AppError } from "../utils/app-error.js";
-import {
-  generateSecureToken,
-  hashPassword,
-  hashToken,
-  verifyPassword,
-} from "../utils/crypto.js";
+import { generateSecureToken, hashPassword, hashToken, verifyPassword } from "../utils/crypto.js";
 import type { RegisterInput } from "../validators/auth.validator.js";
 import type {
   AdminListRegistrationPaymentsQuery,
+  PaymentMethod,
   ResumeRegistrationPaymentInput,
   SubmitRegistrationTransactionInput,
 } from "../validators/payment.validator.js";
 import { emailService } from "./email.service.js";
+import { verifyEtService } from "./verify-et.service.js";
 
-export interface TelebirrPaymentInstructions {
-  paymentMethod: "telebirr";
+export interface PaymentInstructions {
+  paymentMethod: PaymentMethod;
   amount: number;
   currency: "ETB";
   accountNumber: string;
@@ -51,7 +44,8 @@ export interface RegistrationInitiationResult {
   payment: PublicRegistrationPaymentView & {
     statusToken: string;
   };
-  paymentInstructions: TelebirrPaymentInstructions;
+  paymentInstructions: PaymentInstructions;
+  paymentOptions: Record<PaymentMethod, PaymentInstructions>;
 }
 
 export interface RegistrationStatusLookupResult {
@@ -61,7 +55,8 @@ export interface RegistrationStatusLookupResult {
     isActive: boolean;
     isEmailVerified: boolean;
   };
-  paymentInstructions: TelebirrPaymentInstructions | null;
+  paymentInstructions: PaymentInstructions | null;
+  paymentOptions: Record<PaymentMethod, PaymentInstructions>;
 }
 
 export interface AdminRegistrationPaymentView {
@@ -139,27 +134,48 @@ function toPaymentView(row: RegistrationPayment): PublicRegistrationPaymentView 
   };
 }
 
-function getManualTelebirrInstructions(): TelebirrPaymentInstructions {
+function normalizePaymentMethod(value: string): PaymentMethod {
+  return value === "cbe" ? "cbe" : "telebirr";
+}
+
+function getPaymentInstructions(method: PaymentMethod): PaymentInstructions {
+  if (method === "cbe") {
+    return {
+      paymentMethod: "cbe",
+      amount: env.REGISTRATION_FEE_ETB,
+      currency: "ETB",
+      accountNumber: env.CBE_ACCOUNT_NUMBER,
+      accountName: env.CBE_ACCOUNT_NAME,
+      instructions: `Transfer ${env.REGISTRATION_FEE_ETB} ETB via CBE to ${env.CBE_ACCOUNT_NAME} (${env.CBE_ACCOUNT_NUMBER}), then submit your CBE transaction reference. Verify.ET confirms the payment automatically.`,
+    };
+  }
   return {
     paymentMethod: "telebirr",
     amount: env.REGISTRATION_FEE_ETB,
     currency: "ETB",
     accountNumber: env.TELEBIRR_ACCOUNT_NUMBER,
     accountName: env.TELEBIRR_ACCOUNT_NAME,
-    instructions: `Send ${env.REGISTRATION_FEE_ETB} ETB manually via Telebirr to ${env.TELEBIRR_ACCOUNT_NAME} (${env.TELEBIRR_ACCOUNT_NUMBER}), then submit your Telebirr transaction ID for administrator verification.`,
+    instructions: `Send ${env.REGISTRATION_FEE_ETB} ETB via Telebirr to ${env.TELEBIRR_ACCOUNT_NAME} (${env.TELEBIRR_ACCOUNT_NUMBER}), then submit your Telebirr transaction ID. Verify.ET confirms the payment automatically.`,
   };
 }
 
+function getPaymentOptions(): Record<PaymentMethod, PaymentInstructions> {
+  return {
+    telebirr: getPaymentInstructions("telebirr"),
+    cbe: getPaymentInstructions("cbe"),
+  };
+}
+
+function getSettlementAccount(method: PaymentMethod): string {
+  return method === "cbe" ? env.CBE_ACCOUNT_NUMBER : env.TELEBIRR_ACCOUNT_NUMBER;
+}
+
 function getPendingUserCutoffDate(): Date {
-  return new Date(
-    Date.now() - env.REGISTRATION_PENDING_USER_TTL_HOURS * 60 * 60 * 1000,
-  );
+  return new Date(Date.now() - env.REGISTRATION_PENDING_USER_TTL_HOURS * 60 * 60 * 1000);
 }
 
 function getEmailVerificationExpiryDate(): Date {
-  return new Date(
-    Date.now() + env.EMAIL_VERIFICATION_EXPIRES_HOURS * 60 * 60 * 1000,
-  );
+  return new Date(Date.now() + env.EMAIL_VERIFICATION_EXPIRES_HOURS * 60 * 60 * 1000);
 }
 
 type PaymentWithUsers = RegistrationPayment & {
@@ -213,9 +229,124 @@ function toAdminPaymentView(row: PaymentWithUsers): AdminRegistrationPaymentView
   };
 }
 
-async function resumeExistingPendingPayment(
-  user: User,
-): Promise<RegistrationInitiationResult> {
+type RegistrationPaymentWithUser = RegistrationPayment & { user: User };
+
+function buildVerifyEtNote(requestId?: string): string {
+  return requestId ? `Verified via Verify.ET (requestId: ${requestId})` : "Verified via Verify.ET";
+}
+
+async function fulfillVerifiedRegistrationPayment(
+  payment: RegistrationPaymentWithUser,
+  options: {
+    reviewedByAdminId: string | null;
+    verificationNotes: string | null;
+  },
+): Promise<string | null> {
+  const now = new Date();
+  let rawVerificationToken: string | null = null;
+
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.registrationPayment.updateMany({
+      where: {
+        id: payment.id,
+        status: "PENDING_VERIFICATION",
+      },
+      data: {
+        status: "PAID",
+        verifiedAt: now,
+        reviewedByAdminId: options.reviewedByAdminId,
+        verificationNotes: options.verificationNotes,
+        rejectedAt: null,
+        rejectionReason: null,
+      },
+    });
+
+    if (claimed.count !== 1) {
+      const latest = await tx.registrationPayment.findUnique({
+        where: { id: payment.id },
+        select: { status: true },
+      });
+      throw new AppError(
+        latest?.status === "PAID"
+          ? "This payment has already been approved"
+          : `Payment cannot be approved in its current state (${latest?.status ?? "UNKNOWN"})`,
+        409,
+      );
+    }
+
+    const freshUser = await tx.user.findUnique({
+      where: { id: payment.userId },
+      select: {
+        id: true,
+        isEmailVerified: true,
+        registrationPaymentStatus: true,
+      },
+    });
+
+    if (!freshUser) {
+      throw new AppError("Associated user not found", 404);
+    }
+
+    if (freshUser.registrationPaymentStatus === "VERIFIED") {
+      throw new AppError("User already has an approved registration payment", 409);
+    }
+
+    await tx.user.update({
+      where: { id: payment.userId },
+      data: {
+        isActive: true,
+        registrationPaymentStatus: "VERIFIED",
+      },
+    });
+
+    if (!freshUser.isEmailVerified) {
+      const token = generateSecureToken(32);
+      const tokenHash = hashToken(token);
+      rawVerificationToken = token;
+
+      await tx.emailVerificationToken.updateMany({
+        where: { userId: payment.userId, usedAt: null },
+        data: { usedAt: now },
+      });
+
+      await tx.emailVerificationToken.create({
+        data: {
+          userId: payment.userId,
+          tokenHash,
+          expiresAt: getEmailVerificationExpiryDate(),
+        },
+      });
+    }
+  });
+
+  if (env.NODE_ENV !== "test") {
+    const verifier = options.reviewedByAdminId ? `Admin ${options.reviewedByAdminId}` : "Verify.ET";
+    console.info(
+      `[Audit:RegistrationPayment] ${verifier} APPROVED payment ${payment.id} for user ${payment.userId} (txn=${payment.transactionId}, amount=${payment.amount} ${payment.currency})`,
+    );
+  }
+
+  if (rawVerificationToken) {
+    try {
+      await emailService.sendVerificationEmail({
+        to: payment.user.email,
+        firstName: payment.user.firstName,
+        token: rawVerificationToken,
+        expiresInHours: env.EMAIL_VERIFICATION_EXPIRES_HOURS,
+      });
+    } catch {
+      if (env.NODE_ENV !== "test") {
+        console.error(
+          `[RegistrationPayment] Payment ${payment.id} approved and user activated, but verification email delivery failed.`,
+        );
+      }
+    }
+  }
+
+  return rawVerificationToken;
+}
+
+async function resumeExistingPendingPayment(user: User): Promise<RegistrationInitiationResult> {
   if (user.registrationPaymentStatus === "VERIFIED" || user.isActive) {
     throw new AppError(
       "This account has already completed registration payment. Please log in.",
@@ -260,7 +391,8 @@ async function resumeExistingPendingPayment(
       ...toPaymentView(paymentRow),
       statusToken: rawStatusToken,
     },
-    paymentInstructions: getManualTelebirrInstructions(),
+    paymentInstructions: getPaymentInstructions(normalizePaymentMethod(paymentRow.paymentMethod)),
+    paymentOptions: getPaymentOptions(),
   };
 }
 
@@ -272,17 +404,11 @@ export async function initiatePaidRegistration(
   });
 
   if (existing) {
-    if (
-      existing.registrationPaymentStatus !== "PENDING" ||
-      existing.isActive
-    ) {
+    if (existing.registrationPaymentStatus !== "PENDING" || existing.isActive) {
       throw new AppError("An account with this email already exists", 409);
     }
 
-    const passwordMatches = await verifyPassword(
-      input.password,
-      existing.passwordHash,
-    );
+    const passwordMatches = await verifyPassword(input.password, existing.passwordHash);
 
     if (passwordMatches) {
       return resumeExistingPendingPayment(existing);
@@ -343,13 +469,11 @@ export async function initiatePaidRegistration(
         ...toPaymentView(payment),
         statusToken: rawStatusToken,
       },
-      paymentInstructions: getManualTelebirrInstructions(),
+      paymentInstructions: getPaymentInstructions(normalizePaymentMethod(payment.paymentMethod)),
+      paymentOptions: getPaymentOptions(),
     };
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       throw new AppError("An account with this email already exists", 409);
     }
     throw error;
@@ -386,7 +510,10 @@ export async function getRegistrationPaymentStatusByToken(
       isEmailVerified: record.user.isEmailVerified,
     },
     paymentInstructions:
-      record.status === "PAID" ? null : getManualTelebirrInstructions(),
+      record.status === "PAID"
+        ? null
+        : getPaymentInstructions(normalizePaymentMethod(record.paymentMethod)),
+    paymentOptions: getPaymentOptions(),
   };
 }
 
@@ -426,7 +553,8 @@ export async function submitRegistrationTransactionId(
   headerToken?: string,
 ): Promise<{
   payment: PublicRegistrationPaymentView;
-  paymentInstructions: TelebirrPaymentInstructions;
+  paymentInstructions: PaymentInstructions | null;
+  paymentOptions: Record<PaymentMethod, PaymentInstructions>;
 }> {
   let payment: RegistrationPayment & { user: User };
 
@@ -445,9 +573,7 @@ export async function submitRegistrationTransactionId(
     const user = await prisma.user.findUnique({
       where: { email: input.email },
     });
-    const passwordMatches = user
-      ? await verifyPassword(input.password, user.passwordHash)
-      : false;
+    const passwordMatches = user ? await verifyPassword(input.password, user.passwordHash) : false;
     if (!user || !passwordMatches) {
       throw new AppError("Invalid email or password", 401);
     }
@@ -468,16 +594,10 @@ export async function submitRegistrationTransactionId(
   }
 
   if (payment.status === "PAID" || payment.user.registrationPaymentStatus === "VERIFIED") {
-    throw new AppError(
-      "Approved payments cannot have their transaction ID modified",
-      409,
-    );
+    throw new AppError("Approved payments cannot have their transaction ID modified", 409);
   }
 
-  if (
-    payment.amount !== env.REGISTRATION_FEE_ETB ||
-    payment.currency !== "ETB"
-  ) {
+  if (payment.amount !== env.REGISTRATION_FEE_ETB || payment.currency !== "ETB") {
     throw new AppError(
       `Payment record does not match expected ${env.REGISTRATION_FEE_ETB} ETB amount`,
       400,
@@ -485,6 +605,8 @@ export async function submitRegistrationTransactionId(
   }
 
   const normalizedTxnId = input.transactionId.trim().toUpperCase();
+  const paymentMethod: PaymentMethod =
+    input.paymentMethod ?? normalizePaymentMethod(payment.paymentMethod);
 
   const duplicateTxn = await prisma.registrationPayment.findUnique({
     where: { transactionId: normalizedTxnId },
@@ -492,41 +614,95 @@ export async function submitRegistrationTransactionId(
   });
   if (duplicateTxn && duplicateTxn.id !== payment.id) {
     throw new AppError(
-      "This Telebirr transaction ID has already been submitted for another payment",
+      "This payment reference has already been submitted for another payment",
       409,
     );
   }
 
   const now = new Date();
+  let updated: RegistrationPayment;
   try {
-    const updated = await prisma.registrationPayment.update({
+    updated = await prisma.registrationPayment.update({
       where: { id: payment.id },
       data: {
         transactionId: normalizedTxnId,
-        paymentMethod: "telebirr",
+        paymentMethod,
         status: "PENDING_VERIFICATION",
         submittedAt: now,
         rejectedAt: null,
         rejectionReason: null,
       },
     });
-
-    return {
-      payment: toPaymentView(updated),
-      paymentInstructions: getManualTelebirrInstructions(),
-    };
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       throw new AppError(
-        "This Telebirr transaction ID has already been submitted for another payment",
+        "This payment reference has already been submitted for another payment",
         409,
       );
     }
     throw error;
   }
+
+  const updatedPayment: RegistrationPaymentWithUser = {
+    ...payment,
+    ...updated,
+  };
+
+  const verification = await verifyEtService.verifyPayment({
+    paymentMethod,
+    transactionId: normalizedTxnId,
+    expectedAmount: env.REGISTRATION_FEE_ETB,
+    expectedCurrency: payment.currency,
+    settlementAccount: getSettlementAccount(paymentMethod),
+    idempotencyKey: `registration-${payment.id}-${paymentMethod}-${normalizedTxnId}`,
+  });
+
+  if (verification.status === "verified") {
+    await fulfillVerifiedRegistrationPayment(updatedPayment, {
+      reviewedByAdminId: null,
+      verificationNotes: buildVerifyEtNote(verification.requestId),
+    });
+    const paid = await prisma.registrationPayment.findUnique({
+      where: { id: payment.id },
+    });
+    return {
+      payment: toPaymentView(paid ?? updatedPayment),
+      paymentInstructions: null,
+      paymentOptions: getPaymentOptions(),
+    };
+  }
+
+  if (verification.status === "rejected") {
+    const reason = verification.reason ?? "Verify.ET could not verify this payment";
+    const rejected = await prisma.registrationPayment.update({
+      where: { id: payment.id },
+      data: {
+        status: "REJECTED",
+        rejectedAt: new Date(),
+        rejectionReason: reason,
+        verificationNotes: `Verify.ET rejected submission: ${reason}`,
+      },
+    });
+    return {
+      payment: toPaymentView(rejected),
+      paymentInstructions: getPaymentInstructions(paymentMethod),
+      paymentOptions: getPaymentOptions(),
+    };
+  }
+
+  // Verify.ET is temporarily unavailable (or not configured): keep the
+  // submission pending so the user can resubmit and retry verification.
+  if (env.NODE_ENV !== "test") {
+    console.warn(
+      `[RegistrationPayment] Verify.ET unavailable for payment ${payment.id}: ${verification.reason ?? "unknown error"}`,
+    );
+  }
+
+  return {
+    payment: toPaymentView(updatedPayment),
+    paymentInstructions: getPaymentInstructions(paymentMethod),
+    paymentOptions: getPaymentOptions(),
+  };
 }
 
 const adminPaymentInclude = {
@@ -573,9 +749,7 @@ export async function adminListRegistrationPayments(
     },
     include: adminPaymentInclude,
     orderBy:
-      query.status === "PENDING_VERIFICATION"
-        ? { submittedAt: "asc" }
-        : { createdAt: "desc" },
+      query.status === "PENDING_VERIFICATION" ? { submittedAt: "asc" } : { createdAt: "desc" },
     take: query.limit,
   });
 
@@ -595,228 +769,14 @@ export async function adminGetRegistrationPaymentById(
   return toAdminPaymentView(row as PaymentWithUsers);
 }
 
-export async function adminApproveRegistrationPayment(
-  adminUserId: string,
-  paymentId: string,
-  verificationNotes?: string,
-): Promise<AdminRegistrationPaymentView> {
-  const payment = await prisma.registrationPayment.findUnique({
-    where: { id: paymentId },
-    include: { user: true },
-  });
-
-  if (!payment) {
-    throw new AppError("Registration payment not found", 404);
-  }
-
-  if (payment.userId === adminUserId) {
-    throw new AppError(
-      "Administrators cannot approve their own registration payment",
-      403,
-    );
-  }
-
-  if (payment.status === "PAID") {
-    throw new AppError("This payment has already been approved", 409);
-  }
-
-  if (payment.status !== "PENDING_VERIFICATION") {
-    throw new AppError(
-      `Only payments pending verification can be approved (current status: ${payment.status})`,
-      400,
-    );
-  }
-
-  if (!payment.transactionId || !payment.transactionId.trim()) {
-    throw new AppError(
-      "Cannot approve payment without a submitted Telebirr transaction ID",
-      400,
-    );
-  }
-
-  if (
-    payment.amount !== env.REGISTRATION_FEE_ETB ||
-    payment.currency !== "ETB"
-  ) {
-    throw new AppError(
-      `Payment amount (${payment.amount} ${payment.currency}) does not match expected ${env.REGISTRATION_FEE_ETB} ETB`,
-      400,
-    );
-  }
-
-  const now = new Date();
-  let rawVerificationToken: string | null = null;
-
-  await prisma.$transaction(async (tx) => {
-    const claimed = await tx.registrationPayment.updateMany({
-      where: {
-        id: payment.id,
-        status: "PENDING_VERIFICATION",
-      },
-      data: {
-        status: "PAID",
-        verifiedAt: now,
-        reviewedByAdminId: adminUserId,
-        verificationNotes: verificationNotes?.trim() || null,
-        rejectedAt: null,
-        rejectionReason: null,
-      },
-    });
-
-    if (claimed.count !== 1) {
-      const latest = await tx.registrationPayment.findUnique({
-        where: { id: payment.id },
-        select: { status: true },
-      });
-      throw new AppError(
-        latest?.status === "PAID"
-          ? "This payment has already been approved"
-          : `Payment cannot be approved in its current state (${latest?.status ?? "UNKNOWN"})`,
-        409,
-      );
-    }
-
-    const freshUser = await tx.user.findUnique({
-      where: { id: payment.userId },
-      select: {
-        id: true,
-        isEmailVerified: true,
-        registrationPaymentStatus: true,
-      },
-    });
-
-    if (!freshUser) {
-      throw new AppError("Associated user not found", 404);
-    }
-
-    if (freshUser.registrationPaymentStatus === "VERIFIED") {
-      throw new AppError(
-        "User already has an approved registration payment",
-        409,
-      );
-    }
-
-    await tx.user.update({
-      where: { id: payment.userId },
-      data: {
-        isActive: true,
-        registrationPaymentStatus: "VERIFIED",
-      },
-    });
-
-    if (!freshUser.isEmailVerified) {
-      const token = generateSecureToken(32);
-      const tokenHash = hashToken(token);
-      rawVerificationToken = token;
-
-      await tx.emailVerificationToken.updateMany({
-        where: { userId: payment.userId, usedAt: null },
-        data: { usedAt: now },
-      });
-
-      await tx.emailVerificationToken.create({
-        data: {
-          userId: payment.userId,
-          tokenHash,
-          expiresAt: getEmailVerificationExpiryDate(),
-        },
-      });
-    }
-  });
-
-  if (env.NODE_ENV !== "test") {
-    console.info(
-      `[Audit:RegistrationPayment] Admin ${adminUserId} APPROVED payment ${paymentId} for user ${payment.userId} (txn=${payment.transactionId}, amount=${payment.amount} ${payment.currency})`,
-    );
-  }
-
-  if (rawVerificationToken) {
-    try {
-      await emailService.sendVerificationEmail({
-        to: payment.user.email,
-        firstName: payment.user.firstName,
-        token: rawVerificationToken,
-        expiresInHours: env.EMAIL_VERIFICATION_EXPIRES_HOURS,
-      });
-    } catch {
-      if (env.NODE_ENV !== "test") {
-        console.error(
-          `[RegistrationPayment] Payment ${payment.id} approved and user activated, but verification email delivery failed.`,
-        );
-      }
-    }
-  }
-
-  return adminGetRegistrationPaymentById(paymentId);
-}
-
-export async function adminRejectRegistrationPayment(
-  adminUserId: string,
-  paymentId: string,
-  reason: string,
-  verificationNotes?: string,
-): Promise<AdminRegistrationPaymentView> {
-  const payment = await prisma.registrationPayment.findUnique({
-    where: { id: paymentId },
-  });
-
-  if (!payment) {
-    throw new AppError("Registration payment not found", 404);
-  }
-
-  if (payment.userId === adminUserId) {
-    throw new AppError(
-      "Administrators cannot reject their own registration payment",
-      403,
-    );
-  }
-
-  if (payment.status === "PAID") {
-    throw new AppError("Cannot reject an already approved payment", 409);
-  }
-
-  if (payment.status !== "PENDING_VERIFICATION") {
-    throw new AppError(
-      `Only payments pending verification can be rejected (current status: ${payment.status})`,
-      400,
-    );
-  }
-
-  const now = new Date();
-  const updated = await prisma.registrationPayment.updateMany({
-    where: {
-      id: payment.id,
-      status: "PENDING_VERIFICATION",
-    },
-    data: {
-      status: "REJECTED",
-      rejectedAt: now,
-      reviewedByAdminId: adminUserId,
-      rejectionReason: reason.trim(),
-      verificationNotes: verificationNotes?.trim() || null,
-    },
-  });
-
-  if (updated.count !== 1) {
-    throw new AppError(
-      "Payment status changed concurrently and could not be rejected",
-      409,
-    );
-  }
-
-  if (env.NODE_ENV !== "test") {
-    console.info(
-      `[Audit:RegistrationPayment] Admin ${adminUserId} REJECTED payment ${paymentId} for user ${payment.userId} (reason="${reason.trim()}")`,
-    );
-  }
-
-  return adminGetRegistrationPaymentById(paymentId);
-}
-
 export interface AdminPlatformOverview {
   telebirrConfig: {
     requireRegistrationPayment: boolean;
     registrationFeeEtb: number;
+    accountNumber: string;
+    accountName: string;
+  };
+  cbeConfig: {
     accountNumber: string;
     accountName: string;
   };
@@ -881,34 +841,33 @@ export interface AdminPlatformOverview {
 }
 
 export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview> {
-  const [users, regPayments, groups, participants, draws, groupPayments] =
-    await Promise.all([
-      prisma.user.findMany({
-        select: {
-          id: true,
-          role: true,
-          isActive: true,
-          isEmailVerified: true,
-          registrationPaymentStatus: true,
-        },
-      }),
-      prisma.registrationPayment.findMany({}),
-      prisma.group.findMany({}),
-      prisma.participant.findMany({
-        select: {
-          id: true,
-          groupId: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          registrationStatus: true,
-        },
-      }),
-      prisma.draw.findMany({}),
-      prisma.payment.findMany({
-        orderBy: { updatedAt: "desc" },
-      }),
-    ]);
+  const [users, regPayments, groups, participants, draws, groupPayments] = await Promise.all([
+    prisma.user.findMany({
+      select: {
+        id: true,
+        role: true,
+        isActive: true,
+        isEmailVerified: true,
+        registrationPaymentStatus: true,
+      },
+    }),
+    prisma.registrationPayment.findMany({}),
+    prisma.group.findMany({}),
+    prisma.participant.findMany({
+      select: {
+        id: true,
+        groupId: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        registrationStatus: true,
+      },
+    }),
+    prisma.draw.findMany({}),
+    prisma.payment.findMany({
+      orderBy: { updatedAt: "desc" },
+    }),
+  ]);
 
   const groupMap = new Map(groups.map((g) => [g.id, g]));
   const participantMap = new Map(participants.map((p) => [p.id, p]));
@@ -917,18 +876,13 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
 
   for (const p of participants) {
     if (p.registrationStatus === "LEFT") continue;
-    participantCountByGroup.set(
-      p.groupId,
-      (participantCountByGroup.get(p.groupId) ?? 0) + 1,
-    );
+    participantCountByGroup.set(p.groupId, (participantCountByGroup.get(p.groupId) ?? 0) + 1);
   }
 
   const regStats = {
     total: regPayments.length,
     pending: regPayments.filter((p) => p.status === "PENDING").length,
-    pendingVerification: regPayments.filter(
-      (p) => p.status === "PENDING_VERIFICATION",
-    ).length,
+    pendingVerification: regPayments.filter((p) => p.status === "PENDING_VERIFICATION").length,
     paid: regPayments.filter((p) => p.status === "PAID").length,
     rejected: regPayments.filter((p) => p.status === "REJECTED").length,
     collectedEtb: regPayments
@@ -939,9 +893,7 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
   const grpPayStats = {
     total: groupPayments.length,
     unpaid: groupPayments.filter((p) => p.status === "UNPAID").length,
-    pendingVerification: groupPayments.filter(
-      (p) => p.status === "PENDING_VERIFICATION",
-    ).length,
+    pendingVerification: groupPayments.filter((p) => p.status === "PENDING_VERIFICATION").length,
     verified: groupPayments.filter((p) => p.status === "VERIFIED").length,
     rejected: groupPayments.filter((p) => p.status === "REJECTED").length,
     collectedEtb: groupPayments
@@ -972,9 +924,7 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
       groupId: p.groupId,
       groupName: grp?.name ?? "Group",
       participantId: p.participantId,
-      participantName: part
-        ? `${part.firstName} ${part.lastName}`.trim()
-        : "Participant",
+      participantName: part ? `${part.firstName} ${part.lastName}`.trim() : "Participant",
       amount: p.amount,
       currency: p.currency,
       provider: p.provider,
@@ -995,26 +945,23 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
       accountNumber: env.TELEBIRR_ACCOUNT_NUMBER,
       accountName: env.TELEBIRR_ACCOUNT_NAME,
     },
+    cbeConfig: {
+      accountNumber: env.CBE_ACCOUNT_NUMBER,
+      accountName: env.CBE_ACCOUNT_NAME,
+    },
     users: {
       total: users.length,
       active: users.filter((u) => u.isActive).length,
       emailVerified: users.filter((u) => u.isEmailVerified).length,
-      pendingPayment: users.filter(
-        (u) => u.registrationPaymentStatus === "PENDING",
-      ).length,
+      pendingPayment: users.filter((u) => u.registrationPaymentStatus === "PENDING").length,
       admins: users.filter((u) => u.role === "ADMIN").length,
     },
     registrationPayments: regStats,
     groups: {
       total: groups.length,
-      active: groups.filter((g) => g.status === "ACTIVE" || g.status === "DRAFT")
-        .length,
-      completed: groups.filter(
-        (g) => g.status === "COMPLETED" || g.status === "ARCHIVED",
-      ).length,
-      totalParticipants: participants.filter(
-        (p) => p.registrationStatus !== "LEFT",
-      ).length,
+      active: groups.filter((g) => g.status === "ACTIVE" || g.status === "DRAFT").length,
+      completed: groups.filter((g) => g.status === "COMPLETED" || g.status === "ARCHIVED").length,
+      totalParticipants: participants.filter((p) => p.registrationStatus !== "LEFT").length,
       completedDraws: draws.length,
     },
     groupPayments: grpPayStats,

@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -18,7 +11,6 @@ import {
   Search,
   Upload,
   Wallet,
-  X,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -37,6 +29,7 @@ import {
   type PaymentRecord,
   type PaymentVerificationStatus,
 } from "@/types/payment";
+import type { PaymentMethod } from "@/types";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -45,15 +38,27 @@ import { toast } from "@/stores/toastStore";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useGroupContext } from "./useGroup";
 
-const STATUS_BADGE: Record<
-  PaymentVerificationStatus,
-  "beige" | "wine" | "forest"
-> = {
+const STATUS_BADGE: Record<PaymentVerificationStatus, "beige" | "wine" | "forest"> = {
   unpaid: "beige",
   pending_verification: "wine",
   verified: "forest",
   rejected: "wine",
 };
+
+const PROVIDER_LABELS: Record<string, string> = {
+  telebirr: "Telebirr",
+  cbe: "CBE",
+  Payo: "Payo",
+};
+
+function providerLabel(value: string | null | undefined): string {
+  if (!value) return "Telebirr";
+  return PROVIDER_LABELS[value] ?? value;
+}
+
+function normalizeMethod(value: string | null | undefined): PaymentMethod {
+  return value === "cbe" ? "cbe" : "telebirr";
+}
 
 export default function Payments() {
   const { group, participants, isAdmin, notFound, refresh } = useGroupContext();
@@ -66,6 +71,7 @@ export default function Payments() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   // Participant submission state
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("telebirr");
   const [txRef, setTxRef] = useState("");
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [receiptName, setReceiptName] = useState<string | null>(null);
@@ -76,13 +82,10 @@ export default function Payments() {
   // Loaded records & my payment
   const [records, setRecords] = useState<PaymentRecord[]>([]);
   const [myPayment, setMyPayment] = useState<PaymentRecord | null>(null);
-
-  // Admin modals
   const [previewRecord, setPreviewRecord] = useState<PaymentRecord | null>(null);
-  const [rejectTarget, setRejectTarget] = useState<PaymentRecord | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
-  const [feeDraft, setFeeDraft] = useState<string>(
-    group ? String(group.participationFee) : "50"
+  const [feeDraft, setFeeDraft] = useState<string>(group ? String(group.participationFee) : "50");
+  const [providerDraft, setProviderDraft] = useState<PaymentMethod>(
+    normalizeMethod(group?.paymentProvider)
   );
 
   const loadPaymentData = useCallback(async () => {
@@ -95,9 +98,7 @@ export default function Payments() {
     try {
       const [mine, all] = await Promise.all([
         paymentService.getMyPayment(group, participants, user),
-        isAdmin
-          ? paymentService.getPaymentsForGroup(group, participants)
-          : Promise.resolve([]),
+        isAdmin ? paymentService.getPaymentsForGroup(group, participants) : Promise.resolve([]),
       ]);
       setMyPayment(mine);
       setRecords(all);
@@ -113,13 +114,19 @@ export default function Payments() {
   useEffect(() => {
     if (group) {
       setFeeDraft(String(group.participationFee || 50));
+      setProviderDraft(normalizeMethod(group.paymentProvider));
     }
-  }, [group?.id, group?.participationFee]);
+  }, [group?.id, group?.participationFee, group?.paymentProvider]);
 
-  const summary = useMemo(
-    () => paymentService.getPaymentSummary(records),
-    [records]
-  );
+  useEffect(() => {
+    if (myPayment) {
+      setPaymentMethod(normalizeMethod(myPayment.provider));
+    } else if (group) {
+      setPaymentMethod(normalizeMethod(group.paymentProvider));
+    }
+  }, [myPayment?.id, myPayment?.provider, group?.paymentProvider]);
+
+  const summary = useMemo(() => paymentService.getPaymentSummary(records), [records]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -186,13 +193,14 @@ export default function Payments() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await paymentService.submitGroupPayment(
+      const submitted = await paymentService.submitGroupPayment(
         user,
         group,
         participants,
         myPayment?.id ?? null,
         {
           transactionReference: txRef,
+          paymentMethod,
           receiptImageUrl: receiptUrl,
           receiptFileName: receiptName,
           receiptMimeType,
@@ -205,10 +213,23 @@ export default function Payments() {
       setReceiptMimeType(null);
       setReceiptSizeBytes(null);
       bump();
-      toast.success(
-        "Payment submitted",
-        "Your Telebirr transaction ID is now pending organizer verification."
-      );
+      if (submitted.status === "verified") {
+        toast.success(
+          "Payment verified",
+          `Verify.ET confirmed your ${providerLabel(submitted.provider)} payment.`
+        );
+      } else if (submitted.status === "rejected") {
+        toast.error(
+          "Verification failed",
+          submitted.rejectionReason ??
+            "Verify.ET could not verify this payment. Please check the details and resubmit."
+        );
+      } else {
+        toast.info(
+          "Payment submitted",
+          "Verify.ET is verifying your payment. Refresh shortly or resubmit to retry."
+        );
+      }
     } catch (err) {
       toast.error(
         "Submission failed",
@@ -219,72 +240,51 @@ export default function Payments() {
     }
   };
 
-  const handleApprove = async (record: PaymentRecord) => {
-    try {
-      await paymentService.approveGroupPayment(
-        user,
-        group,
-        participants,
-        record.id
-      );
-      setPreviewRecord(null);
-      bump();
-      toast.success(
-        "Payment verified",
-        `${record.participantName} is now eligible for the draw.`
-      );
-    } catch (err) {
-      toast.error(
-        "Could not approve",
-        err instanceof Error ? err.message : "Please try again."
-      );
-    }
-  };
-
-  const handleReject = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!rejectTarget) return;
-    try {
-      await paymentService.rejectGroupPayment(
-        user,
-        group,
-        participants,
-        rejectTarget.id,
-        rejectReason
-      );
-      toast.info(
-        "Payment rejected",
-        `${rejectTarget.participantName} has been notified to resubmit.`
-      );
-      setRejectTarget(null);
-      setRejectReason("");
-      setPreviewRecord(null);
-      bump();
-    } catch (err) {
-      toast.error(
-        "Could not reject",
-        err instanceof Error ? err.message : "Please enter a reason."
-      );
-    }
-  };
-
   const handleTogglePayment = async (enabled: boolean) => {
     try {
       await updateGroup(group.id, {
         paymentRequired: enabled,
         participationFee: enabled ? Number(feeDraft) || 50 : 0,
-        paymentProvider: enabled ? "telebirr" : null,
+        paymentProvider: enabled ? providerDraft : null,
       });
       bump();
       toast.success(
         enabled ? "Payments enabled" : "Payments disabled",
         enabled
-          ? "Participants must verify their fee before entering the draw."
+          ? "Participants submit a Telebirr or CBE reference and Verify.ET confirms the fee automatically."
           : "No participation fee is required for this group."
       );
     } catch (err) {
       toast.error(
         "Could not update payment settings",
+        err instanceof Error ? err.message : "Please try again."
+      );
+    }
+  };
+
+  const handleSaveFee = async () => {
+    const num = Math.max(1, Number(feeDraft) || 50);
+    try {
+      await updateGroup(group.id, { participationFee: num });
+      bump();
+      toast.success("Fee updated", `Fee set to ${num} ETB.`);
+    } catch (err) {
+      toast.error("Could not update fee", err instanceof Error ? err.message : "Please try again.");
+    }
+  };
+
+  const handleSaveProvider = async (method: PaymentMethod) => {
+    setProviderDraft(method);
+    try {
+      await updateGroup(group.id, { paymentProvider: method });
+      bump();
+      toast.success(
+        "Payment method updated",
+        `Participants will default to ${providerLabel(method)}.`
+      );
+    } catch (err) {
+      toast.error(
+        "Could not update payment method",
         err instanceof Error ? err.message : "Please try again."
       );
     }
@@ -311,6 +311,13 @@ export default function Payments() {
       ),
     },
     {
+      key: "provider",
+      header: "Method",
+      render: (r) => (
+        <span className="text-xs text-charcoal-soft">{providerLabel(r.provider)}</span>
+      ),
+    },
+    {
       key: "ref",
       header: "Reference",
       render: (r) => (
@@ -324,60 +331,36 @@ export default function Payments() {
       header: "Status",
       render: (r) => (
         <div className="space-y-1">
-          <Badge variant={STATUS_BADGE[r.status]}>
-            {PAYMENT_VERIFICATION_LABELS[r.status]}
-          </Badge>
+          <Badge variant={STATUS_BADGE[r.status]}>{PAYMENT_VERIFICATION_LABELS[r.status]}</Badge>
           {r.status === "rejected" && r.rejectionReason && (
-            <p className="max-w-[200px] text-[11px] text-wine">
-              {r.rejectionReason}
-            </p>
+            <p className="max-w-[200px] text-[11px] text-wine">{r.rejectionReason}</p>
           )}
         </div>
       ),
     },
     {
-      key: "actions",
-      header: "Actions",
+      key: "receipt",
+      header: "Receipt",
       align: "right",
-      render: (r) => (
-        <div className="flex justify-end gap-1.5">
-          {r.receiptImageUrl && (
-            <button
-              type="button"
-              onClick={() => setPreviewRecord(r)}
-              className="inline-flex items-center gap-1 rounded-lg border border-beige-dark px-2.5 py-1.5 text-xs font-medium text-charcoal hover:bg-beige/50"
-            >
-              <Eye size={13} aria-hidden="true" />
-              Receipt
-            </button>
-          )}
-          {r.status !== "verified" && (
-            <button
-              type="button"
-              onClick={() => handleApprove(r)}
-              className="inline-flex items-center gap-1 rounded-lg bg-forest px-2.5 py-1.5 text-xs font-medium text-cream hover:bg-forest-dark"
-            >
-              <Check size={13} aria-hidden="true" />
-              Approve
-            </button>
-          )}
-          {r.status === "pending_verification" && (
-            <button
-              type="button"
-              onClick={() => {
-                setRejectTarget(r);
-                setRejectReason("");
-              }}
-              className="inline-flex items-center gap-1 rounded-lg border border-wine/40 px-2.5 py-1.5 text-xs font-medium text-wine hover:bg-wine/10"
-            >
-              <X size={13} aria-hidden="true" />
-              Reject
-            </button>
-          )}
-        </div>
-      ),
+      render: (r) =>
+        r.receiptImageUrl ? (
+          <button
+            type="button"
+            onClick={() => setPreviewRecord(r)}
+            className="inline-flex items-center gap-1 rounded-lg border border-beige-dark px-2.5 py-1.5 text-xs font-medium text-charcoal hover:bg-beige/50"
+          >
+            <Eye size={13} aria-hidden="true" />
+            View
+          </button>
+        ) : (
+          <span className="text-xs text-charcoal-faint">—</span>
+        ),
     },
   ];
+
+  const activeProvider = providerLabel(paymentMethod);
+  const referenceLabel =
+    paymentMethod === "cbe" ? "CBE transaction reference" : "Telebirr transaction ID";
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7">
@@ -393,7 +376,9 @@ export default function Payments() {
         title="Participation payments"
         subtitle={
           group.paymentRequired
-            ? `${group.participationFee} ${group.currency} participation fee via ${group.paymentProvider ?? "Telebirr"}.`
+            ? `${group.participationFee} ${group.currency} participation fee via ${providerLabel(
+                group.paymentProvider
+              )} — verified automatically by Verify.ET.`
             : "No participation fee is currently required for this group."
         }
       />
@@ -403,15 +388,15 @@ export default function Payments() {
       {/* Admin quick configuration */}
       {isAdmin && (
         <Card>
-          <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <CardBody className="flex flex-col gap-4">
             <Toggle
               checked={group.paymentRequired}
               onChange={handleTogglePayment}
               label="Require participation fee"
-              description="Require verified Telebirr payment before participants can join the Secret Santa draw."
+              description="Require a Verify.ET-verified Telebirr or CBE payment before participants can join the Secret Santa draw."
             />
             {group.paymentRequired && (
-              <div className="flex items-end gap-2">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <Input
                   label="Fee (ETB)"
                   type="number"
@@ -420,25 +405,21 @@ export default function Payments() {
                   value={feeDraft}
                   onChange={(e) => setFeeDraft(e.target.value)}
                 />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    const num = Math.max(1, Number(feeDraft) || 50);
-                    try {
-                      await updateGroup(group.id, { participationFee: num });
-                      bump();
-                      toast.success("Fee updated", `Fee set to ${num} ETB.`);
-                    } catch (err) {
-                      toast.error(
-                        "Could not update fee",
-                        err instanceof Error ? err.message : "Please try again."
-                      );
-                    }
-                  }}
-                >
+                <Button variant="outline" size="sm" onClick={handleSaveFee}>
                   Save fee
                 </Button>
+                <div className="w-full sm:w-56">
+                  <Select
+                    label="Payment method"
+                    value={providerDraft}
+                    options={[
+                      { value: "telebirr", label: "Telebirr" },
+                      { value: "cbe", label: "CBE" },
+                    ]}
+                    onChange={(e) => void handleSaveProvider(normalizeMethod(e.target.value))}
+                    hint="Participants can still switch method when submitting."
+                  />
+                </div>
               </div>
             )}
           </CardBody>
@@ -463,9 +444,8 @@ export default function Payments() {
                       My participation fee
                     </h2>
                     <p className="mt-0.5 text-xs text-charcoal-soft">
-                      Due before {formatDate(group.registrationDeadline)} ·{" "}
-                      {myPayment.amount} {myPayment.currency} via{" "}
-                      {myPayment.provider}
+                      Due before {formatDate(group.registrationDeadline)} · {myPayment.amount}{" "}
+                      {myPayment.currency} via {providerLabel(myPayment.provider)}
                     </p>
                   </div>
                   <Badge variant={STATUS_BADGE[myPayment.status]}>
@@ -482,10 +462,8 @@ export default function Payments() {
                       <strong className="font-mono">
                         {myPayment.transactionReference ?? "confirmed"}
                       </strong>{" "}
-                      confirmed on{" "}
-                      {myPayment.verifiedAt
-                        ? formatDateTime(myPayment.verifiedAt)
-                        : "record"}.
+                      confirmed by Verify.ET on{" "}
+                      {myPayment.verifiedAt ? formatDateTime(myPayment.verifiedAt) : "record"}.
                     </span>
                   </div>
                 ) : (
@@ -499,8 +477,8 @@ export default function Payments() {
                         <div>
                           <p className="font-semibold">Payment rejected</p>
                           <p className="mt-0.5 text-xs">
-                            {myPayment.rejectionReason} — please submit a corrected
-                            reference or clearer receipt below.
+                            {myPayment.rejectionReason} — please submit a corrected reference or
+                            clearer receipt below.
                           </p>
                         </div>
                       </div>
@@ -511,44 +489,47 @@ export default function Payments() {
                         <Clock size={17} className="text-wine" aria-hidden="true" />
                         <span>
                           Submitted reference{" "}
-                          <strong className="font-mono">
-                            {myPayment.transactionReference}
-                          </strong>{" "}
-                          — waiting for organizer verification.
+                          <strong className="font-mono">{myPayment.transactionReference}</strong> —
+                          Verify.ET is checking this payment automatically.
                         </span>
                       </div>
                     )}
 
                     <div className="rounded-xl border border-beige-dark/60 bg-cream/60 p-4 text-xs leading-relaxed text-charcoal-soft">
-                      <p className="font-semibold text-charcoal">
-                        Manual Telebirr payment instructions
-                      </p>
+                      <p className="font-semibold text-charcoal">Payment instructions</p>
                       <p className="mt-1">
                         Send{" "}
                         <strong className="text-charcoal">
                           {myPayment.amount} {myPayment.currency}
                         </strong>{" "}
-                        via Telebirr to your group organizer (include group code{" "}
-                        <strong className="font-mono text-charcoal">
-                          {group.invitationCode}
-                        </strong>
-                        ), then submit your Telebirr transaction ID and optional
-                        receipt below for manual verification.
+                        via Telebirr or CBE to your group organizer (include group code{" "}
+                        <strong className="font-mono text-charcoal">{group.invitationCode}</strong>
+                        ), then submit your payment reference and optional receipt below. Verify.ET
+                        confirms the payment automatically.
                       </p>
                     </div>
 
-                    <form
-                      onSubmit={handleParticipantSubmit}
-                      className="grid gap-4 sm:grid-cols-2"
-                    >
+                    <form onSubmit={handleParticipantSubmit} className="grid gap-4 sm:grid-cols-2">
+                      <Select
+                        label="Payment method"
+                        value={paymentMethod}
+                        options={[
+                          { value: "telebirr", label: "Telebirr" },
+                          { value: "cbe", label: "CBE" },
+                        ]}
+                        onChange={(e) => setPaymentMethod(normalizeMethod(e.target.value))}
+                        hint={`Submit your ${activeProvider} reference for automatic Verify.ET verification.`}
+                      />
                       <Input
-                        label="Telebirr transaction ID"
+                        label={referenceLabel}
                         required
-                        placeholder="e.g. TB992310AA"
+                        placeholder={
+                          paymentMethod === "cbe" ? "e.g. CBE8472910" : "e.g. TB992310AA"
+                        }
                         value={txRef}
                         onChange={(e) => setTxRef(e.target.value)}
                       />
-                      <div className="space-y-1.5">
+                      <div className="space-y-1.5 sm:col-span-2">
                         <label className="block text-sm font-medium text-charcoal">
                           Upload receipt screenshot (optional)
                         </label>
@@ -577,7 +558,7 @@ export default function Payments() {
             </Card>
           )}
 
-          {/* Admin payment dashboard */}
+          {/* Admin payment dashboard (read-only monitoring) */}
           {isAdmin && (
             <div className="space-y-6">
               <section
@@ -597,7 +578,7 @@ export default function Payments() {
                   tone="forest"
                 />
                 <StatCard
-                  label="Pending review"
+                  label="Pending verification"
                   value={summary.pendingCount}
                   icon={<Clock size={18} />}
                   tone="wine"
@@ -624,7 +605,10 @@ export default function Payments() {
                   onChange={(e) => setStatusFilter(e.target.value)}
                   options={[
                     { value: "all", label: "All statuses" },
-                    { value: "pending_verification", label: "Pending verification" },
+                    {
+                      value: "pending_verification",
+                      label: "Pending verification",
+                    },
                     { value: "verified", label: "Verified" },
                     { value: "rejected", label: "Rejected" },
                     { value: "unpaid", label: "Unpaid" },
@@ -674,58 +658,8 @@ export default function Payments() {
                 No receipt file attached
               </div>
             )}
-            <div className="flex justify-end gap-2">
-              {previewRecord.status === "pending_verification" && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setRejectTarget(previewRecord);
-                    setRejectReason("");
-                  }}
-                >
-                  Reject
-                </Button>
-              )}
-              {previewRecord.status !== "verified" && (
-                <Button onClick={() => handleApprove(previewRecord)}>
-                  Approve payment
-                </Button>
-              )}
-            </div>
           </div>
         )}
-      </Modal>
-
-      {/* Reject reason modal */}
-      <Modal
-        open={!!rejectTarget}
-        onClose={() => setRejectTarget(null)}
-        title="Reject payment submission"
-        description={
-          rejectTarget
-            ? `Tell ${rejectTarget.participantName} why their submission could not be verified.`
-            : undefined
-        }
-      >
-        <form onSubmit={handleReject} className="space-y-4">
-          <Input
-            label="Rejection reason"
-            required
-            placeholder="e.g. Receipt image is blurry or reference does not match"
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-          />
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setRejectTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit">Confirm rejection</Button>
-          </div>
-        </form>
       </Modal>
     </div>
   );

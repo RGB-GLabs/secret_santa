@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { Select } from "@/components/ui/Select";
 import { ApiError } from "@/services/api/apiClient";
 import {
   clearPendingRegistrationSession,
@@ -22,33 +23,41 @@ import {
   resumeRegistrationPayment,
   savePendingRegistrationSession,
   submitRegistrationTransaction,
+  type PaymentInstructions,
   type RegistrationPaymentStatus,
   type RegistrationPaymentView,
-  type TelebirrPaymentInstructions,
 } from "@/services/api/paymentService";
+import type { PaymentMethod } from "@/types";
 import { toast } from "@/stores/toastStore";
 
 const STATUS_LABELS: Record<RegistrationPaymentStatus, string> = {
-  PENDING: "Awaiting Telebirr payment",
-  PENDING_VERIFICATION: "Pending admin verification",
+  PENDING: "Awaiting payment",
+  PENDING_VERIFICATION: "Verifying with Verify.ET",
   PAID: "Verified & paid",
-  REJECTED: "Rejected — resubmit TXN ID",
+  REJECTED: "Verification failed — resubmit",
 };
 
-const STATUS_VARIANTS: Record<
-  RegistrationPaymentStatus,
-  "beige" | "wine" | "forest"
-> = {
+const STATUS_VARIANTS: Record<RegistrationPaymentStatus, "beige" | "wine" | "forest"> = {
   PENDING: "beige",
   PENDING_VERIFICATION: "wine",
   PAID: "forest",
   REJECTED: "wine",
 };
 
+const METHOD_LABELS: Record<PaymentMethod, string> = {
+  telebirr: "Telebirr",
+  cbe: "CBE",
+};
+
+function normalizeMethod(value: string | null | undefined): PaymentMethod {
+  return value === "cbe" ? "cbe" : "telebirr";
+}
+
 interface RouterState {
   email?: string;
   payment?: RegistrationPaymentView;
-  instructions?: TelebirrPaymentInstructions | null;
+  instructions?: PaymentInstructions | null;
+  paymentOptions?: Record<PaymentMethod, PaymentInstructions> | null;
 }
 
 export default function RegistrationPayment() {
@@ -56,25 +65,27 @@ export default function RegistrationPayment() {
   const routeState = (location.state as RouterState | null) ?? null;
 
   const cached = readPendingRegistrationSession();
-  const [email, setEmail] = useState(
-    routeState?.email ?? cached?.email ?? ""
-  );
+  const [email, setEmail] = useState(routeState?.email ?? cached?.email ?? "");
   const [statusToken, setStatusToken] = useState<string | null>(
     routeState?.payment?.statusToken ?? cached?.statusToken ?? null
   );
   const [payment, setPayment] = useState<RegistrationPaymentView | null>(
     routeState?.payment ?? cached?.payment ?? null
   );
-  const [instructions, setInstructions] =
-    useState<TelebirrPaymentInstructions | null>(
-      routeState?.instructions ?? cached?.instructions ?? null
-    );
+  const [instructions, setInstructions] = useState<PaymentInstructions | null>(
+    routeState?.instructions ?? cached?.instructions ?? null
+  );
+  const [paymentOptions, setPaymentOptions] = useState<Record<
+    PaymentMethod,
+    PaymentInstructions
+  > | null>(routeState?.paymentOptions ?? cached?.paymentOptions ?? null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() =>
+    normalizeMethod(routeState?.payment?.paymentMethod ?? cached?.payment?.paymentMethod)
+  );
   const [accountActive, setAccountActive] = useState(false);
 
-  // TXN submission form
-  const [transactionId, setTransactionId] = useState(
-    payment?.transactionId ?? ""
-  );
+  // Reference submission form
+  const [transactionId, setTransactionId] = useState(payment?.transactionId ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -83,6 +94,10 @@ export default function RegistrationPayment() {
   const [resumePassword, setResumePassword] = useState("");
   const [resuming, setResuming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const activeInstructions =
+    paymentOptions?.[paymentMethod] ??
+    (instructions?.paymentMethod === paymentMethod ? instructions : null);
 
   const refreshStatus = useCallback(
     async (silent = false) => {
@@ -94,6 +109,9 @@ export default function RegistrationPayment() {
         setPayment(res.payment);
         if (res.paymentInstructions) {
           setInstructions(res.paymentInstructions);
+        }
+        if (res.paymentOptions) {
+          setPaymentOptions(res.paymentOptions);
         }
         setAccountActive(res.account.isActive);
         if (res.payment.status === "PAID") {
@@ -110,6 +128,7 @@ export default function RegistrationPayment() {
             statusToken,
             payment: res.payment,
             instructions: res.paymentInstructions ?? instructions,
+            paymentOptions: res.paymentOptions ?? paymentOptions,
           });
         }
       } catch (err) {
@@ -124,7 +143,7 @@ export default function RegistrationPayment() {
         if (!silent) setRefreshing(false);
       }
     },
-    [statusToken, email, instructions]
+    [statusToken, email, instructions, paymentOptions]
   );
 
   useEffect(() => {
@@ -149,6 +168,8 @@ export default function RegistrationPayment() {
       setStatusToken(token);
       setPayment(res.payment);
       setInstructions(res.paymentInstructions);
+      setPaymentOptions(res.paymentOptions ?? null);
+      setPaymentMethod(normalizeMethod(res.payment.paymentMethod));
       setTransactionId(res.payment.transactionId ?? "");
       if (token) {
         savePendingRegistrationSession({
@@ -156,9 +177,13 @@ export default function RegistrationPayment() {
           statusToken: token,
           payment: res.payment,
           instructions: res.paymentInstructions,
+          paymentOptions: res.paymentOptions,
         });
       }
-      toast.info("Registration loaded", "Submit or check your Telebirr TXN ID.");
+      toast.info(
+        "Registration loaded",
+        "Choose Telebirr or CBE and submit your payment reference."
+      );
     } catch (err) {
       setErrorMsg(
         err instanceof ApiError || err instanceof Error
@@ -179,25 +204,45 @@ export default function RegistrationPayment() {
       const res = await submitRegistrationTransaction({
         statusToken,
         transactionId,
+        paymentMethod,
       });
       setPayment(res.payment);
       setInstructions(res.paymentInstructions);
+      if (res.paymentOptions) {
+        setPaymentOptions(res.paymentOptions);
+      }
+      setPaymentMethod(normalizeMethod(res.payment.paymentMethod));
       setTransactionId(res.payment.transactionId ?? transactionId);
-      savePendingRegistrationSession({
-        email,
-        statusToken,
-        payment: res.payment,
-        instructions: res.paymentInstructions,
-      });
-      toast.success(
-        "Transaction ID submitted",
-        "An administrator will verify your 30 ETB Telebirr transfer shortly."
-      );
+      if (res.payment.status === "PAID") {
+        clearPendingRegistrationSession();
+        toast.success(
+          "Payment verified",
+          "Verify.ET confirmed your payment and activated your account."
+        );
+      } else if (res.payment.status === "REJECTED") {
+        toast.error(
+          "Verification failed",
+          res.payment.rejectionReason ??
+            "Verify.ET could not verify this payment. Please check the details and resubmit."
+        );
+      } else {
+        toast.info(
+          "Payment submitted",
+          "Verify.ET is verifying your payment. Refresh shortly, or resubmit if verification was temporarily unavailable."
+        );
+        savePendingRegistrationSession({
+          email,
+          statusToken,
+          payment: res.payment,
+          instructions: res.paymentInstructions,
+          paymentOptions: res.paymentOptions,
+        });
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof ApiError || err instanceof Error
           ? err.message
-          : "Could not submit Telebirr transaction ID."
+          : "Could not submit payment reference."
       );
     } finally {
       setSubmitting(false);
@@ -205,11 +250,13 @@ export default function RegistrationPayment() {
   };
 
   const isPaid = payment?.status === "PAID" || accountActive;
+  const methodLabel = METHOD_LABELS[paymentMethod];
+  const methodNoun = paymentMethod === "cbe" ? "reference" : "transaction ID";
 
   return (
     <AuthLayout
       title="30 ETB Registration Payment"
-      subtitle="Send your one-time registration fee via Telebirr, then submit the transaction ID for admin verification."
+      subtitle="Choose Telebirr or CBE and submit your payment reference. Verify.ET confirms the 30 ETB registration fee automatically."
     >
       <div className="space-y-5">
         {errorMsg && (
@@ -224,8 +271,8 @@ export default function RegistrationPayment() {
         {!payment || !statusToken ? (
           <form onSubmit={handleResume} className="space-y-4">
             <div className="rounded-xl border border-beige-dark/60 bg-cream/70 p-4 text-xs leading-relaxed text-charcoal-soft">
-              Enter the email and password you registered with to resume your
-              30 ETB Telebirr payment or check its verification status.
+              Enter the email and password you registered with to resume your 30 ETB registration
+              payment or check its Verify.ET verification status.
             </div>
             <Input
               label="Registered email"
@@ -251,12 +298,11 @@ export default function RegistrationPayment() {
             <div className="flex items-start gap-3 rounded-xl border border-forest/30 bg-forest/10 p-4 text-sm text-forest">
               <CheckCircle2 size={20} className="mt-0.5 shrink-0" />
               <div className="space-y-1">
-                <p className="font-semibold">Payment approved & account activated!</p>
+                <p className="font-semibold">Payment verified & account activated!</p>
                 <p className="text-xs leading-relaxed text-charcoal-soft">
                   We emailed a verification link to{" "}
-                  <strong className="text-charcoal">{email || "your inbox"}</strong>.
-                  Verify your email address, then sign in to join Secret Santa
-                  groups.
+                  <strong className="text-charcoal">{email || "your inbox"}</strong>. Verify your
+                  email address, then sign in to join Secret Santa groups.
                 </p>
               </div>
             </div>
@@ -281,11 +327,9 @@ export default function RegistrationPayment() {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-beige-dark/60 bg-white/80 px-4 py-3">
               <div>
-                <p className="text-xs text-charcoal-soft">
-                  Account {email ? `(${email})` : ""}
-                </p>
+                <p className="text-xs text-charcoal-soft">Account {email ? `(${email})` : ""}</p>
                 <p className="text-sm font-semibold text-charcoal">
-                  Fee: {payment.amount} {payment.currency} via Telebirr
+                  Fee: {payment.amount} {payment.currency} via {methodLabel}
                 </p>
               </div>
               <Badge variant={STATUS_VARIANTS[payment.status]}>
@@ -302,8 +346,8 @@ export default function RegistrationPayment() {
                 <div>
                   <p className="font-semibold">Previous submission rejected</p>
                   <p className="mt-0.5 text-xs">
-                    {payment.rejectionReason} — please double-check and submit
-                    your Telebirr TXN ID below.
+                    {payment.rejectionReason} — please double-check and submit your payment
+                    reference below.
                   </p>
                 </div>
               </div>
@@ -313,46 +357,67 @@ export default function RegistrationPayment() {
               <div className="flex items-start gap-2.5 rounded-xl border border-beige-dark bg-beige/40 p-4 text-xs leading-relaxed text-charcoal">
                 <Clock size={16} className="mt-0.5 shrink-0 text-wine" />
                 <div>
-                  Submitted TXN ID{" "}
-                  <strong className="font-mono">{payment.transactionId}</strong>.
-                  An administrator will verify the transfer in Telebirr and
-                  activate your account. You can refresh status below.
+                  Submitted {methodLabel} reference{" "}
+                  <strong className="font-mono">{payment.transactionId}</strong>. Verify.ET is
+                  checking the transfer automatically. You can refresh status below; if Verify.ET
+                  was temporarily unavailable, resubmit to retry verification.
                 </div>
               </div>
             )}
 
-            {instructions && (
+            <Select
+              label="Payment method"
+              value={paymentMethod}
+              options={[
+                { value: "telebirr", label: "Telebirr" },
+                { value: "cbe", label: "CBE" },
+              ]}
+              onChange={(e) => {
+                const next = normalizeMethod(e.target.value);
+                setPaymentMethod(next);
+                setErrorMsg(null);
+              }}
+              hint="Both methods are verified automatically by Verify.ET."
+            />
+
+            {activeInstructions && (
               <div className="space-y-2 rounded-xl border border-beige-dark/70 bg-cream/80 p-4 text-xs leading-relaxed text-charcoal-soft">
                 <p className="flex items-center gap-1.5 font-semibold text-charcoal">
                   <Smartphone size={14} className="text-wine" />
-                  Manual Telebirr transfer instructions
+                  {METHOD_LABELS[activeInstructions.paymentMethod]} transfer instructions
                 </p>
                 <div className="grid grid-cols-2 gap-2 rounded-lg border border-beige-dark/50 bg-white/80 p-3 text-xs">
                   <div>
                     <span className="text-charcoal-faint">Recipient name</span>
-                    <p className="font-semibold text-charcoal">
-                      {instructions.accountName}
-                    </p>
+                    <p className="font-semibold text-charcoal">{activeInstructions.accountName}</p>
                   </div>
                   <div>
-                    <span className="text-charcoal-faint">Telebirr number</span>
+                    <span className="text-charcoal-faint">
+                      {activeInstructions.paymentMethod === "cbe"
+                        ? "CBE account number"
+                        : "Telebirr number"}
+                    </span>
                     <p className="font-mono font-semibold text-charcoal">
-                      {instructions.accountNumber}
+                      {activeInstructions.accountNumber}
                     </p>
                   </div>
                 </div>
-                <p>{instructions.instructions}</p>
+                <p>{activeInstructions.instructions}</p>
               </div>
             )}
 
             <form onSubmit={handleSubmitTxn} className="space-y-3">
               <Input
-                label="Telebirr transaction ID"
+                label={`${methodLabel} ${methodNoun}`}
                 required
-                placeholder="e.g. TCK8472910"
+                placeholder={paymentMethod === "cbe" ? "e.g. CBE8472910" : "e.g. TCK8472910"}
                 value={transactionId}
                 onChange={(e) => setTransactionId(e.target.value)}
-                hint="5–64 letters, numbers, hyphens, or underscores."
+                hint={
+                  paymentMethod === "cbe"
+                    ? "Enter the CBE transaction reference from your receipt."
+                    : "5–64 characters. Letters, numbers, hyphens, or underscores."
+                }
               />
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button
@@ -363,8 +428,10 @@ export default function RegistrationPayment() {
                   className="flex-1"
                 >
                   {payment.status === "PENDING_VERIFICATION"
-                    ? "Update transaction ID"
-                    : "Submit Telebirr TXN ID"}
+                    ? "Resubmit to retry verification"
+                    : payment.status === "REJECTED"
+                    ? "Resubmit for verification"
+                    : `Submit ${methodLabel} ${methodNoun}`}
                 </Button>
                 <Button
                   type="button"

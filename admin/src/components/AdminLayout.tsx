@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
   {
     to: "/registration-payments",
-    label: "30 ETB Verifications",
+    label: "Registration Payments",
     icon: Wallet,
   },
   { to: "/groups", label: "Groups & Fees", icon: UsersRound },
@@ -72,9 +72,7 @@ export function AdminLayout() {
             <p className="truncate text-xs font-semibold text-charcoal">
               {admin?.firstName} {admin?.lastName}
             </p>
-            <p className="truncate text-[11px] text-charcoal-soft">
-              {admin?.email}
-            </p>
+            <p className="truncate text-[11px] text-charcoal-soft">{admin?.email}</p>
             <button
               type="button"
               onClick={() => void logout()}
@@ -95,15 +93,13 @@ export function AdminLayout() {
               <Gift size={16} />
             </span>
             <div>
-              <p className="font-display text-sm font-semibold text-charcoal">
-                Secret Santa Admin
-              </p>
+              <p className="font-display text-sm font-semibold text-charcoal">Secret Santa Admin</p>
             </div>
           </div>
 
           <p className="hidden items-center gap-2 text-xs font-medium text-charcoal-soft lg:flex">
             <ShieldCheck size={15} className="text-forest" />
-            Standalone Administrator Verification & Monitoring Console
+            Standalone Administrator Monitoring Console
           </p>
 
           <div className="flex items-center gap-2">
@@ -139,9 +135,7 @@ export function AdminLayout() {
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
                   `flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${
-                    isActive
-                      ? "bg-wine text-cream"
-                      : "bg-beige/50 text-charcoal-soft"
+                    isActive ? "bg-wine text-cream" : "bg-beige/50 text-charcoal-soft"
                   }`
                 }
               >

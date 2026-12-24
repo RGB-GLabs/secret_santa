@@ -1,5 +1,5 @@
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signAccessToken } from "../src/utils/jwt.js";
 import type { createInMemoryPrismaStore } from "./helpers/mock-prisma.js";
 
@@ -20,6 +20,43 @@ vi.mock("../src/config/database.js", async () => {
 });
 
 import { app } from "../src/app.js";
+import {
+  verifyEtService,
+  type VerifyEtProvider,
+  type VerifyEtVerificationResult,
+  type VerifyPaymentInput,
+} from "../src/services/verify-et.service.js";
+
+class FakeVerifyEtProvider implements VerifyEtProvider {
+  public readonly calls: VerifyPaymentInput[] = [];
+  public nextResult: VerifyEtVerificationResult = {
+    status: "unavailable",
+    verified: false,
+    reason: "Verify.ET mocked as unavailable",
+  };
+
+  reset(): void {
+    this.calls.length = 0;
+    this.nextResult = {
+      status: "unavailable",
+      verified: false,
+      reason: "Verify.ET mocked as unavailable",
+    };
+  }
+
+  setVerified(requestId = "vrf_group_test"): void {
+    this.nextResult = {
+      status: "verified",
+      verified: true,
+      requestId,
+    };
+  }
+
+  async verifyPayment(input: VerifyPaymentInput): Promise<VerifyEtVerificationResult> {
+    this.calls.push(input);
+    return this.nextResult;
+  }
+}
 
 describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
   const adminId = "91919191-9191-4191-8191-919191919191";
@@ -32,10 +69,13 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
   const adminToken = signAccessToken(adminId, "ADMIN");
   const memberToken = signAccessToken(memberId, "USER");
   const otherToken = signAccessToken(otherId, "USER");
+  let verifyProvider: FakeVerifyEtProvider;
 
   beforeEach(() => {
     const store = mockStore.instance!;
     store.reset();
+    verifyProvider = new FakeVerifyEtProvider();
+    verifyEtService.setProvider(verifyProvider);
 
     const now = new Date();
     for (const [id, email, role] of [
@@ -114,12 +154,16 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
     });
   });
 
+  afterEach(() => {
+    verifyEtService.resetProvider();
+  });
+
   it("rejects unauthenticated requests with 401", async () => {
     const res = await request(app).get("/api/v1/payments/me");
     expect(res.status).toBe(401);
   });
 
-  it("prevents unverified payment approval and enforces submit -> reject/approve workflow with Prisma persistence", async () => {
+  it("enforces submit -> Verify.ET verification workflow without manual admin approval", async () => {
     // Admin creates record (defaults to telebirr)
     const created = await request(app)
       .post(`/api/v1/payments/groups/${groupId}`)
@@ -144,12 +188,6 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
       });
     expect(dup.status).toBe(409);
 
-    // Cannot approve an UNPAID record before submission
-    const prematureApprove = await request(app)
-      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/approve`)
-      .set("Authorization", `Bearer ${adminToken}`);
-    expect(prematureApprove.status).toBe(400);
-
     // Invalid receipt MIME rejected
     const badReceipt = await request(app)
       .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
@@ -167,7 +205,7 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
       .send({ transactionReference: "TB998877AA" });
     expect(wrongUserSubmit.status).toBe(403);
 
-    // Member submits valid Telebirr reference + receipt
+    // Member submits valid Telebirr reference + receipt while Verify.ET is unavailable
     const submitted = await request(app)
       .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
       .set("Authorization", `Bearer ${memberToken}`)
@@ -181,9 +219,11 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
     expect(submitted.status).toBe(200);
     expect(submitted.body.data.payment.status).toBe("PENDING_VERIFICATION");
     expect(submitted.body.data.payment.transactionReference).toBe("TB998877AA");
-    expect(mockStore.instance!.tables.participants.get(participantId)?.paymentStatus).toBe("PENDING");
+    expect(mockStore.instance!.tables.participants.get(participantId)?.paymentStatus).toBe(
+      "PENDING",
+    );
 
-    // Duplicate Telebirr transaction ID on another participant is blocked with 409
+    // Duplicate payment reference on another participant is blocked with 409
     const otherPayment = await request(app)
       .post(`/api/v1/payments/groups/${groupId}`)
       .set("Authorization", `Bearer ${adminToken}`)
@@ -196,39 +236,35 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
       .send({ transactionReference: "TB998877AA" });
     expect(dupRefSubmit.status).toBe(409);
 
-    // Non-admin cannot view group summary or approve
+    // Non-admin cannot view group summary
     const forbiddenSummary = await request(app)
       .get(`/api/v1/payments/groups/${groupId}/summary`)
       .set("Authorization", `Bearer ${memberToken}`);
     expect(forbiddenSummary.status).toBe(403);
 
-    // Admin rejects with reason
-    const rejected = await request(app)
-      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/reject`)
-      .set("Authorization", `Bearer ${adminToken}`)
-      .send({ reason: "Transaction ID not found in Telebirr" });
-    expect(rejected.status).toBe(200);
-    expect(rejected.body.data.payment.status).toBe("REJECTED");
-    expect(rejected.body.data.payment.rejectionReason).toBe("Transaction ID not found in Telebirr");
-    expect(mockStore.instance!.tables.participants.get(participantId)?.paymentStatus).toBe("REJECTED");
-
-    // Cannot approve a REJECTED record until resubmitted
-    const approveRejected = await request(app)
+    // Manual admin approve/reject endpoints no longer exist
+    const adminApprove = await request(app)
       .post(`/api/v1/payments/groups/${groupId}/${paymentId}/approve`)
       .set("Authorization", `Bearer ${adminToken}`);
-    expect(approveRejected.status).toBe(400);
+    expect(adminApprove.status).toBe(404);
+    const adminReject = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/reject`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ reason: "Manual rejection should not be possible" });
+    expect(adminReject.status).toBe(404);
+    expect(mockStore.instance!.tables.participants.get(participantId)?.paymentStatus).toBe(
+      "PENDING",
+    );
 
-    // Member resubmits corrected Telebirr TXN ID & admin approves -> participant syncs to PAID
-    await request(app)
+    // Member resubmits and Verify.ET approves automatically -> participant syncs to PAID
+    verifyProvider.setVerified("vrf_group_approve");
+    const approved = await request(app)
       .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
       .set("Authorization", `Bearer ${memberToken}`)
       .send({ transactionReference: "TB998878BB" });
-
-    const approved = await request(app)
-      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/approve`)
-      .set("Authorization", `Bearer ${adminToken}`);
     expect(approved.status).toBe(200);
     expect(approved.body.data.payment.status).toBe("VERIFIED");
+    expect(approved.body.data.payment.verifiedByUserId).toBeNull();
     expect(mockStore.instance!.tables.participants.get(participantId)?.paymentStatus).toBe("PAID");
 
     // Summary & history reflect verified 50 ETB
@@ -250,6 +286,85 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
       .set("Authorization", `Bearer ${memberToken}`);
     expect(history.status).toBe(200);
     expect(history.body.data.payments).toHaveLength(1);
+  });
+
+  it("automatically verifies group payments through Verify.ET on submission", async () => {
+    const created = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ participantId, userId: memberId, amount: 50 });
+    const paymentId = created.body.data.payment.id as string;
+
+    verifyProvider.setVerified("vrf_group_auto");
+    const submitted = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ transactionReference: "tbauto555" });
+
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.data.payment.status).toBe("VERIFIED");
+    expect(submitted.body.data.payment.verifiedAt).toBeTruthy();
+    expect(verifyProvider.calls[0]).toMatchObject({
+      paymentMethod: "telebirr",
+      transactionId: "TBAUTO555",
+      expectedAmount: 50,
+      expectedCurrency: "ETB",
+    });
+    expect(verifyProvider.calls[0].settlementAccount).toBe(process.env.TELEBIRR_ACCOUNT_NUMBER);
+    expect(mockStore.instance!.tables.participants.get(participantId)?.paymentStatus).toBe("PAID");
+  });
+
+  it("marks group payments REJECTED when Verify.ET cannot verify the transaction", async () => {
+    const created = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ participantId, userId: memberId, amount: 50 });
+    const paymentId = created.body.data.payment.id as string;
+
+    verifyProvider.nextResult = {
+      status: "rejected",
+      verified: false,
+      reason: "Transaction not found on Telebirr",
+    };
+    const submitted = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ transactionReference: "TBNOTFOUND50" });
+
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.data.payment.status).toBe("REJECTED");
+    expect(submitted.body.data.payment.rejectionReason).toBe("Transaction not found on Telebirr");
+    expect(mockStore.instance!.tables.participants.get(participantId)?.paymentStatus).toBe(
+      "REJECTED",
+    );
+  });
+
+  it("supports CBE payment submissions and verifies them with Verify.ET using the CBE account", async () => {
+    const created = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ participantId, userId: memberId, amount: 50 });
+    const paymentId = created.body.data.payment.id as string;
+
+    verifyProvider.setVerified("vrf_group_cbe");
+    const submitted = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({
+        transactionReference: "CBE778899",
+        paymentMethod: "cbe",
+      });
+
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.data.payment.status).toBe("VERIFIED");
+    expect(submitted.body.data.payment.provider).toBe("cbe");
+    expect(verifyProvider.calls[0]).toMatchObject({
+      paymentMethod: "cbe",
+      transactionId: "CBE778899",
+      expectedAmount: 50,
+      expectedCurrency: "ETB",
+      settlementAccount: process.env.CBE_ACCOUNT_NUMBER,
+    });
   });
 
   it("auto-ensures UNPAID Telebirr payment records for active participants in a paid group", async () => {

@@ -1,21 +1,17 @@
 import { Router } from "express";
 import {
-  adminApproveRegistrationPaymentController,
   adminGetRegistrationPaymentController,
   adminListApprovedRegistrationPaymentsController,
   adminListPendingRegistrationPaymentsController,
   adminListRegistrationPaymentsController,
   adminListRejectedRegistrationPaymentsController,
   adminOverviewController,
-  adminRejectRegistrationPaymentController,
-  approvePaymentController,
   createPaymentRecordController,
   getGroupPaymentSummaryController,
   getMyGroupPaymentController,
   getMyPaymentHistoryController,
   getRegistrationPaymentStatusController,
   listGroupPaymentsController,
-  rejectPaymentController,
   resumeRegistrationPaymentController,
   submitPaymentController,
   submitRegistrationTransactionController,
@@ -25,7 +21,7 @@ import { registrationPaymentLimiter } from "../middleware/rate-limit.middleware.
 
 const paymentRouter = Router();
 
-// Public registration payment status, Telebirr TXN ID submission, and resume (no admin endpoints here)
+// Public registration payment status, payment reference submission, and resume (no admin endpoints here)
 paymentRouter.get(
   "/registration/status",
   registrationPaymentLimiter,
@@ -44,12 +40,8 @@ paymentRouter.post(
 
 paymentRouter.use(authenticate);
 
-// Admin-only manual Telebirr registration payment verification & monitoring endpoints
-paymentRouter.get(
-  "/admin/overview",
-  authorize("ADMIN"),
-  adminOverviewController,
-);
+// Admin-only read-only payment monitoring endpoints (verification is handled by Verify.ET)
+paymentRouter.get("/admin/overview", authorize("ADMIN"), adminOverviewController);
 paymentRouter.get(
   "/admin/registration",
   authorize("ADMIN"),
@@ -75,34 +67,12 @@ paymentRouter.get(
   authorize("ADMIN"),
   adminGetRegistrationPaymentController,
 );
-paymentRouter.post(
-  "/admin/registration/:paymentId/approve",
-  authorize("ADMIN"),
-  adminApproveRegistrationPaymentController,
-);
-paymentRouter.post(
-  "/admin/registration/:paymentId/reject",
-  authorize("ADMIN"),
-  adminRejectRegistrationPaymentController,
-);
-
 // Group participation payment endpoints
 paymentRouter.get("/me", getMyPaymentHistoryController);
 paymentRouter.get("/groups/:groupId/me", getMyGroupPaymentController);
 paymentRouter.get("/groups/:groupId", listGroupPaymentsController);
 paymentRouter.post("/groups/:groupId", createPaymentRecordController);
 paymentRouter.get("/groups/:groupId/summary", getGroupPaymentSummaryController);
-paymentRouter.post(
-  "/groups/:groupId/:paymentId/submit",
-  submitPaymentController,
-);
-paymentRouter.post(
-  "/groups/:groupId/:paymentId/approve",
-  approvePaymentController,
-);
-paymentRouter.post(
-  "/groups/:groupId/:paymentId/reject",
-  rejectPaymentController,
-);
+paymentRouter.post("/groups/:groupId/:paymentId/submit", submitPaymentController);
 
 export default paymentRouter;

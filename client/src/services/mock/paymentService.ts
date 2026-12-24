@@ -6,9 +6,7 @@ import type {
   SubmitPaymentInput,
   User,
 } from "@/types";
-import { logActivity } from "./groupService";
 import { createNotification } from "./notificationService";
-import { markPayment } from "./participantService";
 import { generateId, seedIfEmpty, writeCollection } from "./persistence";
 
 const PAYMENTS_KEY = "payments";
@@ -123,25 +121,17 @@ function save(items: PaymentRecord[]): void {
  * Ensures every non-admin, active participant in a payment-required group
  * has a PaymentRecord synced to localStorage.
  */
-export function getPaymentsForGroup(
-  group: Group,
-  participants: Participant[]
-): PaymentRecord[] {
+export function getPaymentsForGroup(group: Group, participants: Participant[]): PaymentRecord[] {
   if (!group.paymentRequired) return [];
 
   const records = load();
   const nonAdmins = participants.filter(
-    (p) =>
-      p.groupId === group.id &&
-      p.registrationStatus !== "left" &&
-      p.role !== "admin"
+    (p) => p.groupId === group.id && p.registrationStatus !== "left" && p.role !== "admin"
   );
 
   let changed = false;
   for (const p of nonAdmins) {
-    const existing = records.find(
-      (r) => r.groupId === group.id && r.participantRowId === p.id
-    );
+    const existing = records.find((r) => r.groupId === group.id && r.participantRowId === p.id);
     if (!existing) {
       records.push({
         id: generateId("pay"),
@@ -153,7 +143,7 @@ export function getPaymentsForGroup(
         userId: p.userId,
         amount: group.participationFee,
         currency: group.currency,
-        provider: group.paymentProvider ?? "Payo",
+        provider: group.paymentProvider ?? "telebirr",
         status: p.paymentStatus === "paid" ? "verified" : "unpaid",
         transactionReference: null,
         receiptImageUrl: null,
@@ -179,10 +169,7 @@ export function getMyPayment(
   user: User
 ): PaymentRecord | null {
   const mine = participants.find(
-    (p) =>
-      p.groupId === group.id &&
-      p.userId === user.id &&
-      p.registrationStatus !== "left"
+    (p) => p.groupId === group.id && p.userId === user.id && p.registrationStatus !== "left"
   );
   if (!mine || mine.role === "admin") return null;
   const records = getPaymentsForGroup(group, participants);
@@ -197,24 +184,19 @@ export function submitPayment(
 ): PaymentRecord {
   const ref = input.transactionReference.trim();
   if (!ref) {
-    throw new Error("Please enter your Payo transaction reference.");
+    throw new Error("Please enter your payment reference.");
   }
 
   const records = getPaymentsForGroup(group, participants);
   const mine = participants.find(
-    (p) =>
-      p.groupId === group.id &&
-      p.userId === actor.id &&
-      p.registrationStatus !== "left"
+    (p) => p.groupId === group.id && p.userId === actor.id && p.registrationStatus !== "left"
   );
   if (!mine) {
     throw new Error("You are not a participant in this group.");
   }
 
   const all = load();
-  const idx = all.findIndex(
-    (r) => r.groupId === group.id && r.participantRowId === mine.id
-  );
+  const idx = all.findIndex((r) => r.groupId === group.id && r.participantRowId === mine.id);
   const now = new Date().toISOString();
 
   if (idx === -1) {
@@ -229,7 +211,7 @@ export function submitPayment(
       userId: actor.id,
       amount: group.participationFee,
       currency: group.currency,
-      provider: group.paymentProvider ?? "Payo",
+      provider: input.paymentMethod ?? group.paymentProvider ?? "telebirr",
       status: "pending_verification",
       transactionReference: ref,
       receiptImageUrl: input.receiptImageUrl,
@@ -244,8 +226,10 @@ export function submitPayment(
     return created;
   }
 
+  const existingRecord = records.find((r) => r.participantRowId === mine.id)!;
   const updated: PaymentRecord = {
-    ...records.find((r) => r.participantRowId === mine.id)!,
+    ...existingRecord,
+    provider: input.paymentMethod ?? existingRecord.provider,
     status: "pending_verification",
     transactionReference: ref,
     receiptImageUrl: input.receiptImageUrl,
@@ -270,101 +254,9 @@ export function submitPayment(
   return updated;
 }
 
-export function approvePayment(
-  actor: User,
-  group: Group,
-  paymentId: string
-): PaymentRecord {
-  if (group.ownerId !== actor.id) {
-    throw new Error("Only the group administrator can verify payments.");
-  }
-  const all = load();
-  const idx = all.findIndex((r) => r.id === paymentId && r.groupId === group.id);
-  if (idx === -1) throw new Error("Payment record not found.");
-
-  const now = new Date().toISOString();
-  const updated: PaymentRecord = {
-    ...all[idx],
-    status: "verified",
-    verifiedAt: now,
-    rejectedAt: null,
-    rejectionReason: null,
-  };
-  all[idx] = updated;
-  save(all);
-
-  // Link verified payment directly to participant eligibility.
-  markPayment(updated.participantRowId, "paid");
-
-  logActivity({
-    groupId: group.id,
-    actorName: actor.fullName,
-    type: "payment_completed",
-    message: `${actor.fullName} verified ${updated.participantName}'s ${updated.amount} ${updated.currency} payment.`,
-  });
-
-  if (updated.userId) {
-    createNotification({
-      userId: updated.userId,
-      groupId: group.id,
-      type: "payment_verified",
-      title: `Payment verified for ${group.name}`,
-      message: `Your ${updated.amount} ${updated.currency} participation fee is verified. You are eligible for the draw!`,
-      actionUrl: `/groups/${group.id}/payments`,
-    });
-  }
-
-  return updated;
-}
-
-export function rejectPayment(
-  actor: User,
-  group: Group,
-  paymentId: string,
-  reason: string
-): PaymentRecord {
-  if (group.ownerId !== actor.id) {
-    throw new Error("Only the group administrator can reject payments.");
-  }
-  const cleanReason = reason.trim();
-  if (!cleanReason) {
-    throw new Error("Please provide a rejection reason.");
-  }
-
-  const all = load();
-  const idx = all.findIndex((r) => r.id === paymentId && r.groupId === group.id);
-  if (idx === -1) throw new Error("Payment record not found.");
-
-  const updated: PaymentRecord = {
-    ...all[idx],
-    status: "rejected",
-    rejectedAt: new Date().toISOString(),
-    rejectionReason: cleanReason,
-  };
-  all[idx] = updated;
-  save(all);
-
-  markPayment(updated.participantRowId, "pending");
-
-  if (updated.userId) {
-    createNotification({
-      userId: updated.userId,
-      groupId: group.id,
-      type: "payment_verified",
-      title: `Payment needs attention in ${group.name}`,
-      message: `Your payment was rejected: ${cleanReason}`,
-      actionUrl: `/groups/${group.id}/payments`,
-    });
-  }
-
-  return updated;
-}
-
 export function getPaymentSummary(records: PaymentRecord[]): PaymentSummary {
   const verifiedCount = records.filter((r) => r.status === "verified").length;
-  const pendingCount = records.filter(
-    (r) => r.status === "pending_verification"
-  ).length;
+  const pendingCount = records.filter((r) => r.status === "pending_verification").length;
   const rejectedCount = records.filter((r) => r.status === "rejected").length;
   const unpaidCount = records.filter((r) => r.status === "unpaid").length;
 

@@ -7,7 +7,7 @@ export type GroupStatus =
 
 export type GroupVisibility = "invitation_only" | "public";
 
-export type PaymentProvider = "telebirr" | "Payo";
+export type PaymentProvider = "telebirr" | "cbe" | "Payo";
 
 export interface Group {
   id: string;
@@ -65,15 +65,4 @@ export const GROUP_STATUSES: Record<GroupStatus, string> = {
 };
 
 /** Deterministic emoji choices for the avatar picker. */
-export const GROUP_AVATARS = [
-  "🎄",
-  "🎅",
-  "🎁",
-  "❄️",
-  "⭐",
-  "🦌",
-  "🥂",
-  "🕯️",
-  "🧣",
-  "🍪",
-];
+export const GROUP_AVATARS = ["🎄", "🎅", "🎁", "❄️", "⭐", "🦌", "🥂", "🕯️", "🧣", "🍪"];
