@@ -3,6 +3,7 @@ import { prisma } from "../config/database.js";
 import { env } from "../config/env.js";
 import { Prisma, type Payment as PrismaPayment } from "../generated/prisma/client.js";
 import { AppError } from "../utils/app-error.js";
+import { normalizeTelebirrReference } from "../utils/telebirr.js";
 import type {
   CreatePaymentRecordInput,
   PaymentMethod,
@@ -16,12 +17,12 @@ function buildVerifyEtNote(requestId?: string): string {
   return requestId ? `Verified via Verify.ET (requestId: ${requestId})` : "Verified via Verify.ET";
 }
 
-function normalizePaymentMethod(value: string | null | undefined): PaymentMethod {
-  return value === "cbe" ? "cbe" : "telebirr";
+function normalizePaymentMethod(_value: string | null | undefined): PaymentMethod {
+  return "telebirr";
 }
 
-function getSettlementAccount(method: PaymentMethod): string {
-  return method === "cbe" ? env.CBE_ACCOUNT_NUMBER : env.TELEBIRR_ACCOUNT_NUMBER;
+function getSettlementAccount(_method: PaymentMethod): string {
+  return env.TELEBIRR_ACCOUNT_NUMBER;
 }
 
 export interface PaymentRecord {
@@ -74,6 +75,7 @@ export interface PaymentRepository {
   findByGroupAndParticipant(groupId: string, participantId: string): Promise<PaymentRecord | null>;
   findByGroupAndUser(groupId: string, userId: string): Promise<PaymentRecord | null>;
   findByTransactionReference(transactionReference: string): Promise<PaymentRecord | null>;
+  findRegistrationPaymentByTxnId?(txnId: string): Promise<{ id: string } | null>;
   listByGroup(groupId: string, status?: PaymentVerificationStatus): Promise<PaymentRecord[]>;
   listByUser(userId: string): Promise<PaymentRecord[]>;
   create(groupId: string, input: CreatePaymentRecordInput): Promise<PaymentRecord>;
@@ -297,11 +299,14 @@ export class PaymentService {
       throw new AppError("This payment has already been verified", 400);
     }
 
-    const normalizedRef = input.transactionReference.trim().toUpperCase();
-    const paymentMethod = input.paymentMethod ?? normalizePaymentMethod(record.provider);
-    const existingRef = await this.repo.findByTransactionReference(normalizedRef);
-    if (existingRef && existingRef.id !== record.id) {
-      throw new AppError("This payment reference has already been submitted", 409);
+    const normalizedRef = normalizeTelebirrReference(input.transactionReference);
+    const paymentMethod: PaymentMethod = "telebirr";
+    const [existingRef, existingRegRef] = await Promise.all([
+      this.repo.findByTransactionReference(normalizedRef),
+      this.repo.findRegistrationPaymentByTxnId?.(normalizedRef) ?? Promise.resolve(null),
+    ]);
+    if ((existingRef && existingRef.id !== record.id) || existingRegRef) {
+      throw new AppError("This Telebirr transaction ID has already been submitted", 409);
     }
 
     record.status = "PENDING_VERIFICATION";
@@ -336,6 +341,29 @@ export class PaymentService {
     });
 
     if (verification.status === "verified") {
+      const canonicalCandidates = Array.from(
+        new Set(
+          [verification.receiptNumber, verification.referenceNumber]
+            .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+            .map((v) => normalizeTelebirrReference(v)),
+        ),
+      );
+      for (const candidate of canonicalCandidates) {
+        if (candidate === normalizedRef) continue;
+        const [otherGroup, otherReg] = await Promise.all([
+          this.repo.findByTransactionReference(candidate),
+          this.repo.findRegistrationPaymentByTxnId?.(candidate) ?? Promise.resolve(null),
+        ]);
+        if ((otherGroup && otherGroup.id !== record.id) || otherReg) {
+          record.status = "REJECTED";
+          record.rejectedAt = new Date().toISOString();
+          record.rejectionReason =
+            "This Telebirr transaction ID has already been used for another payment";
+          await this.repo.save(record);
+          throw new AppError("This Telebirr transaction ID has already been submitted", 409);
+        }
+      }
+
       record.status = "VERIFIED";
       record.verifiedAt = new Date().toISOString();
       record.rejectedAt = null;
@@ -521,6 +549,13 @@ export class PrismaPaymentRepository implements PaymentRepository {
     return row ? toPaymentRecord(row) : null;
   }
 
+  async findRegistrationPaymentByTxnId(txnId: string): Promise<{ id: string } | null> {
+    return prisma.registrationPayment.findUnique({
+      where: { transactionId: txnId },
+      select: { id: true },
+    });
+  }
+
   async listByGroup(groupId: string, status?: PaymentVerificationStatus): Promise<PaymentRecord[]> {
     const rows = await prisma.payment.findMany({
       where: {
@@ -619,35 +654,42 @@ export class PrismaPaymentRepository implements PaymentRepository {
   }
 
   async save(record: PaymentRecord): Promise<PaymentRecord> {
-    const updated = await prisma.$transaction(async (tx) => {
-      const saved = await tx.payment.update({
-        where: { id: record.id },
-        data: {
-          status: record.status,
-          provider: record.provider,
-          transactionReference: record.transactionReference,
-          receiptUrl: record.receiptUrl,
-          receiptFileName: record.receiptFileName,
-          receiptMimeType: record.receiptMimeType,
-          receiptSizeBytes: record.receiptSizeBytes,
-          submittedAt: record.submittedAt ? new Date(record.submittedAt) : null,
-          verifiedByUserId: record.verifiedByUserId,
-          verifiedAt: record.verifiedAt ? new Date(record.verifiedAt) : null,
-          rejectedAt: record.rejectedAt ? new Date(record.rejectedAt) : null,
-          rejectionReason: record.rejectionReason,
-          verificationNotes: record.verificationNotes,
-        },
+    try {
+      const updated = await prisma.$transaction(async (tx) => {
+        const saved = await tx.payment.update({
+          where: { id: record.id },
+          data: {
+            status: record.status,
+            provider: record.provider,
+            transactionReference: record.transactionReference,
+            receiptUrl: record.receiptUrl,
+            receiptFileName: record.receiptFileName,
+            receiptMimeType: record.receiptMimeType,
+            receiptSizeBytes: record.receiptSizeBytes,
+            submittedAt: record.submittedAt ? new Date(record.submittedAt) : null,
+            verifiedByUserId: record.verifiedByUserId,
+            verifiedAt: record.verifiedAt ? new Date(record.verifiedAt) : null,
+            rejectedAt: record.rejectedAt ? new Date(record.rejectedAt) : null,
+            rejectionReason: record.rejectionReason,
+            verificationNotes: record.verificationNotes,
+          },
+        });
+
+        await tx.participant.update({
+          where: { id: record.participantId },
+          data: { paymentStatus: toParticipantPaymentStatus(record.status) },
+        });
+
+        return saved;
       });
 
-      await tx.participant.update({
-        where: { id: record.participantId },
-        data: { paymentStatus: toParticipantPaymentStatus(record.status) },
-      });
-
-      return saved;
-    });
-
-    return toPaymentRecord(updated);
+      return toPaymentRecord(updated);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new AppError("This Telebirr transaction ID has already been submitted", 409);
+      }
+      throw error;
+    }
   }
 }
 

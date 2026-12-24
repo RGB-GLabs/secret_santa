@@ -1,4 +1,5 @@
 import { env } from "../config/env.js";
+import { normalizeEthiopianAccountDigits } from "../utils/telebirr.js";
 
 export type VerifyEtVerificationStatus = "verified" | "rejected" | "unavailable";
 
@@ -16,7 +17,7 @@ export interface VerifyEtVerificationResult {
   receiptNumber?: string;
 }
 
-export type VerifyEtPaymentMethod = "telebirr" | "cbe";
+export type VerifyEtPaymentMethod = "telebirr";
 
 export interface VerifyPaymentInput {
   paymentMethod: VerifyEtPaymentMethod;
@@ -141,9 +142,8 @@ class HttpVerifyEtProvider implements VerifyEtProvider {
           "Idempotency-Key": input.idempotencyKey,
         },
         body: JSON.stringify({
-          ...(input.paymentMethod === "cbe"
-            ? { bank: "cbe", reference: input.transactionId }
-            : { bank: "telebirr", transactionNumber: input.transactionId }),
+          bank: "telebirr",
+          transactionNumber: input.transactionId,
           ...(input.settlementAccount ? { settlementAccount: input.settlementAccount } : {}),
         }),
         signal: AbortSignal.timeout(env.VERIFY_ET_TIMEOUT_MS),
@@ -395,6 +395,25 @@ class HttpVerifyEtProvider implements VerifyEtProvider {
           amount,
           currency: data.currency,
         };
+      }
+
+      if (
+        input.settlementAccount &&
+        data.receiverAccount &&
+        !data.receiverAccount.includes("*")
+      ) {
+        const expectedDigits = normalizeEthiopianAccountDigits(input.settlementAccount);
+        const actualDigits = normalizeEthiopianAccountDigits(data.receiverAccount);
+        if (expectedDigits && actualDigits && expectedDigits !== actualDigits) {
+          return {
+            status: "rejected",
+            verified: false,
+            reason: "Payment was sent to a different Telebirr receiver account",
+            requestId,
+            amount,
+            currency: data.currency,
+          };
+        }
       }
 
       return {

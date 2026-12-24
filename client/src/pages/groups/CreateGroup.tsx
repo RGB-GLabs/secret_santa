@@ -532,14 +532,11 @@ function StepParticipation({
               onChange={(e) => set("participationFee", e.target.value)}
             />
             <Select
-              label="Preferred payment method"
-              options={[
-                { value: "telebirr", label: "Telebirr" },
-                { value: "cbe", label: "CBE" },
-              ]}
+              label="Payment method"
+              options={[{ value: "telebirr", label: "Telebirr" }]}
               value={form.paymentProvider ?? "telebirr"}
               onChange={(e) => set("paymentProvider", e.target.value as PaymentProvider)}
-              hint="Verify.ET automatically confirms submitted payment references."
+              hint="Verify.ET automatically confirms submitted Telebirr transaction IDs."
             />
           </div>
         </motion.div>
@@ -650,9 +647,7 @@ function StepReview({ form }: { form: WizardForm }) {
           {form.paymentRequired ? (
             <>
               Fee: <strong className="text-charcoal">{form.participationFee} ETB</strong> via{" "}
-              <strong className="text-charcoal">
-                {form.paymentProvider === "cbe" ? "CBE" : "Telebirr"}
-              </strong>{" "}
+              <strong className="text-charcoal">Telebirr</strong>{" "}
               (verified automatically by Verify.ET)
             </>
           ) : (

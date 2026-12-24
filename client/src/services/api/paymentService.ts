@@ -75,7 +75,7 @@ function toClientPaymentRecord(
     userId: row.userId,
     amount: row.amount,
     currency: "ETB",
-    provider: row.provider === "cbe" ? "cbe" : row.provider === "Payo" ? "Payo" : "telebirr",
+    provider: row.provider === "Payo" ? "Payo" : "telebirr",
     status: mapStatusToClient(row.status),
     transactionReference: row.transactionReference,
     receiptImageUrl: row.receiptUrl,
@@ -166,7 +166,7 @@ export async function submitGroupPayment(
   return toClientPaymentRecord(data.payment, participants);
 }
 
-// ── 30 ETB Registration Payment (Verify.ET — Telebirr or CBE) ───────────────
+// ── 30 ETB Registration Payment (Verify.ET — Telebirr) ──────────────────────
 
 export type RegistrationPaymentStatus = "PENDING" | "PENDING_VERIFICATION" | "PAID" | "REJECTED";
 

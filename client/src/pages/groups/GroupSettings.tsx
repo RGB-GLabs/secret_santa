@@ -61,7 +61,7 @@ export default function GroupSettings() {
     setExchangeDate(toDateInputValue(group.exchangeDate));
     setPaymentRequired(group.paymentRequired);
     setParticipationFee(String(group.participationFee || 50));
-    setPaymentProvider(group.paymentProvider === "cbe" ? "cbe" : "telebirr");
+    setPaymentProvider("telebirr");
     setVisibility(group.visibility);
     setStatus(group.status);
   }, [group]);
@@ -317,14 +317,11 @@ export default function GroupSettings() {
                 onChange={(e) => setParticipationFee(e.target.value)}
               />
               <Select
-                label="Preferred payment method"
+                label="Payment method"
                 value={paymentProvider}
-                options={[
-                  { value: "telebirr", label: "Telebirr" },
-                  { value: "cbe", label: "CBE" },
-                ]}
-                onChange={(e) => setPaymentProvider(e.target.value === "cbe" ? "cbe" : "telebirr")}
-                hint="Verify.ET automatically confirms submitted payment references."
+                options={[{ value: "telebirr", label: "Telebirr" }]}
+                onChange={() => setPaymentProvider("telebirr")}
+                hint="Verify.ET automatically confirms submitted Telebirr transaction IDs."
               />
             </div>
           )}

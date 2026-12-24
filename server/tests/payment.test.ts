@@ -339,32 +339,44 @@ describe("Group Payments API & Verification Rules (Keri — Phase 6)", () => {
     );
   });
 
-  it("supports CBE payment submissions and verifies them with Verify.ET using the CBE account", async () => {
-    const created = await request(app)
+  it("normalizes Telebirr receipt URLs and prevents reusing the same transaction ID across participants", async () => {
+    const first = await request(app)
       .post(`/api/v1/payments/groups/${groupId}`)
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ participantId, userId: memberId, amount: 50 });
-    const paymentId = created.body.data.payment.id as string;
+    const payment1Id = first.body.data.payment.id as string;
 
-    verifyProvider.setVerified("vrf_group_cbe");
+    const second = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ participantId: participant2Id, userId: otherId, amount: 50 });
+    const payment2Id = second.body.data.payment.id as string;
+
+    verifyProvider.setVerified("vrf_group_telebirr_url");
     const submitted = await request(app)
-      .post(`/api/v1/payments/groups/${groupId}/${paymentId}/submit`)
+      .post(`/api/v1/payments/groups/${groupId}/${payment1Id}/submit`)
       .set("Authorization", `Bearer ${memberToken}`)
       .send({
-        transactionReference: "CBE778899",
-        paymentMethod: "cbe",
+        transactionReference: "https://transactioninfo.ethiotelecom.et/receipt/TBURL778899",
       });
 
     expect(submitted.status).toBe(200);
     expect(submitted.body.data.payment.status).toBe("VERIFIED");
-    expect(submitted.body.data.payment.provider).toBe("cbe");
+    expect(submitted.body.data.payment.provider).toBe("telebirr");
+    expect(submitted.body.data.payment.transactionReference).toBe("TBURL778899");
     expect(verifyProvider.calls[0]).toMatchObject({
-      paymentMethod: "cbe",
-      transactionId: "CBE778899",
+      paymentMethod: "telebirr",
+      transactionId: "TBURL778899",
       expectedAmount: 50,
       expectedCurrency: "ETB",
-      settlementAccount: process.env.CBE_ACCOUNT_NUMBER,
+      settlementAccount: process.env.TELEBIRR_ACCOUNT_NUMBER,
     });
+
+    const reused = await request(app)
+      .post(`/api/v1/payments/groups/${groupId}/${payment2Id}/submit`)
+      .set("Authorization", `Bearer ${otherToken}`)
+      .send({ transactionReference: "tburl778899" });
+    expect(reused.status).toBe(409);
   });
 
   it("auto-ensures UNPAID Telebirr payment records for active participants in a paid group", async () => {

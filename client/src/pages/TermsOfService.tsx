@@ -85,9 +85,8 @@ const sections: LegalSection[] = [
         <LegalP>
           Some features may require payment, as shown in the app. For example, registration may
           require a fee where enabled, and group organizers may choose to set an optional
-          participation fee. Payments may be made using supported methods such as Telebirr or
-          CBE and may be submitted for verification through Verify.ET or a related payment
-          verification service.
+          participation fee. Payments may be made using Telebirr and submitted for verification
+          through Verify.ET or a related payment verification service.
         </LegalP>
         <LegalList
           items={[
@@ -99,7 +98,7 @@ const sections: LegalSection[] = [
         />
         <LegalCallout>
           The Service does not store your full bank or mobile-money credentials, and we do not
-          control the availability, accuracy, or decisions of Telebirr, CBE, Verify.ET, or other
+          control the availability, accuracy, or decisions of Telebirr, Verify.ET, or other
           third-party payment services.
         </LegalCallout>
       </>

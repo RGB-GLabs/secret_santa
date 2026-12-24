@@ -186,19 +186,20 @@ describe("Verify.ET client", () => {
     expect(invalid.reason).toContain("Invalid Telebirr transaction number");
   });
 
-  it("calls POST /api/verify with CBE reference fields for CBE payments", async () => {
+  it("rejects verified Telebirr transactions paid to a different unmasked receiverAccount", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
         success: true,
-        requestId: "vrf_cbe_1",
+        requestId: "vrf_wrong_receiver",
         data: [
           {
-            bank: "cbe",
+            bank: "telebirr",
             status: "success",
             verified: true,
             amount: 30,
             currency: "ETB",
-            referenceNumber: "CBE998877",
+            receiverAccount: "+251922000000",
+            referenceNumber: "TBWRONGACC1",
           },
         ],
       }),
@@ -206,21 +207,16 @@ describe("Verify.ET client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await verifyEtService.verifyPayment({
-      paymentMethod: "cbe",
-      transactionId: "CBE998877",
+      paymentMethod: "telebirr",
+      transactionId: "TBWRONGACC1",
       expectedAmount: 30,
       expectedCurrency: "ETB",
-      settlementAccount: "1000123456789",
-      idempotencyKey: "registration-cbe-CBE998877",
+      settlementAccount: "0911223344",
+      idempotencyKey: "registration-telebirr-TBWRONGACC1",
     });
 
-    expect(result.status).toBe("verified");
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({
-      bank: "cbe",
-      reference: "CBE998877",
-      settlementAccount: "1000123456789",
-    });
+    expect(result.status).toBe("rejected");
+    expect(result.reason).toContain("different Telebirr receiver account");
   });
 
   it("polls queued 202 responses until the verification completes", async () => {

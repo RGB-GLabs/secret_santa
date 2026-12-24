@@ -75,11 +75,7 @@ function toClientGroup(bg: BackendGroup): Group {
     paymentRequired: bg.participationFee ? Number(bg.participationFee) > 0 : false,
     participationFee: bg.participationFee ? Number(bg.participationFee) : 0,
     paymentProvider:
-      bg.participationFee && Number(bg.participationFee) > 0
-        ? bg.paymentProvider === "cbe"
-          ? "cbe"
-          : "telebirr"
-        : null,
+      bg.participationFee && Number(bg.participationFee) > 0 ? "telebirr" : null,
     visibility: mapVisibilityToClient(bg.visibility),
     ownerId: bg.createdById,
     status: mapStatusToClient(bg.status),
@@ -149,11 +145,7 @@ export async function createGroup(input: CreateGroupInput): Promise<Group> {
     visibility: input.visibility === "public" ? "PUBLIC" : "PRIVATE",
     budget: input.budgetMax || undefined,
     participationFee: input.participationFee || undefined,
-    paymentProvider: input.paymentRequired
-      ? input.paymentProvider === "cbe"
-        ? "cbe"
-        : "telebirr"
-      : undefined,
+    paymentProvider: input.paymentRequired ? "telebirr" : undefined,
     currency: "ETB",
     registrationDeadline: input.registrationDeadline,
     drawDate: input.drawDate,
@@ -177,8 +169,7 @@ export async function updateGroup(groupId: string, input: UpdateGroupInput): Pro
   if (input.budgetMax !== undefined) body.budget = input.budgetMax;
   if (input.participationFee !== undefined) body.participationFee = input.participationFee;
   if (input.paymentProvider !== undefined) {
-    body.paymentProvider =
-      input.paymentProvider === "cbe" ? "cbe" : input.paymentProvider === null ? null : "telebirr";
+    body.paymentProvider = input.paymentProvider === null ? null : "telebirr";
   }
   if (input.registrationDeadline !== undefined)
     body.registrationDeadline = input.registrationDeadline;
@@ -217,8 +208,7 @@ export async function updateGroupSettings(
   if (input.budgetMax !== undefined) body.budget = input.budgetMax;
   if (input.participationFee !== undefined) body.participationFee = input.participationFee;
   if (input.paymentProvider !== undefined) {
-    body.paymentProvider =
-      input.paymentProvider === "cbe" ? "cbe" : input.paymentProvider === null ? null : "telebirr";
+    body.paymentProvider = input.paymentProvider === null ? null : "telebirr";
   }
   if (input.registrationDeadline !== undefined)
     body.registrationDeadline = input.registrationDeadline;

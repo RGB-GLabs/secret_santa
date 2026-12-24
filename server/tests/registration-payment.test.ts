@@ -555,43 +555,89 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
       expect(verifyProvider.calls).toHaveLength(2);
     });
 
-    it("supports CBE registration payments and verifies them with Verify.ET using the CBE account", async () => {
+    it("supports Telebirr-only options, canonicalizes receipt URLs, and blocks cross-user / cross-table TXN reuse", async () => {
       const reg = await request(app).post("/api/v1/auth/register").send(basePayload);
-      expect(reg.body.data.paymentOptions).toMatchObject({
-        telebirr: {
+      expect(reg.body.data.paymentOptions).toEqual({
+        telebirr: expect.objectContaining({
           paymentMethod: "telebirr",
           accountNumber: env.TELEBIRR_ACCOUNT_NUMBER,
-        },
-        cbe: {
-          paymentMethod: "cbe",
-          accountNumber: env.CBE_ACCOUNT_NUMBER,
-          accountName: env.CBE_ACCOUNT_NAME,
-        },
+          accountName: env.TELEBIRR_ACCOUNT_NAME,
+        }),
       });
 
       const userId = reg.body.data.user.id as string;
       const statusToken = reg.body.data.payment.statusToken as string;
-      verifyProvider.setVerified("vrf_reg_cbe");
+
+      // Unsupported payment methods like cbe are rejected cleanly with 400
+      const rejectedMethod = await request(app).post("/api/v1/payments/registration/submit").send({
+        statusToken,
+        transactionId: "TB778899",
+        paymentMethod: "cbe",
+      });
+      expect(rejectedMethod.status).toBe(400);
+
+      // Submitting a Telebirr receipt URL extracts & stores the canonical TXN ID
+      verifyProvider.setVerified("vrf_reg_url");
       const submitted = await request(app).post("/api/v1/payments/registration/submit").send({
         statusToken,
-        transactionId: "CBE778899",
-        paymentMethod: "cbe",
+        transactionId: "https://transactioninfo.ethiotelecom.et/receipt/tburl998877",
+        paymentMethod: "telebirr",
       });
 
       expect(submitted.status).toBe(200);
       expect(submitted.body.data.payment).toMatchObject({
         status: "PAID",
-        paymentMethod: "cbe",
-        transactionId: "CBE778899",
+        paymentMethod: "telebirr",
+        transactionId: "TBURL998877",
       });
       expect(verifyProvider.calls[0]).toMatchObject({
-        paymentMethod: "cbe",
-        transactionId: "CBE778899",
+        paymentMethod: "telebirr",
+        transactionId: "TBURL998877",
         expectedAmount: env.REGISTRATION_FEE_ETB,
         expectedCurrency: "ETB",
-        settlementAccount: env.CBE_ACCOUNT_NUMBER,
+        settlementAccount: env.TELEBIRR_ACCOUNT_NUMBER,
       });
       expect(mockStore.instance!.tables.users.get(userId)!.isActive).toBe(true);
+
+      // Second user trying the same TXN ID (raw or lowercase) is blocked with 409
+      const reg2 = await request(app)
+        .post("/api/v1/auth/register")
+        .send({ ...basePayload, email: "second-user@example.com" });
+      const reuse = await request(app).post("/api/v1/payments/registration/submit").send({
+        statusToken: reg2.body.data.payment.statusToken,
+        transactionId: "tburl998877",
+      });
+      expect(reuse.status).toBe(409);
+
+      // Cross-table reuse: a TXN ID already used in a group Payment is also blocked for registration
+      mockStore.instance!.tables.payments.set("grp-pay-reuse", {
+        id: "grp-pay-reuse",
+        groupId: "cccccccc-0000-4000-8000-000000000001",
+        participantId: "dddddddd-0000-4000-8000-000000000001",
+        userId: null,
+        amount: 50,
+        currency: "ETB",
+        provider: "telebirr",
+        status: "VERIFIED",
+        transactionReference: "TBGRPREUSE01",
+        receiptUrl: null,
+        receiptFileName: null,
+        receiptMimeType: null,
+        receiptSizeBytes: null,
+        submittedAt: new Date(),
+        verifiedByUserId: null,
+        verifiedAt: new Date(),
+        rejectedAt: null,
+        rejectionReason: null,
+        verificationNotes: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const crossTable = await request(app).post("/api/v1/payments/registration/submit").send({
+        statusToken: reg2.body.data.payment.statusToken,
+        transactionId: "TBGRPREUSE01",
+      });
+      expect(crossTable.status).toBe(409);
     });
   });
 

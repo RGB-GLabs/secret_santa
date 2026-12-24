@@ -78,14 +78,12 @@ EMAIL_PROVIDER=brevo
 EMAIL_FROM=Secret Santa <verified-sender@yourdomain.com>
 BREVO_API_KEY=xkeysib-your-brevo-api-v3-key
 
-# Verify.ET 30 ETB Registration Payment (Telebirr / CBE)
+# Verify.ET 30 ETB Telebirr Registration Payment
 REQUIRE_REGISTRATION_PAYMENT=true
 REGISTRATION_FEE_ETB=30
 REGISTRATION_PENDING_USER_TTL_HOURS=24
 TELEBIRR_ACCOUNT_NUMBER=09XXXXXXXX
 TELEBIRR_ACCOUNT_NAME="Your Real Name"
-CBE_ACCOUNT_NUMBER=1000XXXXXXXXX
-CBE_ACCOUNT_NAME="Your Real Name"
 VERIFY_ET_API_KEY=your-verify-et-api-key
 VERIFY_ET_BASE_URL=https://verify.et
 ```
@@ -149,21 +147,19 @@ Deploy `secret_santa/admin` as a **second independent Vercel or Netlify project*
 
 3. **Smoke-Test Checklist After Deployment:**
    - [ ] `GET /api/v1/health` returns `200` (`database: connected`).
-   - [ ] Register new user → navigates to `/register/payment` with your real Telebirr and CBE account details & 30 ETB instructions.
-   - [ ] Submit a Telebirr transaction ID or CBE reference → Verify.ET confirms or rejects it automatically; the result appears in `/admin/payments` for read-only monitoring.
+   - [ ] Register new user → navigates to `/register/payment` with your real Telebirr account details & 30 ETB instructions.
+   - [ ] Submit a Telebirr transaction ID → Verify.ET confirms or rejects it automatically; the result appears in `/admin/payments` for read-only monitoring.
    - [ ] Once Verify.ET confirms the payment → verification email arrives via Brevo/SMTP → user verifies email & logs in.
    - [ ] Create group, add/import participants, run draw, reveal assignment, verify anonymous gift preferences & real-time Socket.IO chat (`wss://`).
    - [ ] Refresh browser across `/dashboard` and `/groups/:id` → refresh-token cookie re-authenticates seamlessly without redirect to `/login`.
 
 ## Verify.ET Payment Verification
 
-Set these backend environment variables so Telebirr and CBE payments are verified through Verify.ET:
+Set these backend environment variables so Telebirr payments are verified through Verify.ET:
 
 ```env
 TELEBIRR_ACCOUNT_NUMBER=0900000000
 TELEBIRR_ACCOUNT_NAME="Secret Santa Admin"
-CBE_ACCOUNT_NUMBER=1000123456789
-CBE_ACCOUNT_NAME="Secret Santa Admin"
 VERIFY_ET_API_KEY=YOUR_VERIFY_ET_API_KEY
 VERIFY_ET_BASE_URL=https://verify.et
 VERIFY_ET_WAIT_MS=8000

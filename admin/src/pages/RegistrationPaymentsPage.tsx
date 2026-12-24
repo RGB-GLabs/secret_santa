@@ -22,8 +22,8 @@ const STATUS_STYLES: Record<RegistrationPaymentStatus, string> = {
   REJECTED: "bg-wine/15 text-wine",
 };
 
-function methodLabel(value: string): string {
-  return value === "cbe" ? "CBE" : "Telebirr";
+function methodLabel(_value: string): string {
+  return "Telebirr";
 }
 
 export default function RegistrationPaymentsPage() {
@@ -107,7 +107,7 @@ export default function RegistrationPaymentsPage() {
           </h1>
           <p className="mt-1 text-sm text-charcoal-soft">
             Read-only monitoring of 30 ETB registration payments. Verify.ET automatically verifies
-            Telebirr and CBE references and activates accounts — no manual approval is needed.
+            Telebirr transaction IDs and activates accounts — no manual approval is needed.
           </p>
         </div>
         <button

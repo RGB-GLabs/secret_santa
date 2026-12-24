@@ -47,8 +47,7 @@ export default function OverviewPage() {
             Platform Overview
           </h1>
           <p className="mt-1 text-sm text-charcoal-soft">
-            Live registration payments, user activations, groups, and Telebirr/CBE revenue
-            monitoring.
+            Live registration payments, user activations, groups, and Telebirr revenue monitoring.
           </p>
         </div>
         <button
@@ -79,7 +78,7 @@ export default function OverviewPage() {
               <div className="flex items-center justify-between">
                 <p className="flex items-center gap-2 text-sm font-semibold text-charcoal">
                   <Smartphone size={16} className="text-wine" />
-                  Active Receiving Accounts
+                  Active Telebirr Receiving Account
                 </p>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -95,21 +94,15 @@ export default function OverviewPage() {
               </div>
               <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-beige-dark/50 bg-cream/70 p-3 text-xs">
                 <div>
-                  <span className="text-charcoal-faint">Telebirr Account</span>
+                  <span className="text-charcoal-faint">Account Name</span>
                   <p className="mt-0.5 font-semibold text-charcoal">
                     {overview.telebirrConfig.accountName}
                   </p>
-                  <p className="mt-0.5 font-mono font-semibold text-charcoal">
-                    {overview.telebirrConfig.accountNumber}
-                  </p>
                 </div>
                 <div>
-                  <span className="text-charcoal-faint">CBE Account</span>
-                  <p className="mt-0.5 font-semibold text-charcoal">
-                    {overview.cbeConfig.accountName}
-                  </p>
+                  <span className="text-charcoal-faint">Telebirr Number</span>
                   <p className="mt-0.5 font-mono font-semibold text-charcoal">
-                    {overview.cbeConfig.accountNumber}
+                    {overview.telebirrConfig.accountNumber}
                   </p>
                 </div>
               </div>
@@ -187,8 +180,8 @@ export default function OverviewPage() {
                   : "Verify.ET verification queue is up to date"}
               </h2>
               <p className="mt-0.5 text-xs text-charcoal-soft">
-                Verify.ET automatically checks each submitted Telebirr or CBE reference and
-                activates accounts. This console is read-only monitoring.
+                Verify.ET automatically checks each submitted Telebirr transaction ID and activates
+                accounts. This console is read-only monitoring.
               </p>
             </div>
             <Link

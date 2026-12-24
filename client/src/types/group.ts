@@ -7,7 +7,7 @@ export type GroupStatus =
 
 export type GroupVisibility = "invitation_only" | "public";
 
-export type PaymentProvider = "telebirr" | "cbe" | "Payo";
+export type PaymentProvider = "telebirr" | "Payo";
 
 export interface Group {
   id: string;

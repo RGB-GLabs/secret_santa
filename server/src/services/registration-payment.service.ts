@@ -4,6 +4,7 @@ import { Prisma, type RegistrationPayment, type User } from "../generated/prisma
 import type { PublicUser } from "../types/auth.types.js";
 import { AppError } from "../utils/app-error.js";
 import { generateSecureToken, hashPassword, hashToken, verifyPassword } from "../utils/crypto.js";
+import { normalizeTelebirrReference } from "../utils/telebirr.js";
 import type { RegisterInput } from "../validators/auth.validator.js";
 import type {
   AdminListRegistrationPaymentsQuery,
@@ -134,21 +135,11 @@ function toPaymentView(row: RegistrationPayment): PublicRegistrationPaymentView 
   };
 }
 
-function normalizePaymentMethod(value: string): PaymentMethod {
-  return value === "cbe" ? "cbe" : "telebirr";
+function normalizePaymentMethod(_value: string): PaymentMethod {
+  return "telebirr";
 }
 
-function getPaymentInstructions(method: PaymentMethod): PaymentInstructions {
-  if (method === "cbe") {
-    return {
-      paymentMethod: "cbe",
-      amount: env.REGISTRATION_FEE_ETB,
-      currency: "ETB",
-      accountNumber: env.CBE_ACCOUNT_NUMBER,
-      accountName: env.CBE_ACCOUNT_NAME,
-      instructions: `Transfer ${env.REGISTRATION_FEE_ETB} ETB via CBE to ${env.CBE_ACCOUNT_NAME} (${env.CBE_ACCOUNT_NUMBER}), then submit your CBE transaction reference. Verify.ET confirms the payment automatically.`,
-    };
-  }
+function getPaymentInstructions(_method: PaymentMethod = "telebirr"): PaymentInstructions {
   return {
     paymentMethod: "telebirr",
     amount: env.REGISTRATION_FEE_ETB,
@@ -162,12 +153,11 @@ function getPaymentInstructions(method: PaymentMethod): PaymentInstructions {
 function getPaymentOptions(): Record<PaymentMethod, PaymentInstructions> {
   return {
     telebirr: getPaymentInstructions("telebirr"),
-    cbe: getPaymentInstructions("cbe"),
   };
 }
 
-function getSettlementAccount(method: PaymentMethod): string {
-  return method === "cbe" ? env.CBE_ACCOUNT_NUMBER : env.TELEBIRR_ACCOUNT_NUMBER;
+function getSettlementAccount(_method: PaymentMethod): string {
+  return env.TELEBIRR_ACCOUNT_NUMBER;
 }
 
 function getPendingUserCutoffDate(): Date {
@@ -604,17 +594,22 @@ export async function submitRegistrationTransactionId(
     );
   }
 
-  const normalizedTxnId = input.transactionId.trim().toUpperCase();
-  const paymentMethod: PaymentMethod =
-    input.paymentMethod ?? normalizePaymentMethod(payment.paymentMethod);
+  const normalizedTxnId = normalizeTelebirrReference(input.transactionId);
+  const paymentMethod: PaymentMethod = "telebirr";
 
-  const duplicateTxn = await prisma.registrationPayment.findUnique({
-    where: { transactionId: normalizedTxnId },
-    select: { id: true },
-  });
-  if (duplicateTxn && duplicateTxn.id !== payment.id) {
+  const [duplicateRegTxn, duplicateGroupTxn] = await Promise.all([
+    prisma.registrationPayment.findUnique({
+      where: { transactionId: normalizedTxnId },
+      select: { id: true },
+    }),
+    prisma.payment.findUnique({
+      where: { transactionReference: normalizedTxnId },
+      select: { id: true },
+    }),
+  ]);
+  if ((duplicateRegTxn && duplicateRegTxn.id !== payment.id) || duplicateGroupTxn) {
     throw new AppError(
-      "This payment reference has already been submitted for another payment",
+      "This Telebirr transaction ID has already been submitted for another payment",
       409,
     );
   }
@@ -658,6 +653,41 @@ export async function submitRegistrationTransactionId(
   });
 
   if (verification.status === "verified") {
+    const canonicalCandidates = Array.from(
+      new Set(
+        [verification.receiptNumber, verification.referenceNumber]
+          .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+          .map((v) => normalizeTelebirrReference(v)),
+      ),
+    );
+    for (const candidate of canonicalCandidates) {
+      if (candidate === normalizedTxnId) continue;
+      const [otherReg, otherGroup] = await Promise.all([
+        prisma.registrationPayment.findUnique({
+          where: { transactionId: candidate },
+          select: { id: true },
+        }),
+        prisma.payment.findUnique({
+          where: { transactionReference: candidate },
+          select: { id: true },
+        }),
+      ]);
+      if ((otherReg && otherReg.id !== payment.id) || otherGroup) {
+        await prisma.registrationPayment.update({
+          where: { id: payment.id },
+          data: {
+            status: "REJECTED",
+            rejectedAt: new Date(),
+            rejectionReason: "This Telebirr transaction has already been used for another payment",
+          },
+        });
+        throw new AppError(
+          "This Telebirr transaction ID has already been submitted for another payment",
+          409,
+        );
+      }
+    }
+
     await fulfillVerifiedRegistrationPayment(updatedPayment, {
       reviewedByAdminId: null,
       verificationNotes: buildVerifyEtNote(verification.requestId),
@@ -773,10 +803,6 @@ export interface AdminPlatformOverview {
   telebirrConfig: {
     requireRegistrationPayment: boolean;
     registrationFeeEtb: number;
-    accountNumber: string;
-    accountName: string;
-  };
-  cbeConfig: {
     accountNumber: string;
     accountName: string;
   };
@@ -944,10 +970,6 @@ export async function getAdminPlatformOverview(): Promise<AdminPlatformOverview>
       registrationFeeEtb: env.REGISTRATION_FEE_ETB,
       accountNumber: env.TELEBIRR_ACCOUNT_NUMBER,
       accountName: env.TELEBIRR_ACCOUNT_NAME,
-    },
-    cbeConfig: {
-      accountNumber: env.CBE_ACCOUNT_NUMBER,
-      accountName: env.CBE_ACCOUNT_NAME,
     },
     users: {
       total: users.length,

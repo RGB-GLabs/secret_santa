@@ -7,7 +7,7 @@ const isoDateString = z.string().datetime({ message: "Must be a valid ISO 8601 d
 
 const optionalIsoDate = isoDateString.optional();
 
-export const groupPaymentProviderEnum = z.enum(["telebirr", "cbe"]);
+export const groupPaymentProviderEnum = z.enum(["telebirr"]);
 
 // ── Group validators ──────────────────────────────────────────────────────────
 

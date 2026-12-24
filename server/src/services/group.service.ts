@@ -21,10 +21,7 @@ function formatGroup(
     visibility: group.visibility,
     budget: group.budget?.toString() ?? null,
     participationFee: group.participationFee?.toString() ?? null,
-    paymentProvider:
-      group.paymentProvider === "cbe" || group.paymentProvider === "telebirr"
-        ? group.paymentProvider
-        : null,
+    paymentProvider: group.paymentProvider === "telebirr" ? "telebirr" : null,
     currency: group.currency,
     registrationDeadline: group.registrationDeadline?.toISOString() ?? null,
     drawDate: group.drawDate?.toISOString() ?? null,

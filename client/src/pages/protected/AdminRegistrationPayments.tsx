@@ -34,8 +34,8 @@ const STATUS_LABEL: Record<RegistrationPaymentStatus, string> = {
   REJECTED: "Rejected",
 };
 
-function methodLabel(value: string): string {
-  return value === "cbe" ? "CBE" : "Telebirr";
+function methodLabel(_value: string): string {
+  return "Telebirr";
 }
 
 export default function AdminRegistrationPayments() {
@@ -193,7 +193,7 @@ export default function AdminRegistrationPayments() {
     <div className="mx-auto w-full max-w-6xl space-y-7">
       <PageHeader
         title="Registration Payments"
-        subtitle="Read-only monitoring of 30 ETB registration payments. Verify.ET automatically verifies Telebirr and CBE references and activates accounts."
+        subtitle="Read-only monitoring of 30 ETB registration payments. Verify.ET automatically verifies Telebirr transaction IDs and activates accounts."
         actions={
           <Button
             variant="outline"
@@ -254,7 +254,7 @@ export default function AdminRegistrationPayments() {
           <EmptyState
             icon={<Wallet size={24} />}
             title="No registration payments in this view"
-            description="When users submit their Telebirr or CBE payment reference, Verify.ET verification results appear here automatically."
+            description="When users submit their Telebirr transaction ID, Verify.ET verification results appear here automatically."
           />
         }
       />

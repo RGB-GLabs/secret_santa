@@ -1,6 +1,6 @@
 import type { PaymentProvider } from "./group";
 
-export type PaymentMethod = "telebirr" | "cbe";
+export type PaymentMethod = "telebirr";
 
 export type PaymentVerificationStatus = "unpaid" | "pending_verification" | "verified" | "rejected";
 

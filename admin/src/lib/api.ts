@@ -54,10 +54,6 @@ export interface AdminOverview {
     accountNumber: string;
     accountName: string;
   };
-  cbeConfig: {
-    accountNumber: string;
-    accountName: string;
-  };
   users: {
     total: number;
     active: number;

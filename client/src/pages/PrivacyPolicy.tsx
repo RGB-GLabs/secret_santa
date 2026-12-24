@@ -75,12 +75,11 @@ const sections: LegalSection[] = [
         </LegalP>
         <LegalP>
           <strong className="font-semibold text-charcoal">Payment information.</strong> If you
-          submit a registration or group participation payment, we may collect the payment
-          method (such as Telebirr or CBE), payment amount and currency, transaction reference,
-          optional receipt image or file, verification status, rejection reason, verification
-          notes, and related timestamps. We do not collect or store full bank account
-          credentials or mobile-money PINs. Payment and verification providers may process
-          information needed to confirm a payment.
+          submit a registration or group participation payment, we may collect the payment method
+          (Telebirr), payment amount and currency, transaction reference, optional receipt image or
+          file, verification status, rejection reason, verification notes, and related timestamps.
+          We do not collect or store full bank account credentials or mobile-money PINs. Payment
+          and verification providers may process information needed to confirm a payment.
         </LegalP>
         <LegalP>
           <strong className="font-semibold text-charcoal">Technical and usage information.</strong>{" "}
@@ -156,8 +155,8 @@ const sections: LegalSection[] = [
           ]}
         />
         <LegalP>
-          We do not sell personal information. Payment services such as Telebirr, CBE, and
-          Verify.ET process payment data under their own terms and privacy practices.
+          We do not sell personal information. Payment services such as Telebirr and Verify.ET
+          process payment data under their own terms and privacy practices.
         </LegalP>
       </>
     ),

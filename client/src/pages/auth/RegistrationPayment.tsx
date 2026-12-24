@@ -14,7 +14,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { Select } from "@/components/ui/Select";
 import { ApiError } from "@/services/api/apiClient";
 import {
   clearPendingRegistrationSession,
@@ -46,11 +45,10 @@ const STATUS_VARIANTS: Record<RegistrationPaymentStatus, "beige" | "wine" | "for
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
   telebirr: "Telebirr",
-  cbe: "CBE",
 };
 
-function normalizeMethod(value: string | null | undefined): PaymentMethod {
-  return value === "cbe" ? "cbe" : "telebirr";
+function normalizeMethod(_value: string | null | undefined): PaymentMethod {
+  return "telebirr";
 }
 
 interface RouterState {
@@ -182,7 +180,7 @@ export default function RegistrationPayment() {
       }
       toast.info(
         "Registration loaded",
-        "Choose Telebirr or CBE and submit your payment reference."
+        "Send 30 ETB via Telebirr and submit your transaction ID."
       );
     } catch (err) {
       setErrorMsg(
@@ -251,12 +249,12 @@ export default function RegistrationPayment() {
 
   const isPaid = payment?.status === "PAID" || accountActive;
   const methodLabel = METHOD_LABELS[paymentMethod];
-  const methodNoun = paymentMethod === "cbe" ? "reference" : "transaction ID";
+  const methodNoun = "transaction ID";
 
   return (
     <AuthLayout
       title="30 ETB Registration Payment"
-      subtitle="Choose Telebirr or CBE and submit your payment reference. Verify.ET confirms the 30 ETB registration fee automatically."
+      subtitle="Send 30 ETB via Telebirr and submit your transaction ID. Verify.ET confirms the fee automatically."
     >
       <div className="space-y-5">
         {errorMsg && (
@@ -365,26 +363,11 @@ export default function RegistrationPayment() {
               </div>
             )}
 
-            <Select
-              label="Payment method"
-              value={paymentMethod}
-              options={[
-                { value: "telebirr", label: "Telebirr" },
-                { value: "cbe", label: "CBE" },
-              ]}
-              onChange={(e) => {
-                const next = normalizeMethod(e.target.value);
-                setPaymentMethod(next);
-                setErrorMsg(null);
-              }}
-              hint="Both methods are verified automatically by Verify.ET."
-            />
-
             {activeInstructions && (
               <div className="space-y-2 rounded-xl border border-beige-dark/70 bg-cream/80 p-4 text-xs leading-relaxed text-charcoal-soft">
                 <p className="flex items-center gap-1.5 font-semibold text-charcoal">
                   <Smartphone size={14} className="text-wine" />
-                  {METHOD_LABELS[activeInstructions.paymentMethod]} transfer instructions
+                  Telebirr transfer instructions
                 </p>
                 <div className="grid grid-cols-2 gap-2 rounded-lg border border-beige-dark/50 bg-white/80 p-3 text-xs">
                   <div>
@@ -392,11 +375,7 @@ export default function RegistrationPayment() {
                     <p className="font-semibold text-charcoal">{activeInstructions.accountName}</p>
                   </div>
                   <div>
-                    <span className="text-charcoal-faint">
-                      {activeInstructions.paymentMethod === "cbe"
-                        ? "CBE account number"
-                        : "Telebirr number"}
-                    </span>
+                    <span className="text-charcoal-faint">Telebirr number</span>
                     <p className="font-mono font-semibold text-charcoal">
                       {activeInstructions.accountNumber}
                     </p>
@@ -408,16 +387,12 @@ export default function RegistrationPayment() {
 
             <form onSubmit={handleSubmitTxn} className="space-y-3">
               <Input
-                label={`${methodLabel} ${methodNoun}`}
+                label="Telebirr transaction ID"
                 required
-                placeholder={paymentMethod === "cbe" ? "e.g. CBE8472910" : "e.g. TCK8472910"}
+                placeholder="e.g. TCK8472910"
                 value={transactionId}
                 onChange={(e) => setTransactionId(e.target.value)}
-                hint={
-                  paymentMethod === "cbe"
-                    ? "Enter the CBE transaction reference from your receipt."
-                    : "5–64 characters. Letters, numbers, hyphens, or underscores."
-                }
+                hint="5–64 characters. Letters, numbers, hyphens, or underscores (or paste receipt URL)."
               />
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button

@@ -47,17 +47,16 @@ const STATUS_BADGE: Record<PaymentVerificationStatus, "beige" | "wine" | "forest
 
 const PROVIDER_LABELS: Record<string, string> = {
   telebirr: "Telebirr",
-  cbe: "CBE",
   Payo: "Payo",
 };
 
 function providerLabel(value: string | null | undefined): string {
   if (!value) return "Telebirr";
-  return PROVIDER_LABELS[value] ?? value;
+  return PROVIDER_LABELS[value] ?? "Telebirr";
 }
 
-function normalizeMethod(value: string | null | undefined): PaymentMethod {
-  return value === "cbe" ? "cbe" : "telebirr";
+function normalizeMethod(_value: string | null | undefined): PaymentMethod {
+  return "telebirr";
 }
 
 export default function Payments() {
@@ -251,7 +250,7 @@ export default function Payments() {
       toast.success(
         enabled ? "Payments enabled" : "Payments disabled",
         enabled
-          ? "Participants submit a Telebirr or CBE reference and Verify.ET confirms the fee automatically."
+          ? "Participants submit a Telebirr transaction ID and Verify.ET confirms the fee automatically."
           : "No participation fee is required for this group."
       );
     } catch (err) {
@@ -358,9 +357,7 @@ export default function Payments() {
     },
   ];
 
-  const activeProvider = providerLabel(paymentMethod);
-  const referenceLabel =
-    paymentMethod === "cbe" ? "CBE transaction reference" : "Telebirr transaction ID";
+  const referenceLabel = "Telebirr transaction ID";
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7">
@@ -393,7 +390,7 @@ export default function Payments() {
               checked={group.paymentRequired}
               onChange={handleTogglePayment}
               label="Require participation fee"
-              description="Require a Verify.ET-verified Telebirr or CBE payment before participants can join the Secret Santa draw."
+              description="Require a Verify.ET-verified Telebirr payment before participants can join the Secret Santa draw."
             />
             {group.paymentRequired && (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -412,12 +409,9 @@ export default function Payments() {
                   <Select
                     label="Payment method"
                     value={providerDraft}
-                    options={[
-                      { value: "telebirr", label: "Telebirr" },
-                      { value: "cbe", label: "CBE" },
-                    ]}
-                    onChange={(e) => void handleSaveProvider(normalizeMethod(e.target.value))}
-                    hint="Participants can still switch method when submitting."
+                    options={[{ value: "telebirr", label: "Telebirr" }]}
+                    onChange={() => void handleSaveProvider("telebirr")}
+                    hint="Telebirr transactions are verified via Verify.ET."
                   />
                 </div>
               </div>
@@ -496,40 +490,28 @@ export default function Payments() {
                     )}
 
                     <div className="rounded-xl border border-beige-dark/60 bg-cream/60 p-4 text-xs leading-relaxed text-charcoal-soft">
-                      <p className="font-semibold text-charcoal">Payment instructions</p>
+                      <p className="font-semibold text-charcoal">Telebirr payment instructions</p>
                       <p className="mt-1">
                         Send{" "}
                         <strong className="text-charcoal">
                           {myPayment.amount} {myPayment.currency}
                         </strong>{" "}
-                        via Telebirr or CBE to your group organizer (include group code{" "}
+                        via Telebirr to your group organizer (include group code{" "}
                         <strong className="font-mono text-charcoal">{group.invitationCode}</strong>
-                        ), then submit your payment reference and optional receipt below. Verify.ET
-                        confirms the payment automatically.
+                        ), then submit your Telebirr transaction ID and optional receipt below.
+                        Verify.ET confirms the payment automatically.
                       </p>
                     </div>
 
                     <form onSubmit={handleParticipantSubmit} className="grid gap-4 sm:grid-cols-2">
-                      <Select
-                        label="Payment method"
-                        value={paymentMethod}
-                        options={[
-                          { value: "telebirr", label: "Telebirr" },
-                          { value: "cbe", label: "CBE" },
-                        ]}
-                        onChange={(e) => setPaymentMethod(normalizeMethod(e.target.value))}
-                        hint={`Submit your ${activeProvider} reference for automatic Verify.ET verification.`}
-                      />
                       <Input
                         label={referenceLabel}
                         required
-                        placeholder={
-                          paymentMethod === "cbe" ? "e.g. CBE8472910" : "e.g. TB992310AA"
-                        }
+                        placeholder="e.g. TB992310AA"
                         value={txRef}
                         onChange={(e) => setTxRef(e.target.value)}
                       />
-                      <div className="space-y-1.5 sm:col-span-2">
+                      <div className="space-y-1.5">
                         <label className="block text-sm font-medium text-charcoal">
                           Upload receipt screenshot (optional)
                         </label>

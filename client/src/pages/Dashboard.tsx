@@ -397,9 +397,8 @@ function UnpaidNudges() {
               Payment pending for “{group.name}”
             </p>
             <p className="mt-0.5 text-sm text-charcoal-soft">
-              This group requires a {group.participationFee} {group.currency} participation fee via{" "}
-              {group.paymentProvider === "cbe" ? "CBE" : "Telebirr"}. Submit your payment reference
-              for automatic Verify.ET verification.
+              This group requires a {group.participationFee} {group.currency} participation fee via
+              Telebirr. Submit your Telebirr transaction ID for automatic Verify.ET verification.
             </p>
           </div>
         </div>

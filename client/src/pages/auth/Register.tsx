@@ -82,7 +82,7 @@ export default function Register() {
       if (result.registrationStatus === "PENDING_PAYMENT") {
         toast.info(
           "Registration created — payment required",
-          "Pay 30 ETB via Telebirr or CBE and submit your payment reference to activate your account."
+          "Pay 30 ETB via Telebirr and submit your transaction ID to activate your account."
         );
         navigate("/register/payment", {
           state: {

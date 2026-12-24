@@ -41,7 +41,7 @@ export const openApiSpec = {
     {
       name: "Payments",
       description:
-        "Verify.ET-verified Telebirr/CBE registration & group participation payments (Phase 6 — Keri)",
+        "Verify.ET-verified Telebirr registration & group participation payments (Phase 6 — Keri)",
     },
   ],
   paths: {
@@ -277,7 +277,7 @@ export const openApiSpec = {
       post: {
         tags: ["Payments"],
         summary:
-          "Submit a Telebirr transaction ID or CBE reference (paymentMethod: telebirr | cbe) and optional receipt metadata for Verify.ET verification",
+          "Submit a Telebirr transaction ID and optional receipt metadata for Verify.ET verification",
         parameters: [
           { name: "groupId", in: "path", required: true, schema: { type: "string" } },
           { name: "paymentId", in: "path", required: true, schema: { type: "string" } },
@@ -292,7 +292,7 @@ export const openApiSpec = {
       get: {
         tags: ["Payments"],
         security: [],
-        summary: "Check pending Telebirr/CBE registration payment status using opaque statusToken",
+        summary: "Check pending Telebirr registration payment status using opaque statusToken",
         parameters: [{ name: "token", in: "query", required: false, schema: { type: "string" } }],
         responses: {
           "200": { description: "Payment & account activation status" },
@@ -305,7 +305,7 @@ export const openApiSpec = {
         tags: ["Payments"],
         security: [],
         summary:
-          "Submit a Telebirr transaction ID or CBE reference (paymentMethod: telebirr | cbe) for 30 ETB registration payment; Verify.ET confirms or rejects it automatically",
+          "Submit a Telebirr transaction ID for 30 ETB registration payment; Verify.ET confirms or rejects it automatically",
         responses: {
           "200": { description: "Payment verified, rejected, or pending Verify.ET verification" },
           "400": { description: "Invalid transaction ID format" },
@@ -318,7 +318,7 @@ export const openApiSpec = {
         tags: ["Payments"],
         security: [],
         summary:
-          "Resume pending 30 ETB registration payment and retrieve Telebirr/CBE instructions",
+          "Resume pending 30 ETB registration payment and retrieve Telebirr instructions",
         responses: {
           "200": { description: "Payment record ready" },
           "401": { description: "Invalid credentials" },
@@ -330,7 +330,7 @@ export const openApiSpec = {
       get: {
         tags: ["Payments"],
         summary:
-          "Get read-only platform payment overview including Telebirr/CBE receiving accounts (Admin only)",
+          "Get read-only platform payment overview including Telebirr receiving account (Admin only)",
         responses: {
           "200": { description: "Platform overview" },
           "403": { description: "Admin role required" },

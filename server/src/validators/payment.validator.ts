@@ -17,7 +17,7 @@ export const ALLOWED_RECEIPT_MIME_TYPES = [
   "application/pdf",
 ] as const;
 
-export const paymentMethodEnum = z.enum(["telebirr", "cbe"]);
+export const paymentMethodEnum = z.enum(["telebirr"]);
 
 export const telebirrTransactionIdSchema = z
   .string({ error: "Telebirr transaction ID is required" })

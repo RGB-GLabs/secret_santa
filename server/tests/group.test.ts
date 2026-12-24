@@ -116,23 +116,22 @@ describe("POST /api/v1/groups", () => {
     expect(errors.some((e) => e.field === "drawDate")).toBe(true);
   });
 
-  it("supports Telebirr and CBE payment provider configuration", async () => {
+  it("supports Telebirr payment provider configuration and rejects removed providers", async () => {
     const user = createUser();
     const token = tokenFor(user.id);
 
-    const created = await createGroupViaApi(token, {
+    const rejected = await createGroupViaApi(token, {
       participationFee: 50,
       paymentProvider: "cbe",
     });
-    expect(created.status).toBe(201);
-    expect(created.body.data.paymentProvider).toBe("cbe");
+    expect(rejected.status).toBe(400);
 
-    const updated = await request(app)
-      .patch(`/api/v1/groups/${created.body.data.id}`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ paymentProvider: "telebirr" });
-    expect(updated.status).toBe(200);
-    expect(updated.body.data.paymentProvider).toBe("telebirr");
+    const created = await createGroupViaApi(token, {
+      participationFee: 50,
+      paymentProvider: "telebirr",
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data.paymentProvider).toBe("telebirr");
 
     const cleared = await request(app)
       .patch(`/api/v1/groups/${created.body.data.id}`)
