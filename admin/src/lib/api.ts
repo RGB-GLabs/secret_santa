@@ -132,9 +132,27 @@ export class AdminApiError extends Error {
   }
 }
 
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? "https://secret-santa-oalj.onrender.com/api/v1"
-).replace(/\/+$/, "");
+function resolveAdminApiBaseUrl(): string {
+  const raw = (
+    import.meta.env.VITE_API_BASE_URL ?? "https://secret-santa-oalj.onrender.com/api/v1"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.pathname === "" || parsed.pathname === "/") {
+        return `${parsed.origin}/api/v1`;
+      }
+      return raw;
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+export const API_BASE_URL = resolveAdminApiBaseUrl();
 
 let inMemoryToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;

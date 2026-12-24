@@ -8,6 +8,10 @@ import { toast } from "@/stores/toastStore";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 
+// Single-flight token verification prevents React StrictMode double-mount from
+// consuming a one-time token on mount #1 and receiving 400 on mount #2.
+const verifyInFlight = new Map<string, Promise<void>>();
+
 export default function VerifyEmail() {
   const [params] = useSearchParams();
   const tokenFromUrl = params.get("token")?.trim() ?? "";
@@ -35,7 +39,16 @@ export default function VerifyEmail() {
     setVerifying(true);
     setVerifyError(null);
 
-    verifyEmail(tokenFromUrl)
+    let promise = verifyInFlight.get(tokenFromUrl);
+    if (!promise) {
+      promise = verifyEmail(tokenFromUrl).catch((err) => {
+        verifyInFlight.delete(tokenFromUrl);
+        throw err;
+      });
+      verifyInFlight.set(tokenFromUrl, promise);
+    }
+
+    promise
       .then(() => {
         if (cancelled) return;
         setVerified(true);

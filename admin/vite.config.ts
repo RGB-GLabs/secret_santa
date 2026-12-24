@@ -16,7 +16,8 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: "https://secret-santa-oalj.onrender.com",
-        changeOrigin: false,
+        changeOrigin: true,
+        secure: true,
       },
     },
   },

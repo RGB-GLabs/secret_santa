@@ -70,12 +70,14 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: "https://secret-santa-oalj.onrender.com",
-        changeOrigin: false,
+        changeOrigin: true,
+        secure: true,
       },
       "/socket.io": {
         target: "https://secret-santa-oalj.onrender.com",
         ws: true,
-        changeOrigin: false,
+        changeOrigin: true,
+        secure: true,
       },
     },
   },

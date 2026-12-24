@@ -34,8 +34,28 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
   skipAuthRefresh?: boolean;
 }
 
-const DEFAULT_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "https://secret-santa-oalj.onrender.com/api/v1";
+function resolveApiBaseUrl(): string {
+  const raw = (
+    import.meta.env.VITE_API_BASE_URL ?? "https://secret-santa-oalj.onrender.com/api/v1"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  if (!raw) return "/api/v1";
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.pathname === "" || parsed.pathname === "/") {
+        return `${parsed.origin}/api/v1`;
+      }
+      return raw;
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+export const DEFAULT_BASE_URL = resolveApiBaseUrl();
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;

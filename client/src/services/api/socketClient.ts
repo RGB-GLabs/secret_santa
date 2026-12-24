@@ -1,5 +1,9 @@
 import { io, type Socket } from "socket.io-client";
-import { getAccessToken, USE_MOCK_SERVICES } from "@/services/api/apiClient";
+import {
+  DEFAULT_BASE_URL,
+  getAccessToken,
+  USE_MOCK_SERVICES,
+} from "@/services/api/apiClient";
 
 export interface SocketChatMessageEvent {
   id: string;
@@ -23,9 +27,7 @@ export interface SocketReadReceiptEvent {
 }
 
 function resolveSocketUrl(): string | undefined {
-  const apiUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
-  if (!apiUrl) return undefined;
-  const trimmed = apiUrl.trim();
+  const trimmed = DEFAULT_BASE_URL.trim();
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       return new URL(trimmed).origin;

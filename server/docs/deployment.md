@@ -37,14 +37,11 @@ _(Note: Do NOT deploy Express + Socket.IO to serverless functions like Vercel Fu
   ```bash
   npm ci --ignore-scripts && npx prisma generate && npm run build
   ```
-- **Pre-Deploy / Release Command (optional if migrated manually):**
+- **Start Command (recommended — applies pending Supabase migrations then boots server):**
   ```bash
-  npx prisma migrate deploy
+  npm run start:migrate
   ```
-- **Start Command:**
-  ```bash
-  npm start
-  ```
+  *(Or run `npx prisma migrate deploy` manually and use `npm start`.)*
 - **Health Check Path:** `/api/v1/health`
 
 ### Required Production Environment Variables
