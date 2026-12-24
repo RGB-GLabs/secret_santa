@@ -175,5 +175,8 @@ VERIFY_ET_TIMEOUT_MS=30000
 ### Email delivery troubleshooting
 
 - If using Brevo's HTTPS API (`EMAIL_PROVIDER=brevo`), `BREVO_API_KEY` must be a Brevo API v3 key (`xkeysib-...`), not an SMTP key (`xsmtpsib-...`).
+- Render free web services block outbound SMTP ports `25`, `465`, and `587`. Use `EMAIL_PROVIDER=brevo` with an API v3 key on Render's free tier (or upgrade to a paid instance to use SMTP).
+- A Brevo API `401` with `unrecognised IP address` means Brevo's **Settings → Security → Authorized IPs** blocking is active. Authorize your Render service's outbound IP ranges (Render Dashboard → service → **Connect → Outbound**) and your local test IP, or deactivate API IP blocking.
 - If using SMTP (`EMAIL_PROVIDER=smtp`), use the SMTP login/password from Brevo under **SMTP & API → SMTP**. Some hosts block outbound port 587; use `SMTP_PORT=465` with `SMTP_SECURE=true` in that case, or switch to `EMAIL_PROVIDER=brevo`.
+- `EMAIL_FROM` is always visible to recipients. To avoid exposing a personal address, use a role address on a domain you control (for example `Secret Santa <no-reply@yourdomain.com>`) and authenticate that domain in Brevo (**Senders & Domains → Domains**). A verified Gmail address (or Gmail alias) will still expose the underlying address in many mail clients.
 - Transactional emails load the app logo from `${APP_URL}/email-logo.png` (`client/public/email-logo.png`). Make sure `APP_URL` is your public frontend URL so mail clients can load the image.
