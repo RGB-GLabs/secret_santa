@@ -31,6 +31,7 @@ export default function Invitations() {
   const { group, isAdmin, notFound } = useGroupContext();
   const invitations = useGroupStore((s) => s.invitations);
   const createInvitation = useGroupStore((s) => s.createInvitation);
+  const ensureShareInvitationCode = useGroupStore((s) => s.ensureShareInvitationCode);
   const resendInvitation = useGroupStore((s) => s.resendInvitation);
   const revokeInvitation = useGroupStore((s) => s.revokeInvitation);
 
@@ -39,6 +40,7 @@ export default function Invitations() {
   const [inviteeEmail, setInviteeEmail] = useState("");
   const [errors, setErrors] = useState<{ name?: string; email?: string; server?: string }>({});
   const [revoking, setRevoking] = useState<string | null>(null);
+  const [generatingShare, setGeneratingShare] = useState(false);
 
   const groupInvites = useMemo(
     () =>
@@ -65,8 +67,11 @@ export default function Invitations() {
   if (!group) return null;
 
   const useBackend = canUseInvitationBackend(group.id);
-  const code = group.invitationCode;
-  const link = invitationLink(code);
+  const activeOpenInvite = useBackend
+    ? groupInvites.find((i) => i.status === "pending" && !i.inviteeEmail) ?? null
+    : null;
+  const code = useBackend ? (activeOpenInvite?.code ?? null) : group.invitationCode;
+  const link = code ? invitationLink(code) : null;
 
   const copy = async (text: string, what: string) => {
     const ok = await copyToClipboard(text);
@@ -74,19 +79,48 @@ export default function Invitations() {
     else toast.error("Copy failed", "Your browser blocked clipboard access.");
   };
 
+  const getOrCreateShareCode = async (): Promise<string | null> => {
+    if (code) return code;
+    setGeneratingShare(true);
+    try {
+      return await ensureShareInvitationCode(group.id);
+    } catch (err) {
+      toast.error(
+        "Could not generate code",
+        err instanceof Error ? err.message : "Please try again."
+      );
+      return null;
+    } finally {
+      setGeneratingShare(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    const activeCode = await getOrCreateShareCode();
+    if (activeCode) await copy(activeCode, "Code");
+  };
+
+  const handleCopyLink = async () => {
+    const activeCode = await getOrCreateShareCode();
+    if (activeCode) await copy(invitationLink(activeCode), "Invitation link");
+  };
+
   const share = async () => {
+    const activeCode = await getOrCreateShareCode();
+    if (!activeCode) return;
+    const shareUrl = invitationLink(activeCode);
     if (navigator.share) {
       try {
         await navigator.share({
           title: group.name,
-          text: `Join my Secret Santa group “${group.name}”! Code: ${code}`,
-          url: link,
+          text: `Join my Secret Santa group “${group.name}”! Code: ${activeCode}`,
+          url: shareUrl,
         });
       } catch {
         /* dismissed */
       }
     } else {
-      copy(link, "Invitation link");
+      await copy(shareUrl, "Invitation link");
     }
   };
 
@@ -156,14 +190,22 @@ export default function Invitations() {
         className="rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft"
       >
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-wide text-charcoal-soft">
-              Group invitation code
+              {useBackend ? "Shareable single-use invitation code" : "Group invitation code"}
             </p>
-            <p className="mt-2 font-mono text-2xl font-semibold tracking-[0.3em] text-wine">
-              {code}
-            </p>
-            <p className="mt-2 text-sm text-charcoal-soft">{link}</p>
+            {code && link ? (
+              <>
+                <p className="mt-2 break-all font-mono text-lg font-semibold tracking-wider text-wine sm:text-xl">
+                  {code}
+                </p>
+                <p className="mt-2 break-all text-sm text-charcoal-soft">{link}</p>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-charcoal-soft">
+                No active open link yet. Generate a single-use shareable link or create a personal invitation below.
+              </p>
+            )}
           </div>
           {isAdmin && (
             <div className="flex flex-wrap gap-2">
@@ -171,19 +213,21 @@ export default function Invitations() {
                 variant="outline"
                 size="sm"
                 icon={<Copy size={14} />}
-                onClick={() => copy(code, "Code")}
+                loading={generatingShare}
+                onClick={handleCopyCode}
               >
-                Copy code
+                {code ? "Copy code" : "Generate & copy code"}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 icon={<Link2 size={14} />}
-                onClick={() => copy(link, "Invitation link")}
+                loading={generatingShare}
+                onClick={handleCopyLink}
               >
                 Copy link
               </Button>
-              <Button size="sm" icon={<Share2 size={14} />} onClick={share}>
+              <Button size="sm" icon={<Share2 size={14} />} loading={generatingShare} onClick={share}>
                 Share invitation
               </Button>
             </div>
@@ -216,6 +260,7 @@ export default function Invitations() {
                 invitation={invitation}
                 index={i}
                 isAdmin={isAdmin}
+                onCopyCode={() => copy(invitation.code, "Invitation code")}
                 onCopy={() => copy(invitationLink(invitation.code), "Invitation link")}
                 onResend={async () => {
                   try {
@@ -241,7 +286,11 @@ export default function Invitations() {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title="Create an invitation"
-        description="The invitee will be able to join with a personal code (mock — no real email is sent)."
+        description={
+          useBackend
+            ? "Create a personal invitation code & link to share with your friend."
+            : "The invitee will be able to join with a personal code (mock — no real email is sent)."
+        }
       >
         <form onSubmit={submit} noValidate className="space-y-4">
           {errors.server && (
@@ -302,6 +351,7 @@ function InvitationRow({
   invitation,
   index,
   isAdmin,
+  onCopyCode,
   onCopy,
   onResend,
   onRevoke,
@@ -309,6 +359,7 @@ function InvitationRow({
   invitation: import("@/types").Invitation;
   index: number;
   isAdmin: boolean;
+  onCopyCode: () => void;
   onCopy: () => void;
   onResend: () => void;
   onRevoke: () => void;
@@ -348,8 +399,18 @@ function InvitationRow({
               <>
                 <button
                   type="button"
+                  onClick={onCopyCode}
+                  aria-label="Copy invitation code"
+                  title="Copy invitation code"
+                  className="rounded-lg border border-beige-dark bg-cream p-2 text-charcoal-soft transition-colors hover:border-wine hover:text-wine"
+                >
+                  <Copy size={15} />
+                </button>
+                <button
+                  type="button"
                   onClick={onCopy}
                   aria-label="Copy invitation link"
+                  title="Copy invitation link"
                   className="rounded-lg border border-beige-dark bg-cream p-2 text-charcoal-soft transition-colors hover:border-wine hover:text-wine"
                 >
                   <Link2 size={15} />

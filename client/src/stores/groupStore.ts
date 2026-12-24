@@ -92,6 +92,7 @@ interface GroupState {
   bulkImport: (groupId: string, rows: BulkImportInputRow[]) => Promise<BulkImportResult>;
 
   createInvitation: (groupId: string, input: CreateInvitationInput) => Promise<Invitation>;
+  ensureShareInvitationCode: (groupId: string) => Promise<string>;
   resendInvitation: (groupId: string, invitationId: string) => Promise<void>;
   revokeInvitation: (groupId: string, invitationId: string) => Promise<void>;
   declineInvitation: (invitationId: string) => Promise<void>;
@@ -399,6 +400,28 @@ export const useGroupStore = create<GroupState>((set, get) => {
       const invitation = invitationService.createInvitation(user, group, input);
       reloadMock();
       return invitation;
+    },
+
+    ensureShareInvitationCode: async (groupId) => {
+      const group = get().groups.find((g) => g.id === groupId);
+      if (!invitationApiService.canUseInvitationBackend(groupId)) {
+        if (!group) throw new Error("Group not found.");
+        return group.invitationCode;
+      }
+
+      const existing = get().invitations.find(
+        (i) => i.groupId === groupId && i.status === "pending" && !i.inviteeEmail
+      );
+      if (existing) {
+        return existing.code;
+      }
+
+      const created = await get().createInvitation(groupId, {
+        groupId,
+        inviteeName: "",
+        inviteeEmail: "",
+      });
+      return created.code;
     },
 
     resendInvitation: async (groupId, invitationId) => {

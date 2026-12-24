@@ -49,25 +49,27 @@ export default function Join() {
   const refresh = useGroupStore((s) => s.refresh);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    setCode(invitationCode ?? "");
-    setVerdict({ state: "idle" });
-  }, [invitationCode]);
+  const extractInvitationCode = (raw: string): string => {
+    const trimmed = raw.trim();
+    const match = trimmed.match(/\/join\/([^/?#\s]+)/i);
+    return match?.[1] ? decodeURIComponent(match[1]).trim() : trimmed;
+  };
 
-  const validate = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!user || !code.trim()) return;
-    const trimmed = code.trim();
+  const runValidation = async (rawCode: string) => {
+    if (!user) return;
+    const cleaned = extractInvitationCode(rawCode);
+    if (!cleaned) return;
+    if (cleaned !== code) setCode(cleaned);
     setChecking(true);
     try {
       if (invitationApiService.canUseInvitationBackend()) {
-        const result = await invitationApiService.validateInvitation(trimmed);
+        const result = await invitationApiService.validateInvitation(cleaned);
         if (result.valid) {
           setVerdict({
             state: "valid",
             group: result.group ?? null,
             invitation: result.invitation ?? null,
-            code: trimmed,
+            code: cleaned,
           });
         } else {
           setVerdict({
@@ -76,9 +78,9 @@ export default function Join() {
           });
         }
       } else {
-        const result = invitationService.validateInvitationCode(user, trimmed);
+        const result = invitationService.validateInvitationCode(user, cleaned);
         if (result.valid && result.group) {
-          setVerdict({ state: "valid", group: result.group, code: trimmed });
+          setVerdict({ state: "valid", group: result.group, code: cleaned });
         } else {
           setVerdict({
             state: "invalid",
@@ -91,11 +93,27 @@ export default function Join() {
     }
   };
 
+  useEffect(() => {
+    const initial = invitationCode ? extractInvitationCode(invitationCode) : "";
+    setCode(initial);
+    setVerdict({ state: "idle" });
+    if (initial && user) {
+      void runValidation(initial);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invitationCode, user?.id]);
+
+  const validate = async (e: FormEvent) => {
+    e.preventDefault();
+    await runValidation(code);
+  };
+
   const accept = async () => {
-    if (!code.trim()) return;
+    const cleaned = extractInvitationCode(code);
+    if (!cleaned) return;
     setJoining(true);
     try {
-      const result = await acceptInvitation(code.trim());
+      const result = await acceptInvitation(cleaned);
       await refresh();
       setJoinedGroup(result.group);
       toast.success(

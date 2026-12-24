@@ -156,7 +156,8 @@ export const invitationService = {
   },
 
   async validateInvitation(code: string): Promise<InvitationResponse> {
-    const inv = await db.invitation.findUnique({ where: { code } });
+    const normalizedCode = code.trim().toLowerCase();
+    const inv = await db.invitation.findUnique({ where: { code: normalizedCode } });
     if (!inv) throw new AppError("Invitation not found", 404);
 
     // Auto-expire if past expiry
@@ -174,7 +175,8 @@ export const invitationService = {
   },
 
   async acceptInvitation(code: string, userId: string): Promise<InvitationResponse> {
-    const inv = await db.invitation.findUnique({ where: { code } });
+    const normalizedCode = code.trim().toLowerCase();
+    const inv = await db.invitation.findUnique({ where: { code: normalizedCode } });
     if (!inv) throw new AppError("Invitation not found", 404);
 
     if (inv.expiresAt < new Date() && inv.status === InvitationStatus.PENDING) {
@@ -254,7 +256,8 @@ export const invitationService = {
   },
 
   async declineInvitation(code: string, _userId: string): Promise<InvitationResponse> {
-    const inv = await db.invitation.findUnique({ where: { code } });
+    const normalizedCode = code.trim().toLowerCase();
+    const inv = await db.invitation.findUnique({ where: { code: normalizedCode } });
     if (!inv) throw new AppError("Invitation not found", 404);
 
     if (inv.expiresAt < new Date() && inv.status === InvitationStatus.PENDING) {

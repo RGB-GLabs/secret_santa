@@ -180,6 +180,19 @@ describe("GET /api/v1/invitations/:code (public)", () => {
     expect(res.body.data.code).toBe(code);
   });
 
+  it("validates uppercase code case-insensitively", async () => {
+    const user = createUser();
+    const token = tokenFor(user.id);
+    const groupId = await createGroup(token);
+    const inv = await createInvitation(token, groupId);
+    const code = inv.body.data.code as string;
+
+    const res = await request(app).get(`/api/v1/invitations/${code.toUpperCase()}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.code).toBe(code);
+  });
+
   it("404 for unknown code", async () => {
     const res = await request(app).get("/api/v1/invitations/thiscodeisnotreal12345678901234");
     expect(res.status).toBe(404);

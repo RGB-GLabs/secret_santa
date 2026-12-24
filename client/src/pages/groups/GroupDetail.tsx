@@ -38,6 +38,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 export default function GroupDetail() {
   const { group, participants, isAdmin, notFound, userId } = useGroupContext();
   const invitations = useGroupStore((s) => s.invitations);
+  const ensureShareInvitationCode = useGroupStore((s) => s.ensureShareInvitationCode);
   const leaveGroup = useGroupStore((s) => s.leaveGroup);
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
@@ -72,25 +73,43 @@ export default function GroupDetail() {
     : null;
 
   const copyLink = async () => {
-    const ok = await copyToClipboard(invitationLink(group.invitationCode));
-    if (ok) toast.success("Invitation link copied", "Share it with your participants.");
-    else toast.error("Copy failed", "Your browser blocked clipboard access.");
+    try {
+      const code = await ensureShareInvitationCode(group.id);
+      const ok = await copyToClipboard(invitationLink(code));
+      if (ok) toast.success("Invitation link copied", "Share it with your friend.");
+      else toast.error("Copy failed", "Your browser blocked clipboard access.");
+    } catch (err) {
+      toast.error(
+        "Could not create invitation",
+        err instanceof Error ? err.message : "Please try again."
+      );
+    }
   };
 
   const share = async () => {
-    const link = invitationLink(group.invitationCode);
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: group.name,
-          text: `Join my Secret Santa group “${group.name}”!`,
-          url: link,
-        });
-      } catch {
-        /* user dismissed the share sheet */
+    try {
+      const code = await ensureShareInvitationCode(group.id);
+      const link = invitationLink(code);
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: group.name,
+            text: `Join my Secret Santa group “${group.name}”! Code: ${code}`,
+            url: link,
+          });
+        } catch {
+          /* user dismissed the share sheet */
+        }
+      } else {
+        const ok = await copyToClipboard(link);
+        if (ok) toast.success("Invitation link copied", "Share it with your friend.");
+        else toast.error("Copy failed", "Your browser blocked clipboard access.");
       }
-    } else {
-      copyLink();
+    } catch (err) {
+      toast.error(
+        "Could not create invitation",
+        err instanceof Error ? err.message : "Please try again."
+      );
     }
   };
 

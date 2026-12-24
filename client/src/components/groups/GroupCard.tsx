@@ -12,6 +12,7 @@ import type { Group } from "@/types";
 import { GroupStatusBadge } from "./GroupStatusBadge";
 import { Badge } from "@/components/ui/Badge";
 import { toast } from "@/stores/toastStore";
+import { useGroupStore } from "@/stores/groupStore";
 import { copyToClipboard, formatBudget, formatDate } from "@/lib/format";
 import { invitationLink } from "@/services/api/invitationService";
 
@@ -29,13 +30,22 @@ export function GroupCard({
   index = 0,
 }: GroupCardProps) {
   const navigate = useNavigate();
+  const ensureShareInvitationCode = useGroupStore((s) => s.ensureShareInvitationCode);
 
   const copyLink = async () => {
-    const ok = await copyToClipboard(invitationLink(group.invitationCode));
-    if (ok) {
-      toast.success("Invitation link copied", "Share it with your participants.");
-    } else {
-      toast.error("Copy failed", "Your browser blocked clipboard access.");
+    try {
+      const code = await ensureShareInvitationCode(group.id);
+      const ok = await copyToClipboard(invitationLink(code));
+      if (ok) {
+        toast.success("Invitation link copied", "Share it with one participant (single-use).");
+      } else {
+        toast.error("Copy failed", "Your browser blocked clipboard access.");
+      }
+    } catch (err) {
+      toast.error(
+        "Could not create invitation",
+        err instanceof Error ? err.message : "Please try again."
+      );
     }
   };
 
@@ -135,17 +145,17 @@ export function GroupCard({
               <Pencil size={14} aria-hidden="true" />
               Settings
             </button>
+            <button
+              type="button"
+              onClick={copyLink}
+              aria-label={`Copy invitation link for ${group.name}`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-beige-dark bg-cream px-3.5 text-sm font-medium text-charcoal transition-colors hover:border-wine hover:text-wine"
+            >
+              <Link2 size={14} aria-hidden="true" />
+              Copy link
+            </button>
           </>
         )}
-        <button
-          type="button"
-          onClick={copyLink}
-          aria-label={`Copy invitation link for ${group.name}`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-beige-dark bg-cream px-3.5 text-sm font-medium text-charcoal transition-colors hover:border-wine hover:text-wine"
-        >
-          <Link2 size={14} aria-hidden="true" />
-          Copy link
-        </button>
       </div>
     </motion.article>
   );
