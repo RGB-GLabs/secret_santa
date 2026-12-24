@@ -77,6 +77,7 @@ export interface PaymentRepository {
   listByGroup(groupId: string, status?: PaymentVerificationStatus): Promise<PaymentRecord[]>;
   listByUser(userId: string): Promise<PaymentRecord[]>;
   create(groupId: string, input: CreatePaymentRecordInput): Promise<PaymentRecord>;
+  findUserEmail(userId: string): Promise<string | null>;
   ensureRecordsForGroup?(groupId: string, onlyUserId?: string): Promise<void>;
   save(record: PaymentRecord): Promise<PaymentRecord>;
 }
@@ -171,6 +172,10 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     };
     this.records.set(record.id, record);
     return record;
+  }
+
+  async findUserEmail(_userId: string): Promise<string | null> {
+    return null;
   }
 
   async ensureRecordsForGroup(groupId: string, onlyUserId?: string): Promise<void> {
@@ -312,8 +317,10 @@ export class PaymentService {
 
     const saved = await this.repo.save(record);
 
+    const ownerEmail = await this.repo.findUserEmail(group.ownerUserId);
     await notificationService.notifyPaymentStatus({
       userId: group.ownerUserId,
+      recipientEmail: ownerEmail ?? undefined,
       groupId: group.groupId,
       groupName: group.groupName,
       status: "SUBMITTED",
@@ -338,8 +345,10 @@ export class PaymentService {
       const verified = await this.repo.save(record);
 
       if (verified.userId) {
+        const recipientEmail = await this.repo.findUserEmail(verified.userId);
         await notificationService.notifyPaymentStatus({
           userId: verified.userId,
+          recipientEmail: recipientEmail ?? undefined,
           groupId: group.groupId,
           groupName: group.groupName,
           status: "VERIFIED",
@@ -359,8 +368,10 @@ export class PaymentService {
       const rejected = await this.repo.save(record);
 
       if (rejected.userId) {
+        const recipientEmail = await this.repo.findUserEmail(rejected.userId);
         await notificationService.notifyPaymentStatus({
           userId: rejected.userId,
+          recipientEmail: recipientEmail ?? undefined,
           groupId: group.groupId,
           groupName: group.groupName,
           status: "REJECTED",
@@ -557,6 +568,14 @@ export class PrismaPaymentRepository implements PaymentRepository {
       }
       throw error;
     }
+  }
+
+  async findUserEmail(userId: string): Promise<string | null> {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    });
+    return user?.email ?? null;
   }
 
   async ensureRecordsForGroup(groupId: string, onlyUserId?: string): Promise<void> {

@@ -7,6 +7,12 @@ import {
   buildVerificationEmail,
 } from "../utils/email-templates.js";
 
+const EMAIL_LOGO_PATH = "/email-logo.png";
+
+function resolveEmailLogoUrl(): string {
+  return `${env.APP_URL.replace(/\/+$/, "")}${EMAIL_LOGO_PATH}`;
+}
+
 export interface EmailMessage {
   to: string;
   subject: string;
@@ -197,6 +203,7 @@ export class EmailService {
       firstName: params.firstName,
       verificationUrl,
       expiresInHours: params.expiresInHours,
+      logoUrl: resolveEmailLogoUrl(),
     });
 
     return this.provider.send({
@@ -219,6 +226,7 @@ export class EmailService {
       firstName: params.firstName,
       resetUrl,
       expiresInMinutes: params.expiresInMinutes,
+      logoUrl: resolveEmailLogoUrl(),
     });
 
     return this.provider.send({
@@ -246,6 +254,7 @@ export class EmailService {
       title: params.title,
       message: params.message,
       actionUrl: resolvedUrl,
+      logoUrl: resolveEmailLogoUrl(),
     });
 
     return this.provider.send({

@@ -76,7 +76,7 @@ BCRYPT_SALT_ROUNDS=12
 REQUIRE_EMAIL_VERIFICATION=true
 EMAIL_PROVIDER=brevo
 EMAIL_FROM=Secret Santa <verified-sender@yourdomain.com>
-BREVO_API_KEY=your-brevo-api-key
+BREVO_API_KEY=xkeysib-your-brevo-api-v3-key
 
 # Verify.ET 30 ETB Registration Payment (Telebirr / CBE)
 REQUIRE_REGISTRATION_PAYMENT=true
@@ -171,3 +171,9 @@ VERIFY_ET_TIMEOUT_MS=30000
 ```
 
 `VERIFY_ET_API_KEY` must have `verification:read` and `verification:write` permissions. Never expose it to the browser or admin frontend.
+
+### Email delivery troubleshooting
+
+- If using Brevo's HTTPS API (`EMAIL_PROVIDER=brevo`), `BREVO_API_KEY` must be a Brevo API v3 key (`xkeysib-...`), not an SMTP key (`xsmtpsib-...`).
+- If using SMTP (`EMAIL_PROVIDER=smtp`), use the SMTP login/password from Brevo under **SMTP & API → SMTP**. Some hosts block outbound port 587; use `SMTP_PORT=465` with `SMTP_SECURE=true` in that case, or switch to `EMAIL_PROVIDER=brevo`.
+- Transactional emails load the app logo from `${APP_URL}/email-logo.png` (`client/public/email-logo.png`). Make sure `APP_URL` is your public frontend URL so mail clients can load the image.

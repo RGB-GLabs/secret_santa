@@ -26,7 +26,24 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function renderLogo(logoUrl?: string): string {
+  if (!logoUrl) {
+    return "";
+  }
+
+  return `<td valign="middle" style="padding-right:10px;">
+    <img
+      src="${escapeHtml(logoUrl)}"
+      width="44"
+      height="44"
+      alt=""
+      style="display:block;width:44px;height:44px;border:0;border-radius:12px;outline:none;text-decoration:none;"
+    />
+  </td>`;
+}
+
 function renderBrandedLayout(params: {
+  logoUrl?: string;
   preheader: string;
   eyebrow: string;
   heading: string;
@@ -48,7 +65,7 @@ function renderBrandedLayout(params: {
   const paragraphsHtml = params.bodyParagraphs
     .map(
       (paragraph) =>
-        `<p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:${BRAND_COLORS.charcoalSoft};">${escapeHtml(paragraph)}</p>`,
+        `<p style="margin:0 0 16px 0;font-size:15px;line-height:1.7;color:${BRAND_COLORS.charcoalSoft};">${escapeHtml(paragraph)}</p>`,
     )
     .join("");
 
@@ -57,28 +74,43 @@ function renderBrandedLayout(params: {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light only" />
+    <meta name="supported-color-schemes" content="light only" />
     <title>${safeHeading}</title>
+    <style>
+      @media (max-width: 600px) {
+        .email-shell {
+          padding: 20px 12px !important;
+        }
+        .email-card-content {
+          padding: 28px 22px 26px 22px !important;
+        }
+        .email-heading {
+          font-size: 25px !important;
+        }
+        .email-button {
+          display: block !important;
+          padding: 14px 18px !important;
+        }
+      }
+    </style>
   </head>
-  <body style="margin:0;padding:0;background-color:${BRAND_COLORS.cream};font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:${BRAND_COLORS.charcoal};">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">
+  <body style="margin:0;padding:0;width:100%;background-color:${BRAND_COLORS.cream};font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${BRAND_COLORS.charcoal};-webkit-text-size-adjust:100%;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">
       ${safePreheader}
     </div>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${BRAND_COLORS.cream};padding:36px 16px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${BRAND_COLORS.cream}" style="background-color:${BRAND_COLORS.cream};">
       <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;">
-            <!-- Header Logo matching Secret Santa navbar -->
+        <td align="center" class="email-shell" style="padding:36px 16px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;">
+            <!-- Brand header matching the app navbar -->
             <tr>
-              <td align="center" style="padding:0 0 24px 0;">
-                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+              <td align="center" style="padding:0 0 22px 0;">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto;">
                   <tr>
-                    <td valign="middle" style="padding-right:10px;">
-                      <div style="width:40px;height:40px;line-height:40px;text-align:center;border-radius:12px;background-color:${BRAND_COLORS.wine};color:${BRAND_COLORS.cream};font-size:20px;box-shadow:0 2px 10px rgba(37,41,35,0.12);">
-                        &#127873;
-                      </div>
-                    </td>
+                    ${renderLogo(params.logoUrl)}
                     <td valign="middle">
-                      <span style="font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;letter-spacing:-0.02em;color:${BRAND_COLORS.charcoal};">
+                      <span style="font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:23px;font-weight:700;letter-spacing:-0.02em;color:${BRAND_COLORS.charcoal};">
                         Secret&nbsp;Santa
                       </span>
                     </td>
@@ -87,52 +119,62 @@ function renderBrandedLayout(params: {
               </td>
             </tr>
 
-            <!-- Main Card -->
+            <!-- Main card -->
             <tr>
-              <td style="background-color:${BRAND_COLORS.white};border:1px solid ${BRAND_COLORS.beigeBorder};border-radius:20px;overflow:hidden;box-shadow:0 8px 30px rgba(37,41,35,0.08);">
-                <!-- Festive top accent strip -->
+              <td bgcolor="${BRAND_COLORS.white}" style="background-color:${BRAND_COLORS.white};border:1px solid ${BRAND_COLORS.beigeBorder};border-radius:22px;overflow:hidden;">
+                <!-- Wine + forest accent strip -->
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td width="50%" style="height:5px;background-color:${BRAND_COLORS.wine};font-size:0;line-height:0;">&nbsp;</td>
-                    <td width="50%" style="height:5px;background-color:${BRAND_COLORS.forest};font-size:0;line-height:0;">&nbsp;</td>
+                    <td width="50%" height="5" bgcolor="${BRAND_COLORS.wine}" style="height:5px;background-color:${BRAND_COLORS.wine};font-size:0;line-height:0;">&nbsp;</td>
+                    <td width="50%" height="5" bgcolor="${BRAND_COLORS.forest}" style="height:5px;background-color:${BRAND_COLORS.forest};font-size:0;line-height:0;">&nbsp;</td>
                   </tr>
                 </table>
 
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="padding:36px 32px 32px 32px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td>
-                      <p style="margin:0 0 10px 0;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:${BRAND_COLORS.forest};">
-                        ${safeEyebrow}
-                      </p>
-                      <h1 style="margin:0 0 18px 0;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:26px;line-height:1.25;font-weight:700;color:${BRAND_COLORS.charcoal};">
+                    <td class="email-card-content" style="padding:38px 38px 34px 38px;">
+                      <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px 0;">
+                        <tr>
+                          <td bgcolor="${BRAND_COLORS.cream}" style="background-color:${BRAND_COLORS.cream};border:1px solid ${BRAND_COLORS.beige};border-radius:999px;padding:6px 12px;font-size:11px;font-weight:700;letter-spacing:0.09em;line-height:1.3;text-transform:uppercase;color:${BRAND_COLORS.forest};">
+                            ${safeEyebrow}
+                          </td>
+                        </tr>
+                      </table>
+
+                      <h1 class="email-heading" style="margin:0 0 18px 0;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:30px;line-height:1.22;font-weight:700;letter-spacing:-0.02em;color:${BRAND_COLORS.charcoal};">
                         ${safeHeading}
                       </h1>
                       ${paragraphsHtml}
 
-                      <!-- Primary CTA Button -->
+                      <!-- Primary CTA -->
                       <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:26px 0 24px 0;">
                         <tr>
-                          <td align="center" style="border-radius:12px;background-color:${params.ctaColor};">
-                            <a href="${safeCtaUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:600;color:${BRAND_COLORS.cream};text-decoration:none;border-radius:12px;">
+                          <td align="center" bgcolor="${params.ctaColor}" style="border-radius:12px;background-color:${params.ctaColor};box-shadow:0 6px 16px rgba(37,41,35,0.14);">
+                            <a class="email-button" href="${safeCtaUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;letter-spacing:0.01em;line-height:1.2;color:${BRAND_COLORS.cream};text-decoration:none;border-radius:12px;">
                               ${safeCtaLabel}
                             </a>
                           </td>
                         </tr>
                       </table>
 
-                      <!-- Warm Cream/Beige Callout Box -->
-                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${BRAND_COLORS.cream};border-left:4px solid ${BRAND_COLORS.forest};border-radius:10px;">
+                      <!-- Helpful callout -->
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="${BRAND_COLORS.cream}" style="background-color:${BRAND_COLORS.cream};border:1px solid ${BRAND_COLORS.beige};border-left:4px solid ${BRAND_COLORS.forest};border-radius:12px;">
                         <tr>
-                          <td style="padding:14px 16px;font-size:13px;line-height:1.55;color:${BRAND_COLORS.charcoal};">
-                            ${safeCallout}
+                          <td style="padding:14px 16px;">
+                            <p style="margin:0 0 5px 0;font-size:10px;font-weight:700;letter-spacing:0.12em;line-height:1.4;text-transform:uppercase;color:${BRAND_COLORS.forest};">
+                              Good to know
+                            </p>
+                            <p style="margin:0;font-size:13.5px;line-height:1.6;color:${BRAND_COLORS.charcoal};">
+                              ${safeCallout}
+                            </p>
                           </td>
                         </tr>
                       </table>
 
-                      <!-- Fallback plain URL -->
-                      <p style="margin:22px 0 0 0;font-size:12px;line-height:1.6;color:${BRAND_COLORS.charcoalFaint};word-break:break-all;">
-                        Button being shy? Copy and paste this link into your browser:<br />
-                        <a href="${safeCtaUrl}" style="color:${BRAND_COLORS.wine};text-decoration:underline;">${safeCtaUrl}</a>
+                      <!-- Plain URL fallback -->
+                      <p style="margin:22px 0 0 0;padding:18px 0 0 0;border-top:1px solid #EFE7DB;font-size:12px;line-height:1.65;color:${BRAND_COLORS.charcoalFaint};word-break:break-all;">
+                        Button not working? Copy and paste this link into your browser:<br />
+                        <a href="${safeCtaUrl}" target="_blank" rel="noopener noreferrer" style="color:${BRAND_COLORS.wine};text-decoration:underline;">${safeCtaUrl}</a>
                       </p>
                     </td>
                   </tr>
@@ -142,11 +184,11 @@ function renderBrandedLayout(params: {
 
             <!-- Footer -->
             <tr>
-              <td align="center" style="padding:22px 16px 0 16px;">
-                <p style="margin:0 0 6px 0;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:13px;color:${BRAND_COLORS.wine};font-weight:600;">
+              <td align="center" style="padding:24px 16px 0 16px;">
+                <p style="margin:0 0 8px 0;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:15px;line-height:1.4;font-weight:600;color:${BRAND_COLORS.wine};">
                   Make this Christmas a little more magical.
                 </p>
-                <p style="margin:0;font-size:12px;line-height:1.5;color:${BRAND_COLORS.charcoalFaint};">
+                <p style="margin:0;font-size:12px;line-height:1.6;color:${BRAND_COLORS.charcoalFaint};">
                   ${safeFooter}
                 </p>
               </td>
@@ -163,6 +205,7 @@ export function buildVerificationEmail(params: {
   firstName: string;
   verificationUrl: string;
   expiresInHours: number;
+  logoUrl?: string;
 }): BrandedEmailContent {
   return {
     subject: "Your sleigh ticket is here — verify your Secret Santa email",
@@ -180,6 +223,7 @@ export function buildVerificationEmail(params: {
       "— The Secret Santa Workshop",
     ].join("\n"),
     html: renderBrandedLayout({
+      logoUrl: params.logoUrl,
       preheader: "Confirm your email to unlock Secret Santa gift exchanges and festive surprises.",
       eyebrow: "Nice List Confirmation",
       heading: `You're almost in, ${params.firstName}!`,
@@ -201,6 +245,7 @@ export function buildPasswordResetEmail(params: {
   firstName: string;
   resetUrl: string;
   expiresInMinutes: number;
+  logoUrl?: string;
 }): BrandedEmailContent {
   return {
     subject: "Password buried in wrapping paper? Let's reset it",
@@ -218,6 +263,7 @@ export function buildPasswordResetEmail(params: {
       "— The Secret Santa Workshop",
     ].join("\n"),
     html: renderBrandedLayout({
+      logoUrl: params.logoUrl,
       preheader: "Pick a fresh password and jump right back into your Secret Santa exchanges.",
       eyebrow: "Workshop Security Check",
       heading: `Happens to the best elves, ${params.firstName}!`,
@@ -239,6 +285,7 @@ export function buildNotificationEmail(params: {
   title: string;
   message: string;
   actionUrl: string;
+  logoUrl?: string;
 }): BrandedEmailContent {
   return {
     subject: params.title,
@@ -252,6 +299,7 @@ export function buildNotificationEmail(params: {
       "— The Secret Santa Workshop",
     ].join("\n"),
     html: renderBrandedLayout({
+      logoUrl: params.logoUrl,
       preheader: params.message,
       eyebrow: "Secret Santa Update",
       heading: params.title,

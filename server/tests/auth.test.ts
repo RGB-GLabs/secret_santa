@@ -707,6 +707,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       expect(verifyMsg.html).toContain("#315C49");
       expect(verifyMsg.html).toContain("#F6F2EA");
       expect(verifyMsg.html).toContain("Secret&nbsp;Santa");
+      expect(verifyMsg.html).toContain("http://localhost:5173/email-logo.png");
       expect(verifyMsg.html).toContain("&lt;Mahi&gt;");
       expect(verifyMsg.html).not.toContain("<Mahi>");
       expect(verifyMsg.html).toContain("/verify-email?token=abcd1234abcd1234");

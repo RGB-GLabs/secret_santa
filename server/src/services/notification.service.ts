@@ -71,10 +71,7 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     this.items.length = 0;
   }
 
-  async create(
-    input: CreateNotificationInput,
-    emailSent: boolean,
-  ): Promise<NotificationRecord> {
+  async create(input: CreateNotificationInput, emailSent: boolean): Promise<NotificationRecord> {
     const record: NotificationRecord = {
       id: `ntf_${crypto.randomUUID()}`,
       userId: input.userId,
@@ -91,10 +88,7 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     return record;
   }
 
-  async findByUser(
-    userId: string,
-    query: ListNotificationsQuery,
-  ): Promise<NotificationRecord[]> {
+  async findByUser(userId: string, query: ListNotificationsQuery): Promise<NotificationRecord[]> {
     return this.items
       .filter((n) => {
         if (n.userId !== userId) return false;
@@ -102,10 +96,7 @@ export class InMemoryNotificationRepository implements NotificationRepository {
         if (query.type && n.type !== query.type) return false;
         return true;
       })
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      )
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, query.limit);
   }
 
@@ -117,10 +108,7 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     return this.items.find((n) => n.id === notificationId) ?? null;
   }
 
-  async markRead(
-    userId: string,
-    notificationId: string,
-  ): Promise<NotificationRecord> {
+  async markRead(userId: string, notificationId: string): Promise<NotificationRecord> {
     const found = this.items.find((n) => n.id === notificationId);
     if (!found) {
       throw new AppError("Notification not found", 404);
@@ -194,10 +182,7 @@ export class NotificationService {
     return this.repo.countUnread(userId);
   }
 
-  async markAsRead(
-    userId: string,
-    notificationId: string,
-  ): Promise<NotificationRecord> {
+  async markAsRead(userId: string, notificationId: string): Promise<NotificationRecord> {
     return this.repo.markRead(userId, notificationId);
   }
 
@@ -206,10 +191,7 @@ export class NotificationService {
     return { markedCount };
   }
 
-  async deleteNotification(
-    userId: string,
-    notificationId: string,
-  ): Promise<void> {
+  async deleteNotification(userId: string, notificationId: string): Promise<void> {
     await this.repo.delete(userId, notificationId);
   }
 
@@ -269,9 +251,7 @@ export class NotificationService {
     previewText: string;
   }): Promise<NotificationRecord> {
     const trimmed =
-      params.previewText.length > 90
-        ? `${params.previewText.slice(0, 87)}...`
-        : params.previewText;
+      params.previewText.length > 90 ? `${params.previewText.slice(0, 87)}...` : params.previewText;
     return this.createNotification(
       {
         userId: params.recipientUserId,
@@ -304,7 +284,7 @@ export class NotificationService {
       REJECTED: `Payment needs attention in ${params.groupName}`,
     };
     const msgMap = {
-      SUBMITTED: `A participation payment was submitted in "${params.groupName}" and awaits review.`,
+      SUBMITTED: `A participation payment was submitted in "${params.groupName}" and is being verified automatically.`,
       VERIFIED: `Your participation fee for "${params.groupName}" has been verified.`,
       REJECTED: `Your payment in "${params.groupName}" was rejected: ${params.reason ?? "Please resubmit."}`,
     };
@@ -351,10 +331,7 @@ export class PrismaNotificationEmailAdapter implements NotificationEmailAdapter 
 }
 
 export class PrismaNotificationRepository implements NotificationRepository {
-  async create(
-    input: CreateNotificationInput,
-    emailSent: boolean,
-  ): Promise<NotificationRecord> {
+  async create(input: CreateNotificationInput, emailSent: boolean): Promise<NotificationRecord> {
     const row = await prisma.notification.create({
       data: {
         userId: input.userId,
@@ -369,10 +346,7 @@ export class PrismaNotificationRepository implements NotificationRepository {
     return toNotificationRecord(row);
   }
 
-  async findByUser(
-    userId: string,
-    query: ListNotificationsQuery,
-  ): Promise<NotificationRecord[]> {
+  async findByUser(userId: string, query: ListNotificationsQuery): Promise<NotificationRecord[]> {
     const rows = await prisma.notification.findMany({
       where: {
         userId,
@@ -398,10 +372,7 @@ export class PrismaNotificationRepository implements NotificationRepository {
     return row ? toNotificationRecord(row) : null;
   }
 
-  async markRead(
-    userId: string,
-    notificationId: string,
-  ): Promise<NotificationRecord> {
+  async markRead(userId: string, notificationId: string): Promise<NotificationRecord> {
     const found = await prisma.notification.findUnique({
       where: { id: notificationId },
     });
@@ -443,8 +414,7 @@ export class PrismaNotificationRepository implements NotificationRepository {
 }
 
 export const defaultNotificationRepo = new PrismaNotificationRepository();
-export const defaultNotificationEmailAdapter =
-  new PrismaNotificationEmailAdapter();
+export const defaultNotificationEmailAdapter = new PrismaNotificationEmailAdapter();
 export const notificationService = new NotificationService(
   defaultNotificationRepo,
   defaultNotificationEmailAdapter,
