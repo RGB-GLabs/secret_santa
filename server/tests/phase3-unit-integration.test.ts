@@ -1,15 +1,12 @@
 import crypto from "node:crypto";
-import path from "node:path";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as XLSX from "xlsx";
 import type { createInMemoryPrismaStore } from "./helpers/mock-prisma.js";
 import { signAccessToken } from "../src/utils/jwt.js";
 import {
   createGroupSchema,
   createInvitationSchema,
   createParticipantSchema,
-  importRowSchema,
   participantListQuerySchema,
   updateGroupSchema,
   updateParticipantSchema,
@@ -120,8 +117,7 @@ describe("Unit — Phase 3 Zod validators", () => {
     expect(participantListQuerySchema.safeParse({ limit: "500" }).success).toBe(false);
   });
 
-  it("validates importRowSchema and createInvitationSchema bounds", () => {
-    expect(importRowSchema.safeParse({ firstName: "A", lastName: "B", email: "bad" }).success).toBe(false);
+  it("validates createInvitationSchema bounds", () => {
     expect(createInvitationSchema.safeParse({ expiresInDays: 0 }).success).toBe(false);
     expect(createInvitationSchema.safeParse({ expiresInDays: 91 }).success).toBe(false);
     expect(createInvitationSchema.safeParse({ expiresInDays: 14 }).success).toBe(true);
@@ -282,7 +278,7 @@ describe("Database Constraints — Phase 3 schema invariants", () => {
 // ── End-to-End Integration & API Tests ────────────────────────────────────────
 
 describe("Integration & API — Complete Phase 3 lifecycle", () => {
-  it("runs create group -> bulk XLSX import -> invite existing participant -> accept (links userId) -> settings -> archive", async () => {
+  it("runs create group -> add participant -> invite -> accept -> settings -> archive", async () => {
     const admin = createUser({ email: "admin@santa.et", firstName: "Admin", lastName: "One" });
     const invitee = createUser({ email: "liya@santa.et", firstName: "Liya", lastName: "Kebede" });
     const adminToken = tokenFor(admin.id);
@@ -300,34 +296,7 @@ describe("Integration & API — Complete Phase 3 lifecycle", () => {
     expect(createRes.status).toBe(201);
     const groupId = createRes.body.data.id as string;
 
-    // 2. Admin uploads Excel (.xlsx) buffer for import preview
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet([
-      { firstName: "Liya", lastName: "Kebede", email: "liya@santa.et", gender: "FEMALE" },
-      { firstName: "Dawit", lastName: "Mulugeta", email: "dawit@santa.et", gender: "MALE" },
-    ]);
-    XLSX.utils.book_append_sheet(wb, ws, "Participants");
-    const xlsxBuffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
-
-    const previewRes = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/preview`)
-      .set("Authorization", `Bearer ${adminToken}`)
-      .attach("file", xlsxBuffer, {
-        filename: "participants.xlsx",
-        contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
-    expect(previewRes.status).toBe(200);
-    expect(previewRes.body.data.valid).toHaveLength(2);
-
-    // 3. Admin confirms bulk import
-    const confirmRes = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/confirm`)
-      .set("Authorization", `Bearer ${adminToken}`)
-      .send({ rows: previewRes.body.data.valid });
-    expect(confirmRes.status).toBe(200);
-    expect(confirmRes.body.data).toEqual({ imported: 2, skipped: 0 });
-
-    // 4. Admin creates targeted invitation for Liya
+    // 2. Admin creates targeted invitation for Liya
     const invRes = await request(app)
       .post(`/api/v1/groups/${groupId}/invitations`)
       .set("Authorization", `Bearer ${adminToken}`)
@@ -335,7 +304,7 @@ describe("Integration & API — Complete Phase 3 lifecycle", () => {
     expect(invRes.status).toBe(201);
     const invCode = invRes.body.data.code as string;
 
-    // 5. Liya validates and accepts invitation; existing participant record links to her userId without duplicating
+    // 3. Liya validates and accepts invitation
     const valRes = await request(app).get(`/api/v1/invitations/${invCode}`);
     expect(valRes.status).toBe(200);
 
@@ -349,13 +318,13 @@ describe("Integration & API — Complete Phase 3 lifecycle", () => {
       .get(`/api/v1/groups/${groupId}/participants?sortBy=firstName&order=asc`)
       .set("Authorization", `Bearer ${inviteeToken}`);
     expect(listParticipantsRes.status).toBe(200);
-    expect(listParticipantsRes.body.data.total).toBe(2);
+    expect(listParticipantsRes.body.data.total).toBe(1);
     const liyaRecord = listParticipantsRes.body.data.participants.find(
       (p: { email: string }) => p.email === "liya@santa.et",
     );
     expect(liyaRecord.userId).toBe(invitee.id);
 
-    // 6. Admin updates group status to ACTIVE and updates settings
+    // 4. Admin updates group status to ACTIVE and updates settings
     const settingsRes = await request(app)
       .patch(`/api/v1/groups/${groupId}/settings`)
       .set("Authorization", `Bearer ${adminToken}`)
@@ -364,7 +333,7 @@ describe("Integration & API — Complete Phase 3 lifecycle", () => {
     expect(settingsRes.body.data.status).toBe("ACTIVE");
     expect(settingsRes.body.data.budget).toBe("1500");
 
-    // 7. Admin archives group; subsequent non-status edits are blocked with 403
+    // 5. Admin archives group; subsequent non-status edits are blocked with 403
     const delRes = await request(app)
       .delete(`/api/v1/groups/${groupId}`)
       .set("Authorization", `Bearer ${adminToken}`);
@@ -375,22 +344,6 @@ describe("Integration & API — Complete Phase 3 lifecycle", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({ name: "Cannot Edit Archived" });
     expect(blockedRes.status).toBe(403);
-  });
-
-  it("handles CSV fixture import and returns structured error when fixture has wrong columns", async () => {
-    const admin = createUser();
-    const token = tokenFor(admin.id);
-    const groupRes = await request(app)
-      .post("/api/v1/groups")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Fixture Group" });
-    const groupId = groupRes.body.data.id as string;
-
-    const badColumns = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/preview`)
-      .set("Authorization", `Bearer ${token}`)
-      .attach("file", path.resolve("tests/fixtures/import-missing-columns.csv"));
-    expect(badColumns.status).toBe(400);
   });
 });
 

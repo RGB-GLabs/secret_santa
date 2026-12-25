@@ -92,36 +92,6 @@ export interface ParticipantListQuery {
   limit?: number;
 }
 
-// ── Bulk Import ───────────────────────────────────────────────────────────────
-
-export interface ImportRow {
-  rowIndex: number;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone?: string;
-  gender?: string;
-}
-
-export interface ImportRowError {
-  rowIndex: number;
-  field: string;
-  message: string;
-}
-
-export interface ImportPreviewResponse {
-  valid: ImportRow[];
-  duplicatesInFile: ImportRow[];
-  duplicatesInGroup: ImportRow[];
-  errors: ImportRowError[];
-  totalRows: number;
-}
-
-export interface ImportConfirmResponse {
-  imported: number;
-  skipped: number;
-}
-
 // ── Invitation ────────────────────────────────────────────────────────────────
 
 export interface InvitationResponse {

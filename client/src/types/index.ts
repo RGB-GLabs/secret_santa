@@ -9,8 +9,6 @@ export type {
 export type {
   AddParticipantInput,
   Gender,
-  ImportRow,
-  ImportSummary,
   Participant,
   RegistrationStatus,
   UpdateParticipantInput,

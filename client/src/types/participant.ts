@@ -64,26 +64,3 @@ export interface AddParticipantInput {
 export type UpdateParticipantInput = Partial<
   Omit<Participant, "id" | "groupId" | "joinedAt">
 >;
-
-/** A row of a parsed CSV/Excel file, with its validation verdict. */
-export interface ImportRow {
-  /** 1-based row number from the source file. */
-  rowNumber: number;
-  name: string;
-  id: string;
-  gender: string;
-  email: string;
-  phone: string;
-  /** Empty when the row has not been validated yet. */
-  errors: string[];
-  /** Set when the row was edited by the user in the preview. */
-  edited?: boolean;
-}
-
-export interface ImportSummary {
-  totalRows: number;
-  validRows: number;
-  invalidRows: number;
-  duplicateRows: number;
-  imported: number;
-}

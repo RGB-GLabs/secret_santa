@@ -6,7 +6,6 @@ import groupRouter from "./group.routes.js";
 import docsRouter from "../docs/swagger.js";
 import chatRouter from "./chat.routes.js";
 import healthRouter from "./health.routes.js";
-import importRouter from "./import.routes.js";
 import invitationRouter from "./invitation.routes.js";
 import participantRouter from "./participant.routes.js";
 import userRouter from "./user.routes.js";
@@ -30,10 +29,9 @@ apiRouter.use("/health", healthRouter);
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/users", userRouter);
 
-// --- Phase 3: Groups, Participants, Bulk Imports & Invitations (Meazi) ---
+// --- Phase 3: Groups, Participants & Invitations (Meazi) ---
 apiRouter.use("/groups", groupRouter);
 apiRouter.use("/groups", participantRouter);
-apiRouter.use("/groups", importRouter);
 apiRouter.use("/", invitationRouter);
 
 // --- Phase 4: Draws & Assignments (Mahi) ---

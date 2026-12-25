@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { createInMemoryPrismaStore } from "./helpers/mock-prisma.js";
 import { signAccessToken } from "../src/utils/jwt.js";
 import { createAuthRateLimiter } from "../src/middleware/rate-limit.middleware.js";
-import path from "node:path";
 
 const mockStore = vi.hoisted(() => ({
   instance: null as ReturnType<typeof createInMemoryPrismaStore> | null,
@@ -23,8 +22,6 @@ vi.mock("../src/config/database.js", async () => {
 });
 
 import { app } from "../src/app.js";
-
-const FIXTURES = path.resolve("tests/fixtures");
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -328,85 +325,6 @@ describe("Input validation — boundary and injection", () => {
   });
 });
 
-// ── File upload security ──────────────────────────────────────────────────────
-
-describe("File upload security", () => {
-  it("Wrong MIME type file → 400", async () => {
-    const user = createUser();
-    const token = tokenFor(user.id);
-    const groupId = await createGroup(token);
-
-    const res = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/preview`)
-      .set("Authorization", `Bearer ${token}`)
-      .attach("file", path.join(FIXTURES, "import-wrong-type.txt"));
-
-    expect(res.status).toBe(400);
-  });
-
-  it("No file attached → 400", async () => {
-    const user = createUser();
-    const token = tokenFor(user.id);
-    const groupId = await createGroup(token);
-
-    const res = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/preview`)
-      .set("Authorization", `Bearer ${token}`);
-
-    expect(res.status).toBe(400);
-  });
-
-  it("Oversized file (> 5 MB) → 400", async () => {
-    const user = createUser();
-    const token = tokenFor(user.id);
-    const groupId = await createGroup(token);
-    const hugeBuffer = Buffer.alloc(5 * 1024 * 1024 + 64, "a");
-
-    const res = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/preview`)
-      .set("Authorization", `Bearer ${token}`)
-      .attach("file", hugeBuffer, {
-        filename: "oversized.csv",
-        contentType: "text/csv",
-      });
-
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/5 MB/i);
-  });
-
-  it("Wrong multipart field name → 400", async () => {
-    const user = createUser();
-    const token = tokenFor(user.id);
-    const groupId = await createGroup(token);
-
-    const res = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/preview`)
-      .set("Authorization", `Bearer ${token}`)
-      .attach("document", Buffer.from("firstName,lastName,email\nA,B,a@b.com"), {
-        filename: "valid.csv",
-        contentType: "text/csv",
-      });
-
-    expect(res.status).toBe(400);
-  });
-
-  it("Empty CSV file → 400", async () => {
-    const user = createUser();
-    const token = tokenFor(user.id);
-    const groupId = await createGroup(token);
-
-    const res = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/preview`)
-      .set("Authorization", `Bearer ${token}`)
-      .attach("file", Buffer.from(""), {
-        filename: "empty.csv",
-        contentType: "text/csv",
-      });
-
-    expect(res.status).toBe(400);
-  });
-});
-
 // ── Additional IDOR, Authorization, Input Validation & Rate Limiting ──────────
 
 describe("IDOR — Cross-group invitation isolation", () => {
@@ -431,7 +349,7 @@ describe("IDOR — Cross-group invitation isolation", () => {
 });
 
 describe("Authorization — Extended MEMBER role restrictions", () => {
-  it("MEMBER cannot update settings, delete group, list/revoke invitations, or run bulk import", async () => {
+  it("MEMBER cannot update settings, delete group, or list/revoke invitations", async () => {
     const owner = createUser();
     const member = createUser();
     const ownerToken = tokenFor(owner.id);
@@ -466,17 +384,6 @@ describe("Authorization — Extended MEMBER role restrictions", () => {
       request(app)
         .delete(`/api/v1/groups/${groupId}/invitations/${invId}`)
         .set("Authorization", `Bearer ${memberToken}`),
-      request(app)
-        .post(`/api/v1/groups/${groupId}/import/preview`)
-        .set("Authorization", `Bearer ${memberToken}`)
-        .attach("file", Buffer.from("firstName,lastName,email\nA,B,a@b.com"), {
-          filename: "test.csv",
-          contentType: "text/csv",
-        }),
-      request(app)
-        .post(`/api/v1/groups/${groupId}/import/confirm`)
-        .set("Authorization", `Bearer ${memberToken}`)
-        .send({ rows: [{ firstName: "A", lastName: "B", email: "a@b.com" }] }),
     ]);
 
     for (const res of checks) {

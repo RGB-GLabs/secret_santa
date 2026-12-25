@@ -373,7 +373,6 @@ function ActivityIcon({ type }: { type: string }) {
     case "invitation_sent":
       return <MailOpen size={15} aria-hidden="true" />;
     case "group_created":
-    case "bulk_imported":
       return <UsersRound size={15} aria-hidden="true" />;
     default:
       return <Bell size={15} aria-hidden="true" />;

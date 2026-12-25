@@ -26,37 +26,6 @@ import * as notificationService from "@/services/mock/notificationService";
 import { useAuthStore } from "@/stores/authStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 
-export type BulkImportInputRow =
-  | participantService.BulkImportRowInput
-  | participantApiService.BackendImportRow;
-
-export interface BulkImportResult {
-  importedCount: number;
-  skippedCount: number;
-  imported: Participant[];
-  skipped: { id: string; reason: string }[];
-}
-
-function toBackendImportRow(
-  row: BulkImportInputRow,
-  index: number
-): participantApiService.BackendImportRow {
-  if ("firstName" in row) {
-    return row;
-  }
-  const parts = row.name.trim().split(/\s+/);
-  const firstName = parts[0] ?? row.name.trim();
-  const lastName = parts.slice(1).join(" ") || firstName;
-  return {
-    rowIndex: index,
-    firstName,
-    lastName,
-    email: row.email ?? `${row.id.toLowerCase()}@placeholder.local`,
-    phone: row.phone ?? undefined,
-    gender: row.gender,
-  };
-}
-
 interface GroupState {
   /** All groups visible in the store (filtered per user in selectors). */
   groups: Group[];
@@ -89,7 +58,6 @@ interface GroupState {
   ) => Promise<Participant>;
   removeParticipant: (groupId: string, participantRowId: string) => Promise<void>;
   leaveGroup: (groupId: string) => Promise<void>;
-  bulkImport: (groupId: string, rows: BulkImportInputRow[]) => Promise<BulkImportResult>;
 
   createInvitation: (groupId: string, input: CreateInvitationInput) => Promise<Invitation>;
   ensureShareInvitationCode: (groupId: string) => Promise<string>;
@@ -360,33 +328,6 @@ export const useGroupStore = create<GroupState>((set, get) => {
       if (!membership) throw new Error("You are not a member of this group.");
       participantService.leaveGroup(membership, findGroup(groupId));
       reloadMock();
-    },
-
-    bulkImport: async (groupId, rows) => {
-      const user = withUser();
-      if (participantApiService.canUseParticipantBackend(groupId)) {
-        const backendRows = rows.map((row, index) => toBackendImportRow(row, index));
-        const res = await participantApiService.importConfirm(groupId, backendRows);
-        await loadGroupDetails(groupId);
-        return {
-          importedCount: res.imported,
-          skippedCount: res.skipped,
-          imported: [],
-          skipped: [],
-        };
-      }
-      const group = findGroup(groupId);
-      const result = participantService.bulkImportParticipants(
-        user,
-        group,
-        rows as participantService.BulkImportRowInput[]
-      );
-      reloadMock();
-      return {
-        importedCount: result.imported.length,
-        skippedCount: result.skipped.length,
-        ...result,
-      };
     },
 
     createInvitation: async (groupId, input) => {

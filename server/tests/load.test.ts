@@ -125,46 +125,6 @@ describe("Load & Concurrency Testing — Phase 3 API", () => {
     expect(p3.body.data.participants).toHaveLength(20);
   });
 
-  it("processes a 200-row CSV bulk import preview and confirm within latency budget", async () => {
-    const owner = createUser();
-    const token = tokenFor(owner.id);
-
-    const groupRes = await request(app)
-      .post("/api/v1/groups")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Bulk 200 Group" });
-    const groupId = groupRes.body.data.id as string;
-
-    const csvLines = [
-      "firstName,lastName,email,gender",
-      ...Array.from(
-        { length: 200 },
-        (_, i) => `User${i},Bulk,bulk${i}@loadtest.com,${i % 2 === 0 ? "FEMALE" : "MALE"}`,
-      ),
-    ].join("\n");
-
-    const start = performance.now();
-    const previewRes = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/preview`)
-      .set("Authorization", `Bearer ${token}`)
-      .attach("file", Buffer.from(csvLines), {
-        filename: "bulk-200.csv",
-        contentType: "text/csv",
-      });
-    expect(previewRes.status).toBe(200);
-    expect(previewRes.body.data.valid).toHaveLength(200);
-
-    const confirmRes = await request(app)
-      .post(`/api/v1/groups/${groupId}/import/confirm`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ rows: previewRes.body.data.valid });
-    const elapsedMs = performance.now() - start;
-
-    expect(confirmRes.status).toBe(200);
-    expect(confirmRes.body.data).toEqual({ imported: 200, skipped: 0 });
-    expect(elapsedMs).toBeLessThan(10_000);
-  });
-
   it("handles concurrent invitation acceptance race without duplicate memberships or 5xx errors", async () => {
     const admin = createUser();
     const joiner = createUser();

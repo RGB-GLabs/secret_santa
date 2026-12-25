@@ -21,7 +21,6 @@ import {
   type ParticipantFormValues,
 } from "@/components/participants/ParticipantFormModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { BulkUpload } from "@/components/participants/BulkUpload";
 import { GENDER_LABELS } from "@/types/participant";
 import type { Participant } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
@@ -380,22 +379,6 @@ export default function Participants() {
           </>
         }
       />
-
-      {/* Bulk upload (admin only) */}
-      {canManage && (
-        <section aria-label="Bulk upload" className="pt-4">
-          <BulkUpload
-            group={group}
-            existingIds={existingIds}
-            onImported={(count) =>
-              toast.success(
-                "Import complete",
-                `${count} participant${count === 1 ? "" : "s"} added to the group.`
-              )
-            }
-          />
-        </section>
-      )}
 
       {/* Non-admin note */}
       {!canManage && membership && (

@@ -128,16 +128,6 @@ export const participantListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
-// ── Import validators ─────────────────────────────────────────────────────────
-
-export const importRowSchema = z.object({
-  firstName: z.string().trim().min(1, "First name is required").max(100),
-  lastName: z.string().trim().min(1, "Last name is required").max(100),
-  email: z.string().trim().email("Invalid email address").toLowerCase(),
-  phone: z.string().trim().max(30).optional(),
-  gender: z.string().trim().optional(),
-});
-
 // ── Invitation validators ─────────────────────────────────────────────────────
 
 export const createInvitationSchema = z.object({
