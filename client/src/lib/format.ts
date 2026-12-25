@@ -10,12 +10,15 @@ export function formatDate(iso: string, opts?: Intl.DateTimeFormatOptions): stri
 }
 
 export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(iso));
+  }).format(d);
 }
 
 /** "2026-12-25" for <input type="date">. */
@@ -23,11 +26,20 @@ export function toDateInputValue(iso: string): string {
   return iso.slice(0, 10);
 }
 
+/** "2026-12-25T20:00" in local timezone for <input type="datetime-local">. */
+export function toDateTimeLocalInputValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function fromDateTimeInputValue(
-  date: string,
-  time = "23:59"
+  value: string,
+  fallbackTime = "23:59"
 ): string {
-  return new Date(`${date}T${time}`).toISOString();
+  const normalized = value.includes("T") ? value : `${value}T${fallbackTime}`;
+  return new Date(normalized).toISOString();
 }
 
 export interface Countdown {

@@ -13,7 +13,7 @@ import { GROUP_AVATARS } from "@/types/group";
 import type { GroupStatus } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
-import { fromDateTimeInputValue, toDateInputValue } from "@/lib/format";
+import { fromDateTimeInputValue, toDateTimeLocalInputValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useGroupContext } from "./useGroup";
 
@@ -52,9 +52,9 @@ export default function GroupSettings() {
     setAvatar(group.avatar);
     setBudgetMin(String(group.budgetMin));
     setBudgetMax(String(group.budgetMax));
-    setRegistrationDeadline(toDateInputValue(group.registrationDeadline));
-    setDrawDate(toDateInputValue(group.drawDate));
-    setExchangeDate(toDateInputValue(group.exchangeDate));
+    setRegistrationDeadline(toDateTimeLocalInputValue(group.registrationDeadline));
+    setDrawDate(toDateTimeLocalInputValue(group.drawDate));
+    setExchangeDate(toDateTimeLocalInputValue(group.exchangeDate));
     setVisibility(group.visibility);
     setStatus(group.status);
   }, [group]);
@@ -108,16 +108,16 @@ export default function GroupSettings() {
     if (
       registrationDeadline &&
       drawDate &&
-      new Date(`${registrationDeadline}T23:59`) >= new Date(`${drawDate}T23:59`)
+      new Date(registrationDeadline).getTime() >= new Date(drawDate).getTime()
     ) {
-      next.registrationDeadline = "Registration must close before the draw.";
+      next.registrationDeadline = "Registration must close before the draw date and time.";
     }
     if (
       drawDate &&
       exchangeDate &&
-      new Date(`${drawDate}T23:59`) > new Date(`${exchangeDate}T23:59`)
+      new Date(drawDate).getTime() >= new Date(exchangeDate).getTime()
     ) {
-      next.drawDate = "Draw cannot be after the exchange.";
+      next.drawDate = "Draw date and time must be before the gift exchange.";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -253,27 +253,27 @@ export default function GroupSettings() {
 
       <Card>
         <CardBody className="space-y-5 sm:px-8">
-          <SectionTitle icon={CalendarClock}>Important dates</SectionTitle>
+          <SectionTitle icon={CalendarClock}>Important dates & times</SectionTitle>
           <Input
             label="Registration deadline"
             required
-            type="date"
+            type="datetime-local"
             value={registrationDeadline}
             error={errors.registrationDeadline}
             onChange={(e) => setRegistrationDeadline(e.target.value)}
           />
           <Input
-            label="Draw date"
+            label="Draw date & time"
             required
-            type="date"
+            type="datetime-local"
             value={drawDate}
             error={errors.drawDate}
             onChange={(e) => setDrawDate(e.target.value)}
           />
           <Input
-            label="Gift exchange date"
+            label="Gift exchange date & time"
             required
-            type="date"
+            type="datetime-local"
             value={exchangeDate}
             error={errors.exchangeDate}
             onChange={(e) => setExchangeDate(e.target.value)}

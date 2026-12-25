@@ -18,7 +18,7 @@ import type { GroupVisibility } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
-import { formatBudget, formatDate, fromDateTimeInputValue } from "@/lib/format";
+import { formatBudget, formatDateTime, fromDateTimeInputValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface WizardForm {
@@ -27,7 +27,7 @@ interface WizardForm {
   avatar: string;
   budgetMin: string;
   budgetMax: string;
-  registrationDeadline: string; // yyyy-mm-dd
+  registrationDeadline: string; // yyyy-mm-ddThh:mm
   drawDate: string;
   exchangeDate: string;
   visibility: GroupVisibility;
@@ -51,19 +51,20 @@ const STEPS = [
   { title: "Review & create", icon: PartyPopper },
 ];
 
-function defaultDate(offsetDays: number): string {
+function defaultDateTime(offsetDays: number, time: string): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${time}`;
 }
 
 export default function CreateGroup() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<WizardForm>(() => ({
     ...INITIAL,
-    registrationDeadline: defaultDate(7),
-    drawDate: defaultDate(14),
-    exchangeDate: defaultDate(21),
+    registrationDeadline: defaultDateTime(7, "23:59"),
+    drawDate: defaultDateTime(14, "20:00"),
+    exchangeDate: defaultDateTime(21, "15:00"),
   }));
   const [errors, setErrors] = useState<Partial<Record<keyof WizardForm, string>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -114,17 +115,17 @@ export default function CreateGroup() {
         next.exchangeDate = "Gift exchange date is required.";
       }
       if (form.registrationDeadline && form.drawDate) {
-        const reg = new Date(`${form.registrationDeadline}T23:59:59`).getTime();
-        const draw = new Date(`${form.drawDate}T23:59:59`).getTime();
+        const reg = new Date(form.registrationDeadline).getTime();
+        const draw = new Date(form.drawDate).getTime();
         if (reg >= draw) {
-          next.registrationDeadline = "Registration must close before the draw date.";
+          next.registrationDeadline = "Registration deadline must be before the draw date and time.";
         }
       }
       if (form.drawDate && form.exchangeDate) {
-        const draw = new Date(`${form.drawDate}T23:59:59`).getTime();
-        const exchange = new Date(`${form.exchangeDate}T23:59:59`).getTime();
-        if (draw > exchange) {
-          next.drawDate = "The draw date cannot be after the gift exchange.";
+        const draw = new Date(form.drawDate).getTime();
+        const exchange = new Date(form.exchangeDate).getTime();
+        if (draw >= exchange) {
+          next.drawDate = "The draw date and time must be before the gift exchange.";
         }
       }
     }
@@ -450,28 +451,28 @@ function StepDates({
       <Input
         label="Registration deadline"
         required
-        type="date"
+        type="datetime-local"
         value={form.registrationDeadline}
         error={errors.registrationDeadline}
-        hint="Last day for participants to join."
+        hint="Last date and time for participants to join."
         onChange={(e) => set("registrationDeadline", e.target.value)}
       />
       <Input
-        label="Assignment / draw date"
+        label="Draw date & time"
         required
-        type="date"
+        type="datetime-local"
         value={form.drawDate}
         error={errors.drawDate}
-        hint="When Secret Santa assignments are generated (in a later phase)."
+        hint="When Secret Santa assignments can be generated."
         onChange={(e) => set("drawDate", e.target.value)}
       />
       <Input
-        label="Gift exchange date"
+        label="Gift exchange date & time"
         required
-        type="date"
+        type="datetime-local"
         value={form.exchangeDate}
         error={errors.exchangeDate}
-        hint="The celebration — presents are exchanged."
+        hint="When the celebration happens and presents are exchanged."
         onChange={(e) => set("exchangeDate", e.target.value)}
       />
       <div className="rounded-xl border border-beige-dark/60 bg-beige/30 p-4">
@@ -479,15 +480,15 @@ function StepDates({
           <CalendarClock size={15} className="mt-0.5 shrink-0 text-wine" aria-hidden="true" />
           Timeline: participants join until{" "}
           <strong className="text-charcoal">
-            {form.registrationDeadline ? formatDate(form.registrationDeadline) : "…"}
+            {form.registrationDeadline ? formatDateTime(form.registrationDeadline) : "…"}
           </strong>
           , names are drawn on{" "}
           <strong className="text-charcoal">
-            {form.drawDate ? formatDate(form.drawDate) : "…"}
+            {form.drawDate ? formatDateTime(form.drawDate) : "…"}
           </strong>
           , and gifts are exchanged on{" "}
           <strong className="text-charcoal">
-            {form.exchangeDate ? formatDate(form.exchangeDate) : "…"}
+            {form.exchangeDate ? formatDateTime(form.exchangeDate) : "…"}
           </strong>
           .
         </p>
@@ -560,14 +561,14 @@ function StepReview({ form }: { form: WizardForm }) {
         <ul className="space-y-1.5 text-sm text-charcoal-soft">
           <li>
             Registration closes:{" "}
-            <strong className="text-charcoal">{formatDate(form.registrationDeadline)}</strong>
+            <strong className="text-charcoal">{formatDateTime(form.registrationDeadline)}</strong>
           </li>
           <li>
-            Draw: <strong className="text-charcoal">{formatDate(form.drawDate)}</strong>
+            Draw: <strong className="text-charcoal">{formatDateTime(form.drawDate)}</strong>
           </li>
           <li>
             Gift exchange:{" "}
-            <strong className="text-charcoal">{formatDate(form.exchangeDate)}</strong>
+            <strong className="text-charcoal">{formatDateTime(form.exchangeDate)}</strong>
           </li>
         </ul>
       </ReviewSection>

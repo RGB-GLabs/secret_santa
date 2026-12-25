@@ -312,25 +312,25 @@ export default function Draw() {
                   Registration deadline
                 </dt>
                 <dd className="font-medium text-charcoal">
-                  {formatDate(group.registrationDeadline)}
+                  {formatDateTime(group.registrationDeadline)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="flex items-center gap-1.5 text-charcoal-soft">
                   <Shuffle size={14} className="text-forest" />
-                  Draw date
+                  Draw date & time
                 </dt>
                 <dd className="font-medium text-charcoal">
-                  {formatDate(group.drawDate)}
+                  {formatDateTime(group.drawDate)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="flex items-center gap-1.5 text-charcoal-soft">
                   <Gift size={14} className="text-wine" />
-                  Exchange date
+                  Exchange date & time
                 </dt>
                 <dd className="font-medium text-charcoal">
-                  {formatDate(group.exchangeDate)}
+                  {formatDateTime(group.exchangeDate)}
                 </dd>
               </div>
             </dl>
