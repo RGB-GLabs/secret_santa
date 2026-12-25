@@ -13,6 +13,7 @@ import type {
 
 function formatParticipant(
   p: Prisma.ParticipantGetPayload<Record<string, never>>,
+  redactPersonalInfo = false,
 ): ParticipantResponse {
   return {
     id: p.id,
@@ -20,8 +21,8 @@ function formatParticipant(
     userId: p.userId,
     firstName: p.firstName,
     lastName: p.lastName,
-    email: p.email,
-    phone: p.phone,
+    email: redactPersonalInfo ? null : p.email,
+    phone: redactPersonalInfo ? null : p.phone,
     gender: p.gender,
     registrationStatus: p.registrationStatus,
     createdAt: p.createdAt.toISOString(),
@@ -85,7 +86,8 @@ export const participantService = {
     query: ParticipantListQuery,
   ): Promise<{ participants: ParticipantResponse[]; total: number }> {
     await assertGroupExists(groupId);
-    await assertMembership(groupId, userId);
+    const membership = await assertMembership(groupId, userId);
+    const isAdminViewer = membership.role === MemberRole.ADMIN;
 
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -95,11 +97,16 @@ export const participantService = {
 
     if (query.search) {
       const s = query.search;
-      where.OR = [
-        { firstName: { contains: s, mode: "insensitive" } },
-        { lastName: { contains: s, mode: "insensitive" } },
-        { email: { contains: s, mode: "insensitive" } },
-      ];
+      where.OR = isAdminViewer
+        ? [
+            { firstName: { contains: s, mode: "insensitive" } },
+            { lastName: { contains: s, mode: "insensitive" } },
+          ]
+        : [
+            { firstName: { contains: s, mode: "insensitive" } },
+            { lastName: { contains: s, mode: "insensitive" } },
+            { email: { contains: s, mode: "insensitive" } },
+          ];
     }
     if (query.registrationStatus) where.registrationStatus = query.registrationStatus;
     if (query.gender) where.gender = query.gender;
@@ -113,7 +120,10 @@ export const participantService = {
       db.participant.count({ where }),
     ]);
 
-    return { participants: participants.map(formatParticipant), total };
+    return {
+      participants: participants.map((p) => formatParticipant(p, isAdminViewer)),
+      total,
+    };
   },
 
   async updateParticipant(
@@ -130,28 +140,22 @@ export const participantService = {
       throw new AppError("Participant not found", 404);
     }
 
-    // If email is changing, check uniqueness
-    if (body.email && body.email !== participant.email) {
-      const conflict = await db.participant.findUnique({
-        where: { groupId_email: { groupId, email: body.email } },
-      });
-      if (conflict) {
-        throw new AppError(
-          `A participant with email ${body.email} already exists in this group`,
-          409,
-          [{ field: "email", message: "Email already registered in this group" }],
-        );
-      }
+    const editsPersonalInfo =
+      body.firstName !== undefined ||
+      body.lastName !== undefined ||
+      body.email !== undefined ||
+      body.phone !== undefined ||
+      body.gender !== undefined;
+    if (editsPersonalInfo) {
+      throw new AppError(
+        "Participant personal information cannot be edited by group creators or members",
+        403,
+      );
     }
 
     const updated = await db.participant.update({
       where: { id: participantId },
       data: {
-        ...(body.firstName !== undefined && { firstName: body.firstName }),
-        ...(body.lastName !== undefined && { lastName: body.lastName }),
-        ...(body.email !== undefined && { email: body.email }),
-        ...(body.phone !== undefined && { phone: body.phone }),
-        ...(body.gender !== undefined && { gender: body.gender }),
         ...(body.registrationStatus !== undefined && {
           registrationStatus: body.registrationStatus,
         }),

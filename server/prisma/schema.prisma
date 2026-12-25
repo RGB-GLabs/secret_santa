@@ -35,6 +35,7 @@ model User {
   passwordHash              String                           @map("password_hash")
   firstName                 String                           @map("first_name")
   lastName                  String                           @map("last_name")
+  gender                    String?
   profilePicture            String?                          @map("profile_picture")
   role                      UserRole                         @default(USER)
   isEmailVerified           Boolean                          @default(false) @map("is_email_verified")

@@ -33,6 +33,9 @@ export const registerSchema = z
   .object({
     firstName: nameSchema("First name"),
     lastName: nameSchema("Last name"),
+    gender: z.enum(["MALE", "FEMALE"], {
+      error: "Gender is required and must be Female or Male",
+    }),
     email: emailSchema,
     password: passwordSchema,
   })

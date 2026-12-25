@@ -13,6 +13,7 @@ export interface BackendPublicUser {
   email: string;
   firstName: string;
   lastName: string;
+  gender?: string | null;
   profilePicture: string | null;
   role: "USER" | "ADMIN";
   isEmailVerified: boolean;
@@ -37,12 +38,19 @@ export interface RegisterResponse {
 }
 
 export function mapBackendUser(backend: BackendPublicUser): User {
+  const gender =
+    backend.gender === "MALE"
+      ? "male"
+      : backend.gender === "FEMALE"
+      ? "female"
+      : "undisclosed";
   return {
     id: backend.id,
     fullName: `${backend.firstName} ${backend.lastName}`.trim(),
     email: backend.email,
     role: backend.role === "ADMIN" ? "admin" : "participant",
     emailVerified: backend.isEmailVerified,
+    gender,
     avatarUrl: backend.profilePicture,
     createdAt: backend.createdAt,
   };
@@ -89,6 +97,7 @@ export async function register(input: RegisterInput): Promise<RegisterResponse> 
     body: {
       firstName,
       lastName,
+      gender: input.gender === "female" ? "FEMALE" : "MALE",
       email: input.email.trim(),
       password: input.password,
     },
@@ -275,6 +284,7 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
   const payload: {
     firstName?: string;
     lastName?: string;
+    gender?: "MALE" | "FEMALE";
     profilePicture?: string | null;
   } = {};
 
@@ -282,6 +292,10 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
     const { firstName, lastName } = splitFullName(input.fullName);
     payload.firstName = firstName;
     payload.lastName = lastName;
+  }
+
+  if (input.gender === "female" || input.gender === "male") {
+    payload.gender = input.gender === "female" ? "FEMALE" : "MALE";
   }
 
   if (input.avatarUrl !== undefined) {

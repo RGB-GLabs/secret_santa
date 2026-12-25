@@ -10,6 +10,7 @@ const publicUserSelect = {
   email: true,
   firstName: true,
   lastName: true,
+  gender: true,
   profilePicture: true,
   role: true,
   isEmailVerified: true,
@@ -36,6 +37,7 @@ export async function updateCurrentUserProfile(
   const data: {
     firstName?: string;
     lastName?: string;
+    gender?: string;
     profilePicture?: string | null;
   } = {};
 
@@ -44,6 +46,9 @@ export async function updateCurrentUserProfile(
   }
   if (input.lastName !== undefined) {
     data.lastName = input.lastName;
+  }
+  if (input.gender !== undefined) {
+    data.gender = input.gender;
   }
   if (input.profilePicture !== undefined) {
     data.profilePicture = input.profilePicture;

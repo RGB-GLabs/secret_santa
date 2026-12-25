@@ -20,6 +20,7 @@ export interface MockUserRow {
   passwordHash: string;
   firstName: string;
   lastName: string;
+  gender?: string | null;
   profilePicture: string | null;
   role: UserRole;
   isEmailVerified: boolean;
@@ -347,6 +348,7 @@ export function createInMemoryPrismaStore() {
           passwordHash: data.passwordHash,
           firstName: data.firstName,
           lastName: data.lastName,
+          gender: data.gender ?? null,
           profilePicture: data.profilePicture ?? null,
           role: data.role ?? "USER",
           isEmailVerified: data.isEmailVerified ?? false,

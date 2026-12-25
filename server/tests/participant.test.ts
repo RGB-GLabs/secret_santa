@@ -165,6 +165,11 @@ describe("GET /api/v1/groups/:groupId/participants", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.total).toBe(2);
+    // Group creator only sees name and gender; personal email/phone are redacted
+    for (const p of res.body.data.participants as Array<{ email: string | null; phone: string | null }>) {
+      expect(p.email).toBeNull();
+      expect(p.phone).toBeNull();
+    }
   });
 
   it("?search= filters by name", async () => {
@@ -234,6 +239,27 @@ describe("PATCH /api/v1/groups/:groupId/participants/:participantId", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.registrationStatus).toBe("REGISTERED");
+  });
+
+  it("403 group creator cannot edit participant personal information", async () => {
+    const user = createUser();
+    const token = tokenFor(user.id);
+    const groupId = await createGroup(token);
+    const added = await addParticipant(token, groupId, {
+      firstName: "Sara",
+      gender: "FEMALE",
+    });
+    const participantId = added.body.data.id as string;
+
+    const res = await request(app)
+      .patch(`/api/v1/groups/${groupId}/participants/${participantId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ firstName: "Changed", gender: "MALE", email: "hacked@test.com" });
+
+    expect(res.status).toBe(403);
+    const stored = mockStore.instance!.tables.participants.get(participantId)!;
+    expect(stored.firstName).toBe("Sara");
+    expect(stored.gender).toBe("FEMALE");
   });
 
   it("404 when participantId belongs to different group (IDOR)", async () => {

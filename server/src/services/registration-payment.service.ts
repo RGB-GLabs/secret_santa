@@ -100,6 +100,7 @@ function toPublicUserView(
     | "email"
     | "firstName"
     | "lastName"
+    | "gender"
     | "profilePicture"
     | "role"
     | "isEmailVerified"
@@ -111,6 +112,7 @@ function toPublicUserView(
     email: user.email,
     firstName: user.firstName,
     lastName: user.lastName,
+    gender: user.gender ?? null,
     profilePicture: user.profilePicture,
     role: user.role,
     isEmailVerified: user.isEmailVerified,
@@ -432,6 +434,7 @@ export async function initiatePaidRegistration(
           passwordHash,
           firstName: input.firstName,
           lastName: input.lastName,
+          gender: input.gender,
           isEmailVerified: false,
           isActive: false,
           registrationPaymentStatus: "PENDING",

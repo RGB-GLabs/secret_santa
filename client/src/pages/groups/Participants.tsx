@@ -3,9 +3,7 @@ import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowUpDown,
-  Eye,
   ListChecks,
-  Pencil,
   Plus,
   Search,
   Trash2,
@@ -17,7 +15,6 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import {
   ParticipantFormModal,
@@ -25,34 +22,29 @@ import {
 } from "@/components/participants/ParticipantFormModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BulkUpload } from "@/components/participants/BulkUpload";
-import { REGISTRATION_STATUS_LABELS, GENDER_LABELS } from "@/types/participant";
+import { GENDER_LABELS } from "@/types/participant";
 import type { Participant } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
-import { formatDate } from "@/lib/format";
 import { useGroupContext } from "./useGroup";
 import { cn } from "@/lib/utils";
 
-type SortField = "fullName" | "participantId" | "joinedAt" | "gender";
+type SortField = "fullName" | "gender" | "joinedAt";
 type SortDir = "asc" | "desc";
 
 export default function Participants() {
   const { group, participants, isAdmin, notFound, membership } = useGroupContext();
   const addParticipant = useGroupStore((s) => s.addParticipant);
-  const updateParticipant = useGroupStore((s) => s.updateParticipant);
   const removeParticipant = useGroupStore((s) => s.removeParticipant);
 
   const [query, setQuery] = useState("");
   const [gender, setGender] = useState("all");
-  const [registration, setRegistration] = useState("all");
   const [sortField, setSortField] = useState<SortField>("joinedAt");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [page, setPage] = useState(1);
   const perPage = 10;
 
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Participant | null>(null);
-  const [detail, setDetail] = useState<Participant | null>(null);
   const [removing, setRemoving] = useState<Participant | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -77,15 +69,10 @@ export default function Participants() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const rows = participants.filter((p) => {
-      if (
-        q &&
-        !p.fullName.toLowerCase().includes(q) &&
-        !p.participantId.toLowerCase().includes(q)
-      ) {
+      if (q && !p.fullName.toLowerCase().includes(q)) {
         return false;
       }
       if (gender !== "all" && p.gender !== gender) return false;
-      if (registration !== "all" && p.registrationStatus !== registration) return false;
       return true;
     });
     const dir = sortDir === "asc" ? 1 : -1;
@@ -93,15 +80,13 @@ export default function Participants() {
       switch (sortField) {
         case "fullName":
           return a.fullName.localeCompare(b.fullName) * dir;
-        case "participantId":
-          return a.participantId.localeCompare(b.participantId) * dir;
         case "gender":
           return a.gender.localeCompare(b.gender) * dir;
         default:
           return (new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()) * dir;
       }
     });
-  }, [participants, query, gender, registration, sortField, sortDir]);
+  }, [participants, query, gender, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, totalPages);
@@ -117,46 +102,26 @@ export default function Participants() {
   };
 
   const openAdd = () => {
-    setEditing(null);
-    setFormOpen(true);
-  };
-
-  const openEdit = (participant: Participant) => {
-    setEditing(participant);
     setFormOpen(true);
   };
 
   const submitForm = async (values: ParticipantFormValues) => {
     setSubmitting(true);
     try {
-      if (editing) {
-        await updateParticipant(group.id, editing.id, {
-          fullName: values.fullName.trim(),
-          participantId: values.participantId.trim().toUpperCase(),
-          gender: values.gender,
-          email: values.email.trim() || null,
-          phone: values.phone.trim() || null,
-          ...(editing.registrationStatus !== "admin" && {
-            registrationStatus: values.registrationStatus,
-          }),
-        });
-        toast.success("Participant updated", `${values.fullName}'s details were saved.`);
-      } else {
-        await addParticipant(group.id, {
-          groupId: group.id,
-          fullName: values.fullName,
-          participantId: values.participantId,
-          gender: values.gender,
-          email: values.email || null,
-          phone: values.phone || null,
-          registrationStatus: "pending",
-        });
-        toast.success("Participant added", `${values.fullName} joined the group roster.`);
-      }
+      await addParticipant(group.id, {
+        groupId: group.id,
+        fullName: values.fullName,
+        participantId: values.participantId,
+        gender: values.gender,
+        email: values.email || null,
+        phone: values.phone || null,
+        registrationStatus: "pending",
+      });
+      toast.success("Participant added", `${values.fullName} joined the group roster.`);
       setFormOpen(false);
     } catch (err) {
       toast.error(
-        editing ? "Update failed" : "Could not add participant",
+        "Could not add participant",
         err instanceof Error ? err.message : "Please try again."
       );
     } finally {
@@ -203,7 +168,7 @@ export default function Participants() {
             </Button>
           ) : (
             <Badge variant="beige">
-              <Eye size={11} aria-hidden="true" />
+              <UsersRound size={11} aria-hidden="true" />
               View only
             </Badge>
           )
@@ -213,10 +178,10 @@ export default function Participants() {
       <GroupTabs isAdmin={isAdmin} />
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="w-full lg:max-w-xs">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="w-full sm:max-w-xs">
           <Input
-            placeholder="Search by name or ID…"
+            placeholder="Search by name…"
             icon={<Search size={16} />}
             value={query}
             onChange={(e) => {
@@ -226,7 +191,7 @@ export default function Participants() {
             aria-label="Search participants"
           />
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:flex-1">
+        <div className="w-full sm:w-52">
           <Select
             aria-label="Filter by gender"
             value={gender}
@@ -236,24 +201,8 @@ export default function Participants() {
             }}
             options={[
               { value: "all", label: "All genders" },
-              ...Object.entries(GENDER_LABELS).map(([value, label]) => ({
-                value,
-                label,
-              })),
-            ]}
-          />
-          <Select
-            aria-label="Filter by registration status"
-            value={registration}
-            onChange={(e) => {
-              setRegistration(e.target.value);
-              setPage(1);
-            }}
-            options={[
-              { value: "all", label: "All registrations" },
-              { value: "admin", label: "Administrator" },
-              { value: "registered", label: "Registered" },
-              { value: "pending", label: "Pending" },
+              { value: "female", label: "Female" },
+              { value: "male", label: "Male" },
             ]}
           />
         </div>
@@ -272,29 +221,13 @@ export default function Participants() {
                 Name
               </Th>
               <Th
-                onClick={() => toggleSort("participantId")}
-                active={sortField === "participantId"}
-                dir={sortDir}
-              >
-                ID
-              </Th>
-              <Th
                 onClick={() => toggleSort("gender")}
                 active={sortField === "gender"}
                 dir={sortDir}
               >
                 Gender
               </Th>
-              <Th>Email</Th>
-              <Th>Registration</Th>
-              <Th
-                onClick={() => toggleSort("joinedAt")}
-                active={sortField === "joinedAt"}
-                dir={sortDir}
-              >
-                Joined
-              </Th>
-              <Th className="text-right">Actions</Th>
+              {canManage && <Th className="text-right">Actions</Th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-beige-dark/40">
@@ -313,74 +246,29 @@ export default function Participants() {
                       {p.fullName.charAt(0).toUpperCase()}
                     </span>
                     <span className="font-medium text-charcoal">{p.fullName}</span>
-                    {p.registrationStatus === "admin" && <Badge variant="wine">Admin</Badge>}
                   </div>
-                </td>
-                <td className="px-4 py-3 font-mono text-xs text-charcoal-soft">
-                  {p.participantId}
                 </td>
                 <td className="px-4 py-3 text-charcoal-soft">{GENDER_LABELS[p.gender]}</td>
-                <td className="px-4 py-3 text-charcoal-soft">
-                  {p.email ? (
-                    <a href={`mailto:${p.email}`} className="hover:text-wine">
-                      {p.email}
-                    </a>
-                  ) : (
-                    <span className="text-charcoal-faint">—</span>
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <Badge
-                    variant={
-                      p.registrationStatus === "admin"
-                        ? "wine"
-                        : p.registrationStatus === "registered"
-                        ? "forest"
-                        : "beige"
-                    }
-                  >
-                    {REGISTRATION_STATUS_LABELS[p.registrationStatus]}
-                  </Badge>
-                </td>
-                <td className="px-4 py-3 text-charcoal-soft">{formatDate(p.joinedAt)}</td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-end gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setDetail(p)}
-                      aria-label={`View details for ${p.fullName}`}
-                      className="rounded-md p-1.5 text-charcoal-soft transition-colors hover:bg-beige hover:text-charcoal"
-                    >
-                      <Eye size={15} />
-                    </button>
-                    {canManage && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => openEdit(p)}
-                          aria-label={`Edit ${p.fullName}`}
-                          className="rounded-md p-1.5 text-charcoal-soft transition-colors hover:bg-beige hover:text-charcoal"
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={p.userId === group.ownerId}
-                          onClick={() => setRemoving(p)}
-                          aria-label={`Remove ${p.fullName}`}
-                          title={
-                            p.userId === group.ownerId
-                              ? "The administrator cannot be removed"
-                              : "Remove participant"
-                          }
-                          className="rounded-md p-1.5 text-wine/70 transition-colors hover:bg-wine/10 hover:text-wine disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </td>
+                {canManage && (
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        disabled={p.userId === group.ownerId}
+                        onClick={() => setRemoving(p)}
+                        aria-label={`Remove ${p.fullName}`}
+                        title={
+                          p.userId === group.ownerId
+                            ? "The administrator cannot be removed"
+                            : "Remove participant"
+                        }
+                        className="rounded-md p-1.5 text-wine/70 transition-colors hover:bg-wine/10 hover:text-wine disabled:cursor-not-allowed disabled:opacity-30"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -397,79 +285,34 @@ export default function Participants() {
         {pageRows.map((p) => (
           <div
             key={p.id}
-            className="rounded-2xl border border-beige-dark/60 bg-white/60 p-4 shadow-soft"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-beige-dark/60 bg-white/60 p-4 shadow-soft"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span
-                  className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold",
-                    p.registrationStatus === "admin"
-                      ? "bg-wine/15 text-wine"
-                      : "bg-forest/10 text-forest"
-                  )}
-                >
-                  {p.fullName.charAt(0).toUpperCase()}
-                </span>
-                <div>
-                  <p className="font-medium text-charcoal">{p.fullName}</p>
-                  <p className="font-mono text-xs text-charcoal-soft">{p.participantId}</p>
-                </div>
-              </div>
-              <Badge
-                variant={
+            <div className="flex items-center gap-3">
+              <span
+                className={cn(
+                  "flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold",
                   p.registrationStatus === "admin"
-                    ? "wine"
-                    : p.registrationStatus === "registered"
-                    ? "forest"
-                    : "beige"
-                }
+                    ? "bg-wine/15 text-wine"
+                    : "bg-forest/10 text-forest"
+                )}
               >
-                {REGISTRATION_STATUS_LABELS[p.registrationStatus]}
-              </Badge>
+                {p.fullName.charAt(0).toUpperCase()}
+              </span>
+              <div>
+                <p className="font-medium text-charcoal">{p.fullName}</p>
+                <p className="text-xs text-charcoal-soft">{GENDER_LABELS[p.gender]}</p>
+              </div>
             </div>
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-              <div>
-                <dt className="text-charcoal-faint">Gender</dt>
-                <dd className="text-charcoal-soft">{GENDER_LABELS[p.gender]}</dd>
-              </div>
-              <div>
-                <dt className="text-charcoal-faint">Joined</dt>
-                <dd className="text-charcoal-soft">{formatDate(p.joinedAt)}</dd>
-              </div>
-              <div className="col-span-2 min-w-0">
-                <dt className="text-charcoal-faint">Email</dt>
-                <dd className="break-all text-charcoal-soft">{p.email ?? "—"}</dd>
-              </div>
-            </dl>
             {canManage && (
-              <div className="mt-3 flex justify-end gap-1 border-t border-beige-dark/40 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setDetail(p)}
-                  className="rounded-lg p-2 text-charcoal-soft transition-colors hover:bg-beige"
-                  aria-label={`View details for ${p.fullName}`}
-                >
-                  <Eye size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEdit(p)}
-                  className="rounded-lg p-2 text-charcoal-soft transition-colors hover:bg-beige"
-                  aria-label={`Edit ${p.fullName}`}
-                >
-                  <Pencil size={16} />
-                </button>
-                <button
-                  type="button"
-                  disabled={p.userId === group.ownerId}
-                  onClick={() => setRemoving(p)}
-                  className="rounded-lg p-2 text-wine/70 transition-colors hover:bg-wine/10 hover:text-wine disabled:opacity-30"
-                  aria-label={`Remove ${p.fullName}`}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={p.userId === group.ownerId}
+                onClick={() => setRemoving(p)}
+                className="rounded-lg p-2 text-wine/70 transition-colors hover:bg-wine/10 hover:text-wine disabled:opacity-30"
+                aria-label={`Remove ${p.fullName}`}
+              >
+                <Trash2 size={16} />
+              </button>
             )}
           </div>
         ))}
@@ -513,37 +356,11 @@ export default function Participants() {
         </div>
       )}
 
-      {/* Detail modal */}
-      <Modal
-        open={!!detail}
-        onClose={() => setDetail(null)}
-        title={detail?.fullName}
-        description={detail ? `Participant ${detail.participantId}` : undefined}
-      >
-        {detail && (
-          <dl className="space-y-3 text-sm">
-            <DetailRow label="Gender" value={GENDER_LABELS[detail.gender]} />
-            <DetailRow label="Email" value={detail.email ?? "—"} />
-            <DetailRow label="Phone" value={detail.phone ?? "—"} />
-            <DetailRow
-              label="Registration"
-              value={REGISTRATION_STATUS_LABELS[detail.registrationStatus]}
-            />
-            <DetailRow label="Joined" value={formatDate(detail.joinedAt)} />
-            <DetailRow
-              label="Role"
-              value={detail.role === "admin" ? "Group administrator" : "Participant"}
-            />
-          </dl>
-        )}
-      </Modal>
-
-      {/* Add / edit modal */}
+      {/* Add participant modal */}
       <ParticipantFormModal
         open={formOpen}
         onClose={() => setFormOpen(false)}
         onSubmit={submitForm}
-        editing={editing}
         existingIds={existingIds}
         submitting={submitting}
       />
@@ -629,14 +446,5 @@ function Th({
         children
       )}
     </th>
-  );
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-beige-dark/40 pb-2 last:border-0">
-      <dt className="text-charcoal-soft">{label}</dt>
-      <dd className="text-right font-medium text-charcoal">{value}</dd>
-    </div>
   );
 }

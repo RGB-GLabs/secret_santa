@@ -27,6 +27,7 @@ export function toPublicUser(
     | "email"
     | "firstName"
     | "lastName"
+    | "gender"
     | "profilePicture"
     | "role"
     | "isEmailVerified"
@@ -38,6 +39,7 @@ export function toPublicUser(
     email: user.email,
     firstName: user.firstName,
     lastName: user.lastName,
+    gender: user.gender ?? null,
     profilePicture: user.profilePicture,
     role: user.role,
     isEmailVerified: user.isEmailVerified,
@@ -88,6 +90,7 @@ export async function registerUser(
           passwordHash,
           firstName: input.firstName,
           lastName: input.lastName,
+          gender: input.gender,
           isEmailVerified: false,
           isActive: true,
           registrationPaymentStatus: "NOT_REQUIRED",

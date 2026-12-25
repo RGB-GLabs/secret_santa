@@ -31,6 +31,7 @@ function createUser(overrides: Record<string, unknown> = {}) {
     passwordHash: "hash",
     firstName: "Test",
     lastName: "User",
+    gender: "FEMALE" as string | null,
     profilePicture: null,
     role: "USER" as const,
     isEmailVerified: true,
@@ -242,12 +243,13 @@ describe("POST /api/v1/invitations/:code/accept", () => {
     expect(membership).toBeDefined();
     expect(membership?.role).toBe("MEMBER");
 
-    // Verify participant record was created as REGISTERED
+    // Verify participant record was created as REGISTERED with user's gender
     const participant = Array.from(mockStore.instance!.tables.participants.values()).find(
       (p) => p.groupId === groupId && p.email === joiner.email,
     );
     expect(participant).toBeDefined();
     expect(participant?.registrationStatus).toBe("REGISTERED");
+    expect(participant?.gender).toBe("FEMALE");
   });
 
   it("400 on second accept of already accepted invitation", async () => {

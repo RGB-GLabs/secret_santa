@@ -157,6 +157,7 @@ export async function register(input: RegisterInput): Promise<User> {
     id: generateId(),
     fullName: input.fullName.trim(),
     email: input.email.trim().toLowerCase(),
+    gender: input.gender,
     role: "participant",
     emailVerified: false,
     createdAt: new Date().toISOString(),

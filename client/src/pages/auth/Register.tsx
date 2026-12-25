@@ -15,6 +15,7 @@ import { isEmail, evaluatePassword, cn } from "@/lib/utils";
 interface FormState {
   fullName: string;
   email: string;
+  gender: "" | "female" | "male";
   password: string;
   confirmPassword: string;
   acceptTerms: boolean;
@@ -23,6 +24,7 @@ interface FormState {
 const INITIAL: FormState = {
   fullName: "",
   email: "",
+  gender: "",
   password: "",
   confirmPassword: "",
   acceptTerms: false,
@@ -53,6 +55,9 @@ export default function Register() {
     if (!isEmail(form.email)) {
       next.email = "Please enter a valid email address.";
     }
+    if (form.gender !== "female" && form.gender !== "male") {
+      next.gender = "Please select your gender (Female or Male).";
+    }
     if (form.password.length === 0) {
       next.password = "Please choose a password.";
     } else if (strength.score < 4 || !/[^A-Za-z0-9]/.test(form.password)) {
@@ -72,11 +77,13 @@ export default function Register() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
+    if (form.gender !== "female" && form.gender !== "male") return;
     setSubmitting(true);
     try {
       const result = await register({
         fullName: form.fullName,
         email: form.email,
+        gender: form.gender,
         password: form.password,
       });
       if (result.registrationStatus === "PENDING_PAYMENT") {
@@ -147,6 +154,44 @@ export default function Register() {
           error={errors.email}
           onChange={(e) => set("email", e.target.value)}
         />
+
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-charcoal">
+            Gender <span className="text-wine">*</span>
+          </p>
+          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Gender">
+            {(
+              [
+                { value: "female", label: "Female" },
+                { value: "male", label: "Male" },
+              ] as const
+            ).map((opt) => {
+              const active = form.gender === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => set("gender", opt.value)}
+                  className={cn(
+                    "flex h-11 items-center justify-center rounded-xl border text-sm font-medium transition-colors",
+                    active
+                      ? "border-wine bg-wine/10 text-wine shadow-soft"
+                      : "border-beige-dark bg-cream text-charcoal hover:border-charcoal-faint/60"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {errors.gender && (
+            <p role="alert" className="mt-1.5 text-xs font-medium text-wine">
+              {errors.gender}
+            </p>
+          )}
+        </div>
 
         <PasswordInput
           label="Password"

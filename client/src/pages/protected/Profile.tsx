@@ -21,16 +21,17 @@ import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { GiftPreferencesForm } from "@/components/preferences/GiftPreferencesForm";
-import { GENDER_LABELS, type Gender } from "@/types/participant";
+import { type Gender } from "@/types/participant";
 import { USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
 import { formatDate } from "@/lib/format";
 import { isEmail } from "@/lib/utils";
 
-const GENDER_OPTIONS: { value: Gender; label: string }[] = (
-  Object.keys(GENDER_LABELS) as Gender[]
-).map((key) => ({ value: key, label: GENDER_LABELS[key] }));
+const GENDER_OPTIONS: { value: Gender; label: string }[] = [
+  { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
+];
 
 export default function Profile() {
   const user = useAuthStore((s) => s.user);
@@ -108,6 +109,7 @@ export default function Profile() {
       } else {
         await updateProfile({
           fullName,
+          ...(gender === "female" || gender === "male" ? { gender } : {}),
           avatarUrl,
         });
       }
@@ -319,8 +321,13 @@ export default function Profile() {
               />
               <Select
                 label="Gender"
-                value={gender}
-                options={GENDER_OPTIONS}
+                value={gender === "female" || gender === "male" ? gender : ""}
+                options={[
+                  ...(gender !== "female" && gender !== "male"
+                    ? [{ value: "", label: "Select Female or Male" }]
+                    : []),
+                  ...GENDER_OPTIONS,
+                ]}
                 onChange={(e) => setGender(e.target.value as Gender)}
               />
             </div>

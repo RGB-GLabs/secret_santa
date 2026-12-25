@@ -122,6 +122,7 @@ describe("Phase 6 — Manual Telebirr 30 ETB Registration & Admin Verification (
   const basePayload = {
     firstName: "Abebe",
     lastName: "Bikila",
+    gender: "MALE" as const,
     email: "abebe@example.com",
     password: "StrongPass!123",
   };

@@ -12,6 +12,7 @@ export interface PublicUser {
   email: string;
   firstName: string;
   lastName: string;
+  gender: string | null;
   profilePicture: string | null;
   role: UserRole;
   isEmailVerified: boolean;

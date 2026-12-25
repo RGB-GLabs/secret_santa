@@ -29,6 +29,9 @@ export const updateProfileSchema = z
       .min(1, "Last name cannot be empty")
       .max(50, "Last name must not exceed 50 characters")
       .optional(),
+    gender: z.enum(["MALE", "FEMALE"], {
+      error: "Gender must be Female or Male",
+    }).optional(),
     profilePicture: httpUrlSchema.nullable().optional(),
   })
   .strict()
@@ -36,9 +39,10 @@ export const updateProfileSchema = z
     (data) =>
       data.firstName !== undefined ||
       data.lastName !== undefined ||
+      data.gender !== undefined ||
       data.profilePicture !== undefined,
     {
-      message: "At least one updatable field (firstName, lastName, profilePicture) is required",
+      message: "At least one updatable field (firstName, lastName, gender, profilePicture) is required",
     },
   );
 

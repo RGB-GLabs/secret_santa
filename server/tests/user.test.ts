@@ -59,6 +59,7 @@ describe("Phase 2 — User Profile & Authorization", () => {
     const registerRes = await request(app).post("/api/v1/auth/register").send({
       firstName: "Keri",
       lastName: "Bekele",
+      gender: "MALE",
       email: "keri@example.com",
       password: "StrongPass!123",
     });

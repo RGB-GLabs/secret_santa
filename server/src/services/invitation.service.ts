@@ -207,6 +207,9 @@ export const invitationService = {
         data: { groupId: inv.groupId, userId, role: MemberRole.MEMBER },
       });
 
+      const resolvedGender =
+        user.gender === "MALE" || user.gender === "FEMALE" ? user.gender : "UNDISCLOSED";
+
       // Create participant record (may already exist from bulk import — skip if so)
       const existingParticipant = await tx.participant.findUnique({
         where: { groupId_email: { groupId: inv.groupId, email: user.email } },
@@ -219,6 +222,7 @@ export const invitationService = {
             firstName: user.firstName,
             lastName: user.lastName,
             email: user.email,
+            gender: resolvedGender,
             registrationStatus: "REGISTERED",
           },
         });
@@ -228,6 +232,7 @@ export const invitationService = {
           where: { id: existingParticipant.id },
           data: {
             userId,
+            ...(resolvedGender !== "UNDISCLOSED" && { gender: resolvedGender }),
             ...(existingParticipant.registrationStatus === "PENDING" && {
               registrationStatus: "REGISTERED",
             }),

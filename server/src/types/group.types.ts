@@ -57,7 +57,7 @@ export interface ParticipantResponse {
   userId: string | null;
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   gender: string;
   registrationStatus: string;

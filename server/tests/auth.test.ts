@@ -107,10 +107,12 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
     password?: string;
     firstName?: string;
     lastName?: string;
+    gender?: "FEMALE" | "MALE";
   }) {
     const payload = {
       firstName: overrides?.firstName ?? "Mahi",
       lastName: overrides?.lastName ?? "Tesfaye",
+      gender: overrides?.gender ?? "FEMALE",
       email: overrides?.email ?? "Mahi@Example.com",
       password: overrides?.password ?? "StrongPass!123",
     };
@@ -137,6 +139,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       const response = await request(app).post("/api/v1/auth/register").send({
         firstName: "  Mahi ",
         lastName: " Tesfaye ",
+        gender: "FEMALE",
         email: "  MAHI@Example.COM ",
         password: "StrongPass!123",
       });
@@ -147,6 +150,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
         email: "mahi@example.com",
         firstName: "Mahi",
         lastName: "Tesfaye",
+        gender: "FEMALE",
         role: "USER",
         isEmailVerified: false,
       });
@@ -164,10 +168,30 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       expect(storedTokens[0]!.tokenHash).toBe(hashToken(rawToken));
     });
 
+    it("rejects missing or non-F/M gender during registration with 400", async () => {
+      const missingGender = await request(app).post("/api/v1/auth/register").send({
+        firstName: "Mahi",
+        lastName: "Tesfaye",
+        email: "nogender@example.com",
+        password: "StrongPass!123",
+      });
+      expect(missingGender.status).toBe(400);
+
+      const otherGender = await request(app).post("/api/v1/auth/register").send({
+        firstName: "Mahi",
+        lastName: "Tesfaye",
+        gender: "UNDISCLOSED",
+        email: "othergender@example.com",
+        password: "StrongPass!123",
+      });
+      expect(otherGender.status).toBe(400);
+    });
+
     it("rejects invalid email addresses with 400", async () => {
       const response = await request(app).post("/api/v1/auth/register").send({
         firstName: "Mahi",
         lastName: "Tesfaye",
+        gender: "FEMALE",
         email: "not-an-email",
         password: "StrongPass!123",
       });
@@ -180,6 +204,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       const response = await request(app).post("/api/v1/auth/register").send({
         firstName: "Mahi",
         lastName: "Tesfaye",
+        gender: "FEMALE",
         email: "mahi@example.com",
         password: "weak",
       });
@@ -193,6 +218,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       await request(app).post("/api/v1/auth/register").send({
         firstName: "Mahi",
         lastName: "Tesfaye",
+        gender: "FEMALE",
         email: "mahi@example.com",
         password: "StrongPass!123",
       });
@@ -200,6 +226,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       const duplicate = await request(app).post("/api/v1/auth/register").send({
         firstName: "Other",
         lastName: "User",
+        gender: "MALE",
         email: "MAHI@example.com",
         password: "StrongPass!123",
       });
@@ -260,6 +287,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       await request(app).post("/api/v1/auth/register").send({
         firstName: "Unverified",
         lastName: "User",
+        gender: "MALE",
         email: "unverified@example.com",
         password: "StrongPass!123",
       });
@@ -490,6 +518,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       await request(app).post("/api/v1/auth/register").send({
         firstName: "Meazi",
         lastName: "Abebe",
+        gender: "FEMALE",
         email: "meazi@example.com",
         password: "StrongPass!123",
       });
@@ -730,6 +759,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       await request(app).post("/api/v1/auth/register").send({
         firstName,
         lastName: "Tester",
+        gender: "FEMALE",
         email,
         password: "StrongPassword!123",
       });
@@ -804,6 +834,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       const regRes = await request(app).post("/api/v1/auth/register").send({
         firstName: "Secret",
         lastName: "Check",
+        gender: "MALE",
         email: "cookie-flags@example.com",
         password: "StrongPassword!123",
       });
@@ -834,6 +865,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       const massAssignRes = await request(app).post("/api/v1/auth/register").send({
         firstName: "Attacker",
         lastName: "User",
+        gender: "MALE",
         email: "mass-assign@example.com",
         password: "StrongPassword!123",
         role: "ADMIN",
