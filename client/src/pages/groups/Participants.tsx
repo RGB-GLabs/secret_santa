@@ -136,6 +136,9 @@ export default function Participants() {
           gender: values.gender,
           email: values.email.trim() || null,
           phone: values.phone.trim() || null,
+          ...(editing.registrationStatus !== "admin" && {
+            registrationStatus: values.registrationStatus,
+          }),
         });
         toast.success("Participant updated", `${values.fullName}'s details were saved.`);
       } else {

@@ -219,13 +219,19 @@ export const invitationService = {
             firstName: user.firstName,
             lastName: user.lastName,
             email: user.email,
+            registrationStatus: "REGISTERED",
           },
         });
       } else {
-        // Link existing participant to this user account
+        // Link existing participant to this user account and mark registered
         await tx.participant.update({
           where: { id: existingParticipant.id },
-          data: { userId },
+          data: {
+            userId,
+            ...(existingParticipant.registrationStatus === "PENDING" && {
+              registrationStatus: "REGISTERED",
+            }),
+          },
         });
       }
 

@@ -242,11 +242,12 @@ describe("POST /api/v1/invitations/:code/accept", () => {
     expect(membership).toBeDefined();
     expect(membership?.role).toBe("MEMBER");
 
-    // Verify participant record was created
+    // Verify participant record was created as REGISTERED
     const participant = Array.from(mockStore.instance!.tables.participants.values()).find(
       (p) => p.groupId === groupId && p.email === joiner.email,
     );
     expect(participant).toBeDefined();
+    expect(participant?.registrationStatus).toBe("REGISTERED");
   });
 
   it("400 on second accept of already accepted invitation", async () => {
