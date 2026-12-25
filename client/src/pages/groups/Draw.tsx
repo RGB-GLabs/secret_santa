@@ -31,11 +31,13 @@ import {
   type DrawReadiness,
   type DrawRun,
   type MatchingPolicy,
+  type OrganizerAssignmentEntry,
 } from "@/types/assignment";
 import { GENDER_LABELS, type Gender } from "@/types/participant";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as drawService from "@/services/api/drawService";
+import * as assignmentService from "@/services/api/assignmentService";
 import { USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { toast } from "@/stores/toastStore";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -53,6 +55,8 @@ export default function Draw() {
   const [processing, setProcessing] = useState(false);
   const [readiness, setReadiness] = useState<DrawReadiness | null>(null);
   const [existingDraw, setExistingDraw] = useState<DrawRun | null>(null);
+  const [organizerPairings, setOrganizerPairings] = useState<OrganizerAssignmentEntry[]>([]);
+  const [pairingSearch, setPairingSearch] = useState("");
   const [drawHistory, setDrawHistory] = useState<DrawHistoryEntry[]>([]);
   const [justDrawn, setJustDrawn] = useState<{
     participantCount: number;
@@ -75,17 +79,21 @@ export default function Draw() {
       user
         ? drawService.getDrawHistoryForUser(user).catch(() => [])
         : Promise.resolve([]),
-    ]).then(([nextReadiness, nextDraw, nextHistory]) => {
+      user && isAdmin
+        ? assignmentService.getOrganizerAssignments(user, group.id).catch(() => [])
+        : Promise.resolve([]),
+    ]).then(([nextReadiness, nextDraw, nextHistory, nextPairings]) => {
       if (cancelled) return;
       setReadiness(nextReadiness);
       setExistingDraw(nextDraw);
       setDrawHistory(nextHistory);
+      setOrganizerPairings(nextDraw ? nextPairings : []);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [group, participants, policy, user, justDrawn]);
+  }, [group, participants, policy, user, isAdmin, justDrawn]);
 
   if (notFound) {
     return (
@@ -394,6 +402,97 @@ export default function Draw() {
           </CardBody>
         </Card>
       </div>
+
+      {/* Organizer Draw Pairings Monitor */}
+      {isAdmin && existingDraw && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-charcoal">
+                  <UsersRound size={18} className="text-forest" aria-hidden="true" />
+                  Draw pairings (Organizer monitor)
+                </h2>
+                <p className="mt-0.5 text-xs text-charcoal-soft">
+                  Who drew whom for “{group.name}” — visible only to you as group creator.{" "}
+                  {organizerPairings.filter((p) => p.isRevealed).length} of{" "}
+                  {organizerPairings.length} revealed.
+                </p>
+              </div>
+              <input
+                type="search"
+                value={pairingSearch}
+                onChange={(e) => setPairingSearch(e.target.value)}
+                placeholder="Search giver or recipient…"
+                aria-label="Search draw pairings"
+                className="h-9 w-full rounded-xl border border-beige-dark bg-cream px-3 text-sm text-charcoal placeholder:text-charcoal-faint focus:border-wine focus:outline-none sm:w-64"
+              />
+            </div>
+          </CardHeader>
+          <CardBody>
+            {organizerPairings.length === 0 ? (
+              <p className="py-4 text-sm text-charcoal-soft">
+                No pairings recorded for this draw yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[540px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-beige-dark/60 text-xs uppercase tracking-wide text-charcoal-soft">
+                      <th className="pb-3 font-medium">Gift giver</th>
+                      <th className="pb-3 font-medium">Draws for (recipient)</th>
+                      <th className="pb-3 font-medium">Match</th>
+                      <th className="pb-3 font-medium">Reveal status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-beige-dark/40">
+                    {organizerPairings
+                      .filter((pair) => {
+                        const q = pairingSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          pair.giverName.toLowerCase().includes(q) ||
+                          pair.recipientName.toLowerCase().includes(q)
+                        );
+                      })
+                      .map((pair) => (
+                        <tr key={pair.id}>
+                          <td className="py-3.5">
+                            <p className="font-medium text-charcoal">{pair.giverName}</p>
+                            <p className="text-xs text-charcoal-soft">
+                              {GENDER_LABELS[pair.giverGender]}
+                            </p>
+                          </td>
+                          <td className="py-3.5">
+                            <p className="font-medium text-wine">{pair.recipientName}</p>
+                            <p className="text-xs text-charcoal-soft">
+                              {GENDER_LABELS[pair.recipientGender]}
+                            </p>
+                          </td>
+                          <td className="py-3.5">
+                            <Badge variant={pair.isCrossGender ? "forest" : "beige"}>
+                              {pair.isCrossGender ? "Cross-gender" : "Same-gender"}
+                            </Badge>
+                          </td>
+                          <td className="py-3.5 text-xs text-charcoal-soft">
+                            {pair.isRevealed ? (
+                              <span className="font-medium text-forest">
+                                Revealed
+                                {pair.revealedAt ? ` · ${formatDateTime(pair.revealedAt)}` : ""}
+                              </span>
+                            ) : (
+                              "Not revealed yet"
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      )}
 
       {/* Draw History */}
       <Card>

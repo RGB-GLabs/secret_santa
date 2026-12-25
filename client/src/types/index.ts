@@ -28,6 +28,7 @@ export type {
   DrawWarning,
   MatchingPolicy,
   MyAssignmentView,
+  OrganizerAssignmentEntry,
 } from "./assignment";
 export type { CreateNotificationInput, NotificationItem, NotificationType } from "./notification";
 export type { GiftPreferences, UpsertGiftPreferencesInput } from "./preferences";

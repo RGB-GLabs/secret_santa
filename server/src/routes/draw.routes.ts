@@ -40,5 +40,10 @@ drawRouter.post(
   validateParams(groupIdParamSchema),
   assignmentController.revealMyAssignment,
 );
+drawRouter.get(
+  "/groups/:groupId/assignments",
+  validateParams(groupIdParamSchema),
+  assignmentController.getOrganizerAssignments,
+);
 
 export default drawRouter;

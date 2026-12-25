@@ -101,6 +101,19 @@ export interface MyAssignmentView {
   recipientGender: Gender | null;
 }
 
+export interface OrganizerAssignmentEntry {
+  id: string;
+  giverParticipantId: string;
+  giverName: string;
+  giverGender: Gender;
+  recipientParticipantId: string;
+  recipientName: string;
+  recipientGender: Gender;
+  isCrossGender: boolean;
+  isRevealed: boolean;
+  revealedAt: Date | null;
+}
+
 export interface DrawHistoryEntry {
   drawId: string;
   groupId: string;

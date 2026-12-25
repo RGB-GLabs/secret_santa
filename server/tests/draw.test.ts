@@ -623,6 +623,22 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
       expect(myListRes.body.data.assignments[0].groupId).toBe(groupId);
       expect(myListRes.body.data.assignments[0].isRevealed).toBe(false);
       expect(myListRes.body.data.assignments[0].recipientName).toBeNull();
+
+      // Organizer can view full giver -> recipient pairings; regular members receive 403
+      const memberMonitorRes = await request(app)
+        .get(`/api/v1/draws/groups/${groupId}/assignments`)
+        .set("Authorization", `Bearer ${alice.token}`);
+      expect(memberMonitorRes.status).toBe(403);
+
+      const ownerMonitorRes = await request(app)
+        .get(`/api/v1/draws/groups/${groupId}/assignments`)
+        .set("Authorization", `Bearer ${owner.token}`);
+      expect(ownerMonitorRes.status).toBe(200);
+      expect(ownerMonitorRes.body.data.assignments).toHaveLength(2);
+      expect(ownerMonitorRes.body.data.assignments[0]).toMatchObject({
+        giverName: expect.any(String),
+        recipientName: expect.any(String),
+      });
     });
 
     it("integrates directly with Phase 3 Prisma Group, Membership, and TEXT Participant records", async () => {

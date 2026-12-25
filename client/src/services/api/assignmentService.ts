@@ -1,7 +1,7 @@
 import { apiClient } from "@/services/api/apiClient";
 import { canUseDrawBackend } from "@/services/api/drawService";
 import * as mockAssignmentService from "@/services/mock/assignmentService";
-import type { MyAssignmentView, User } from "@/types";
+import type { MyAssignmentView, OrganizerAssignmentEntry, User } from "@/types";
 
 export async function getMyAssignment(
   user: User,
@@ -45,4 +45,18 @@ export async function revealMyAssignment(
     }
   );
   return data.assignment;
+}
+
+export async function getOrganizerAssignments(
+  user: User,
+  groupId: string
+): Promise<OrganizerAssignmentEntry[]> {
+  if (!canUseDrawBackend(groupId)) {
+    return mockAssignmentService.getOrganizerAssignments(user, groupId);
+  }
+
+  const data = await apiClient.requestData<{
+    assignments: OrganizerAssignmentEntry[];
+  }>(`/draws/groups/${groupId}/assignments`);
+  return data.assignments;
 }

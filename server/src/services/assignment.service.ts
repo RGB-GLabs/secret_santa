@@ -1,7 +1,8 @@
 import { prisma } from "../config/database.js";
 import type { Assignment } from "../generated/prisma/client.js";
-import type { MyAssignmentView } from "../types/draw.types.js";
+import type { MyAssignmentView, OrganizerAssignmentEntry } from "../types/draw.types.js";
 import { AppError } from "../utils/app-error.js";
+import { getDrawContextProvider } from "./draw-context.service.js";
 
 function toMyAssignmentView(
   assignment: Assignment,
@@ -129,4 +130,47 @@ export async function revealMyAssignmentForGroup(
   });
 
   return toMyAssignmentView(updated, existing.draw.revealAt, now);
+}
+
+/**
+ * Returns full giver -> recipient pairings strictly to the group creator/admin
+ * so organizers can monitor completed draws without exposing sensitive contact info.
+ */
+export async function getOrganizerAssignmentsForGroup(
+  actorUserId: string,
+  groupId: string,
+): Promise<OrganizerAssignmentEntry[]> {
+  const provider = getDrawContextProvider();
+  const group = await provider.getGroupDrawContext(groupId);
+
+  if (!group) {
+    throw new AppError("Group not found", 404);
+  }
+
+  const isAdmin = group.ownerId === actorUserId || group.adminUserIds.includes(actorUserId);
+  if (!isAdmin) {
+    throw new AppError("Only the group administrator can monitor draw pairings", 403);
+  }
+
+  const participantById = new Map(group.participants.map((p) => [p.id, p]));
+  const rows = await prisma.assignment.findMany({
+    where: { groupId },
+    orderBy: { createdAt: "asc" },
+  });
+
+  return rows.map((row) => {
+    const giver = participantById.get(row.giverParticipantId);
+    return {
+      id: row.id,
+      giverParticipantId: row.giverParticipantId,
+      giverName: giver?.fullName ?? "Participant",
+      giverGender: giver?.gender ?? "undisclosed",
+      recipientParticipantId: row.recipientParticipantId,
+      recipientName: row.recipientName,
+      recipientGender: row.recipientGender,
+      isCrossGender: row.isCrossGender,
+      isRevealed: row.isRevealed,
+      revealedAt: row.revealedAt,
+    };
+  });
 }

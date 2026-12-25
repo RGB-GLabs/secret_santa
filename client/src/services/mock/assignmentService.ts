@@ -8,11 +8,13 @@ import type {
   Group,
   MatchingPolicy,
   MyAssignmentView,
+  OrganizerAssignmentEntry,
   Participant,
   User,
 } from "@/types";
 import { DEFAULT_MATCHING_POLICY } from "@/types/assignment";
-import { getGroupsForUser, logActivity, updateGroup } from "./groupService";
+import { getGroupById, getGroupsForUser, logActivity, updateGroup } from "./groupService";
+import { getParticipants } from "./participantService";
 import {
   generateId,
   seedIfEmpty,
@@ -441,6 +443,36 @@ export function revealMyAssignment(
     isRevealed: match.isRevealed,
     revealedAt: match.revealedAt,
   };
+}
+
+export function getOrganizerAssignments(
+  user: User,
+  groupId: string
+): OrganizerAssignmentEntry[] {
+  const group = getGroupById(groupId);
+  if (!group || group.ownerId !== user.id) {
+    return [];
+  }
+  const byParticipantId = new Map(
+    getParticipants(groupId).map((p) => [p.id, p])
+  );
+  return loadAssignments()
+    .filter((a) => a.groupId === groupId)
+    .map((a) => {
+      const giver = byParticipantId.get(a.giverParticipantId);
+      return {
+        id: a.id,
+        giverParticipantId: a.giverParticipantId,
+        giverName: giver?.fullName ?? "Participant",
+        giverGender: giver?.gender ?? "undisclosed",
+        recipientParticipantId: a.recipientParticipantId,
+        recipientName: a.recipientName,
+        recipientGender: a.recipientGender,
+        isCrossGender: a.isCrossGender,
+        isRevealed: a.isRevealed,
+        revealedAt: a.revealedAt,
+      };
+    });
 }
 
 /**

@@ -34,3 +34,14 @@ export async function revealMyAssignment(req: Request, res: Response): Promise<v
 
   sendSuccess(res, 200, "Assignment revealed successfully", { assignment });
 }
+
+export async function getOrganizerAssignments(req: Request, res: Response): Promise<void> {
+  if (!req.user) {
+    throw new AppError("Authentication required", 401);
+  }
+
+  const groupId = req.params.groupId as string;
+  const assignments = await assignmentService.getOrganizerAssignmentsForGroup(req.user.id, groupId);
+
+  sendSuccess(res, 200, "Organizer draw pairings retrieved successfully", { assignments });
+}

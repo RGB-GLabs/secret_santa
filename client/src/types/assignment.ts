@@ -47,6 +47,19 @@ export interface MyAssignmentView {
   revealAvailableAt?: string | null;
 }
 
+export interface OrganizerAssignmentEntry {
+  id: string;
+  giverParticipantId: string;
+  giverName: string;
+  giverGender: Gender;
+  recipientParticipantId: string;
+  recipientName: string;
+  recipientGender: Gender;
+  isCrossGender: boolean;
+  isRevealed: boolean;
+  revealedAt: string | null;
+}
+
 export interface DrawRun {
   id: string;
   groupId: string;
