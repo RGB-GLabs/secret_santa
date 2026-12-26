@@ -294,7 +294,7 @@ export function createInMemoryPrismaStore() {
     return out;
   };
 
-  const client = {
+  const models = {
     user: {
       findUnique: async ({
         where,
@@ -309,15 +309,8 @@ export function createInMemoryPrismaStore() {
         } else if (where.email) {
           found = Array.from(users.values()).find((u) => u.email === where.email);
         }
-        const normalized = found
-          ? {
-              registrationPaymentStatus:
-                found.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
-              ...found,
-            }
-          : null;
-        return normalized
-          ? pickFields(normalized as unknown as Record<string, unknown>, select)
+        return found
+          ? pickFields(found as unknown as Record<string, unknown>, select)
           : null;
       },
 
@@ -615,15 +608,8 @@ export function createInMemoryPrismaStore() {
         } else if (where.groupId) {
           found = Array.from(draws.values()).find((d) => d.groupId === where.groupId);
         }
-        const normalized = found
-          ? {
-              registrationPaymentStatus:
-                found.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
-              ...found,
-            }
-          : null;
-        return normalized
-          ? pickFields(normalized as unknown as Record<string, unknown>, select)
+        return found
+          ? pickFields(found as unknown as Record<string, unknown>, select)
           : null;
       },
 
@@ -683,6 +669,26 @@ export function createInMemoryPrismaStore() {
         };
         draws.set(row.id, row);
         return { ...row };
+      },
+
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where?: { groupId?: string };
+        data: { revealAt?: Date | null };
+      }) => {
+        let count = 0;
+        for (const [id, row] of draws.entries()) {
+          if (where?.groupId !== undefined && row.groupId !== where.groupId) continue;
+          draws.set(id, {
+            ...row,
+            ...(data.revealAt !== undefined ? { revealAt: data.revealAt } : {}),
+            updatedAt: new Date(),
+          });
+          count++;
+        }
+        return { count };
       },
     },
 
@@ -996,10 +1002,10 @@ export function createInMemoryPrismaStore() {
           : Array.from(giftPreferences.values()).find((p) => p.userId === where.userId);
         return found
           ? {
-              ...found,
-              favoriteColors: [...found.favoriteColors],
-              favoriteCategories: [...found.favoriteCategories],
-            }
+            ...found,
+            favoriteColors: [...found.favoriteColors],
+            favoriteCategories: [...found.favoriteCategories],
+          }
           : null;
       },
 
@@ -1479,10 +1485,10 @@ export function createInMemoryPrismaStore() {
               ...m,
               group: grp
                 ? {
-                    ...grp,
-                    memberships: membersList,
-                    _count: { participants: participantCount, memberships: membersList.length },
-                  }
+                  ...grp,
+                  memberships: membersList,
+                  _count: { participants: participantCount, memberships: membersList.length },
+                }
                 : null,
             };
           }
@@ -1634,16 +1640,16 @@ export function createInMemoryPrismaStore() {
           const u = users.get(found.userId);
           const normalizedUser = u
             ? {
-                registrationPaymentStatus: u.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
-                ...u,
-              }
+              registrationPaymentStatus: u.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
+              ...u,
+            }
             : null;
           base.user =
             normalizedUser && typeof include.user === "object" && include.user.select
               ? pickFields(
-                  normalizedUser as unknown as Record<string, unknown>,
-                  include.user.select,
-                )
+                normalizedUser as unknown as Record<string, unknown>,
+                include.user.select,
+              )
               : normalizedUser
                 ? { ...normalizedUser }
                 : null;
@@ -1653,9 +1659,9 @@ export function createInMemoryPrismaStore() {
           base.reviewedByAdmin =
             admin && typeof include.reviewedByAdmin === "object" && include.reviewedByAdmin.select
               ? pickFields(
-                  admin as unknown as Record<string, unknown>,
-                  include.reviewedByAdmin.select,
-                )
+                admin as unknown as Record<string, unknown>,
+                include.reviewedByAdmin.select,
+              )
               : admin
                 ? { ...admin }
                 : null;
@@ -1742,17 +1748,17 @@ export function createInMemoryPrismaStore() {
             const u = users.get(row.userId);
             const normalizedUser = u
               ? {
-                  registrationPaymentStatus:
-                    u.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
-                  ...u,
-                }
+                registrationPaymentStatus:
+                  u.registrationPaymentStatus ?? ("NOT_REQUIRED" as const),
+                ...u,
+              }
               : null;
             out.user =
               normalizedUser && typeof include.user === "object" && include.user.select
                 ? pickFields(
-                    normalizedUser as unknown as Record<string, unknown>,
-                    include.user.select,
-                  )
+                  normalizedUser as unknown as Record<string, unknown>,
+                  include.user.select,
+                )
                 : normalizedUser
                   ? { ...normalizedUser }
                   : null;
@@ -1762,9 +1768,9 @@ export function createInMemoryPrismaStore() {
             out.reviewedByAdmin =
               admin && typeof include.reviewedByAdmin === "object" && include.reviewedByAdmin.select
                 ? pickFields(
-                    admin as unknown as Record<string, unknown>,
-                    include.reviewedByAdmin.select,
-                  )
+                  admin as unknown as Record<string, unknown>,
+                  include.reviewedByAdmin.select,
+                )
                 : admin
                   ? { ...admin }
                   : null;
@@ -2085,8 +2091,8 @@ export function createInMemoryPrismaStore() {
           const [key, dir] = Object.entries(orderBy)[0] ?? [];
           if (key) {
             rows.sort((a, b) => {
-              const av = String((a as Record<string, unknown>)[key] ?? "");
-              const bv = String((b as Record<string, unknown>)[key] ?? "");
+              const av = String((a as unknown as Record<string, unknown>)[key] ?? "");
+              const bv = String((b as unknown as Record<string, unknown>)[key] ?? "");
               return dir === "desc" ? bv.localeCompare(av) : av.localeCompare(bv);
             });
           }
@@ -2117,7 +2123,11 @@ export function createInMemoryPrismaStore() {
       },
     },
 
-    $transaction: async <T>(fn: (tx: typeof client) => Promise<T>): Promise<T> => {
+  };
+
+  const client = {
+    ...models,
+    $transaction: async <T>(fn: (tx: typeof models) => Promise<T>): Promise<T> => {
       const usersSnap = new Map(users);
       const refreshSnap = new Map(refreshTokens);
       const verifySnap = new Map(emailVerificationTokens);
@@ -2135,7 +2145,7 @@ export function createInMemoryPrismaStore() {
       const regPaysSnap = new Map(registrationPayments);
 
       try {
-        return await fn(client);
+        return await fn(models);
       } catch (error) {
         users.clear();
         usersSnap.forEach((v, k) => users.set(k, v));

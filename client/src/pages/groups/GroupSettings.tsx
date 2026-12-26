@@ -17,12 +17,10 @@ import { fromDateTimeInputValue, toDateTimeLocalInputValue } from "@/lib/format"
 import { cn } from "@/lib/utils";
 import { useGroupContext } from "./useGroup";
 
-const STATUS_OPTIONS: { value: GroupStatus; label: string }[] = [
+const EDITABLE_STATUS_OPTIONS: { value: GroupStatus; label: string }[] = [
   { value: "draft", label: "Draft" },
   { value: "registration_open", label: "Registration Open" },
   { value: "registration_closed", label: "Registration Closed" },
-  { value: "draw_completed", label: "Draw Completed" },
-  { value: "exchange_completed", label: "Exchange Completed" },
 ];
 
 export default function GroupSettings() {
@@ -123,9 +121,21 @@ export default function GroupSettings() {
     return Object.keys(next).length === 0;
   };
 
+  const isArchived = group.status === "exchange_completed";
+  const isStatusLocked = group.status === "draw_completed" || isArchived;
+  const statusOptions =
+    group.status === "draw_completed"
+      ? [...EDITABLE_STATUS_OPTIONS, { value: "draw_completed" as GroupStatus, label: "Draw Completed" }]
+      : isArchived
+        ? [
+            ...EDITABLE_STATUS_OPTIONS,
+            { value: "exchange_completed" as GroupStatus, label: "Exchange Completed (Archived)" },
+          ]
+        : EDITABLE_STATUS_OPTIONS;
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (isArchived || !validate()) return;
     setSaving(true);
     try {
       await updateGroup(group.id, {
@@ -138,7 +148,7 @@ export default function GroupSettings() {
         drawDate: fromDateTimeInputValue(drawDate, "20:00"),
         exchangeDate: fromDateTimeInputValue(exchangeDate, "15:00"),
         visibility,
-        status,
+        ...(isStatusLocked ? {} : { status }),
       });
       toast.success("Settings saved", `“${name.trim()}” has been updated.`);
     } catch (err) {
@@ -171,6 +181,12 @@ export default function GroupSettings() {
       <PageHeader title="Group settings" subtitle="Update the details of your gift exchange." />
 
       <GroupTabs isAdmin />
+
+      {isArchived && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          This group has been archived and its settings are now read-only.
+        </div>
+      )}
 
       <Card>
         <CardBody className="space-y-5 sm:px-8">
@@ -239,14 +255,14 @@ export default function GroupSettings() {
           <Select
             label="Group status"
             value={status}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
             onChange={(e) => setStatus(e.target.value as GroupStatus)}
             hint={
-              group.status === "draw_completed" || group.status === "exchange_completed"
+              isStatusLocked
                 ? "This exchange has finished — status cannot move backwards."
                 : "Closing registration stops new participants from joining."
             }
-            disabled={group.status === "draw_completed" || group.status === "exchange_completed"}
+            disabled={isStatusLocked}
           />
         </CardBody>
       </Card>
@@ -299,7 +315,7 @@ export default function GroupSettings() {
       </Card>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button type="submit" loading={saving} icon={<Save size={15} />}>
+        <Button type="submit" loading={saving} disabled={isArchived} icon={<Save size={15} />}>
           Save changes
         </Button>
         <Button

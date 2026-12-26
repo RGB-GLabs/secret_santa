@@ -266,6 +266,30 @@ describe("PATCH /api/v1/groups/:groupId/settings", () => {
     expect(res.body.data.budget).toBe("2000");
   });
 
+  it("admin can still update draw and exchange dates when group status is COMPLETED", async () => {
+    const user = createUser();
+    const token = tokenFor(user.id);
+    const created = await createGroupViaApi(token);
+    const groupId = created.body.data.id as string;
+
+    await request(app)
+      .patch(`/api/v1/groups/${groupId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ status: "COMPLETED" });
+
+    const newDrawDate = "2027-01-10T18:00:00.000Z";
+    const newRevealDate = "2027-01-15T18:00:00.000Z";
+
+    const res = await request(app)
+      .patch(`/api/v1/groups/${groupId}/settings`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ drawDate: newDrawDate, revealDate: newRevealDate });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.drawDate).toBe(newDrawDate);
+    expect(res.body.data.revealDate).toBe(newRevealDate);
+  });
+
   it("403 when group is ARCHIVED", async () => {
     const user = createUser();
     const token = tokenFor(user.id);

@@ -37,7 +37,7 @@ function formatGroup(
 
 // Statuses that block general edits (budget, dates, name etc.)
 // Admins CAN still change status itself (e.g. unlock LOCKED → ACTIVE)
-const EDIT_BLOCKED_STATUSES: GroupStatus[] = [GroupStatus.COMPLETED, GroupStatus.ARCHIVED];
+const EDIT_BLOCKED_STATUSES: GroupStatus[] = [GroupStatus.ARCHIVED];
 
 function assertNotLocked(status: GroupStatus): void {
   if (EDIT_BLOCKED_STATUSES.includes(status)) {
@@ -141,7 +141,8 @@ export const groupService = {
     const group = await db.group.findUnique({ where: { id: groupId } });
     if (!group) throw new AppError("Group not found", 404);
 
-    // Only block edits on COMPLETED or ARCHIVED groups.
+    // Only block edits on ARCHIVED groups.
+    // COMPLETED groups can still update dates/details after the draw, and
     // LOCKED groups can still be unlocked (status change to ACTIVE/DRAFT).
     // If the only field being changed is status, allow it regardless.
     const isStatusOnlyChange = body.status !== undefined && Object.keys(body).length === 1;
@@ -169,6 +170,13 @@ export const groupService = {
         _count: { select: { participants: true, memberships: true } },
       },
     });
+
+    if (body.revealDate !== undefined) {
+      await db.draw.updateMany({
+        where: { groupId },
+        data: { revealAt: new Date(body.revealDate) },
+      });
+    }
 
     return formatGroup(updated, userId);
   },
