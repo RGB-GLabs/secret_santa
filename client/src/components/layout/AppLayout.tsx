@@ -27,6 +27,7 @@ import { selectUnreadNotificationCount, useNotificationStore } from "@/stores/no
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { toast } from "@/stores/toastStore";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
+import { Avatar } from "@/components/ui/Avatar";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -318,9 +319,12 @@ export function AppLayout() {
                   aria-expanded={profileOpen}
                   className="flex items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 transition-colors hover:border-beige-dark/60 hover:bg-beige/40"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-forest text-sm font-semibold text-cream">
-                    {user?.fullName?.charAt(0).toUpperCase() ?? "?"}
-                  </span>
+                  <Avatar
+                    name={user?.fullName ?? "Guest"}
+                    src={user?.avatarUrl}
+                    size="sm"
+                    className="h-8 w-8"
+                  />
                   <span className="hidden max-w-[12ch] truncate text-sm font-medium text-charcoal sm:block">
                     {user?.fullName?.split(" ")[0] ?? "Guest"}
                   </span>
