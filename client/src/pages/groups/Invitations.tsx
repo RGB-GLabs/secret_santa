@@ -18,6 +18,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  Skeleton,
+  SkeletonListRow,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { InvitationStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { useGroupStore } from "@/stores/groupStore";
@@ -28,7 +33,7 @@ import { isEmail } from "@/lib/utils";
 import { useGroupContext } from "./useGroup";
 
 export default function Invitations() {
-  const { group, isAdmin, notFound } = useGroupContext();
+  const { group, isAdmin, loading, notFound } = useGroupContext();
   const invitations = useGroupStore((s) => s.invitations);
   const createInvitation = useGroupStore((s) => s.createInvitation);
   const ensureShareInvitationCode = useGroupStore((s) => s.ensureShareInvitationCode);
@@ -49,6 +54,8 @@ export default function Invitations() {
         .sort((a, b) => new Date(b.invitedAt).getTime() - new Date(a.invitedAt).getTime()),
     [invitations, group?.id]
   );
+
+  if (loading) return <InvitationsSkeleton />;
 
   if (notFound) {
     return (
@@ -458,5 +465,46 @@ function InvitationRow({
         )}
       </div>
     </motion.li>
+  );
+}
+
+function InvitationsSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading invitations"
+      className="mx-auto w-full max-w-5xl space-y-7"
+    >
+      <Skeleton className="h-4 w-24" />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        <Skeleton className="h-10 w-36 rounded-xl" />
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="w-full space-y-3">
+            <Skeleton className="h-3 w-48" />
+            <Skeleton className="h-6 w-56" />
+            <Skeleton className="h-4 w-72 max-w-full" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-9 w-32 rounded-xl" />
+            <Skeleton className="h-9 w-28 rounded-xl" />
+            <Skeleton className="h-9 w-36 rounded-xl" />
+          </div>
+        </div>
+      </div>
+      <div className="space-y-4">
+        <Skeleton className="h-6 w-40" />
+        <div className="space-y-3">
+          <SkeletonListRow lines={2} />
+          <SkeletonListRow lines={2} />
+          <SkeletonListRow lines={2} />
+        </div>
+      </div>
+    </SkeletonRegion>
   );
 }

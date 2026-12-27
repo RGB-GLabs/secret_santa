@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check, Heart, Save, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import {
   COLOR_SUGGESTIONS,
   GIFT_CATEGORY_OPTIONS,
@@ -28,10 +29,15 @@ export function GiftPreferencesForm({ onSaved }: GiftPreferencesFormProps) {
   const [dietaryNotes, setDietaryNotes] = useState("");
   const [additionalNotes, setAdditionalNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loadingPreferences, setLoadingPreferences] = useState(true);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setLoadingPreferences(false);
+      return;
+    }
     let cancelled = false;
+    setLoadingPreferences(true);
     void preferencesService
       .getMyPreferences(user.id)
       .then((existing) => {
@@ -46,6 +52,9 @@ export function GiftPreferencesForm({ onSaved }: GiftPreferencesFormProps) {
       })
       .catch(() => {
         // Keep form editable even if initial fetch fails.
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPreferences(false);
       });
     return () => {
       cancelled = true;
@@ -53,6 +62,7 @@ export function GiftPreferencesForm({ onSaved }: GiftPreferencesFormProps) {
   }, [user?.id]);
 
   if (!user) return null;
+  if (loadingPreferences) return <GiftPreferencesSkeleton />;
 
   const toggleColor = (color: string) => {
     setFavoriteColors((prev) =>
@@ -257,5 +267,28 @@ export function GiftPreferencesForm({ onSaved }: GiftPreferencesFormProps) {
         </Button>
       </div>
     </form>
+  );
+}
+
+function GiftPreferencesSkeleton() {
+  return (
+    <SkeletonRegion label="Loading gift preferences" className="space-y-5">
+      <Skeleton className="h-16 w-full rounded-xl" />
+      {[0, 1, 2].map((section) => (
+        <div key={section} className="space-y-2.5">
+          <Skeleton className="h-4 w-32" />
+          <div className="flex flex-wrap gap-2">
+            {[0, 1, 2, 3].map((pill) => (
+              <Skeleton key={pill} className="h-8 w-24 rounded-full" />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="space-y-2.5">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+      <Skeleton className="h-11 w-40 rounded-xl" />
+    </SkeletonRegion>
   );
 }

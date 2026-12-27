@@ -169,18 +169,7 @@ export async function restoreSession(): Promise<User | null> {
   }
 
   try {
-    const data = await apiClient.requestData<{
-      user: BackendPublicUser;
-      accessToken: string;
-      csrfToken?: string;
-    }>("/auth/refresh", {
-      method: "POST",
-      token: null,
-      csrf: true,
-      skipAuthRefresh: true,
-    });
-    setAccessToken(data.accessToken);
-    setCsrfToken(data.csrfToken ?? null);
+    const data = await apiClient.refreshSession<BackendPublicUser>();
     return mapBackendUser(data.user);
   } catch {
     setAccessToken(null);

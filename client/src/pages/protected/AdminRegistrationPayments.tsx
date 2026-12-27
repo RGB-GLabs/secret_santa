@@ -8,6 +8,12 @@ import { Input } from "@/components/ui/Input";
 import { StatCard } from "@/components/ui/StatCard";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { Tabs, type TabOption } from "@/components/ui/Tabs";
+import {
+  Skeleton,
+  SkeletonRegion,
+  SkeletonStatCard,
+  SkeletonTable,
+} from "@/components/ui/Skeleton";
 import { ApiError, USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import {
   adminListRegistrationPayments,
@@ -189,6 +195,8 @@ export default function AdminRegistrationPayments() {
     },
   ];
 
+  const initialLoading = loading && records.length === 0;
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7">
       <PageHeader
@@ -207,57 +215,85 @@ export default function AdminRegistrationPayments() {
         }
       />
 
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard
-          label="Pending verification"
-          value={counts.pendingVerification}
-          icon={<Clock size={18} />}
-          tone="wine"
-        />
-        <StatCard
-          label="Paid accounts"
-          value={counts.paid}
-          icon={<CheckCircle2 size={18} />}
-          tone="forest"
-        />
-        <StatCard label="Rejected" value={counts.rejected} icon={<X size={18} />} tone="beige" />
-        <StatCard
-          label="Total records"
-          value={counts.all}
-          icon={<Wallet size={18} />}
-          tone="beige"
-        />
-      </section>
+      {initialLoading ? (
+        <AdminPaymentsSkeleton />
+      ) : (
+        <>
+          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <StatCard
+              label="Pending verification"
+              value={counts.pendingVerification}
+              icon={<Clock size={18} />}
+              tone="wine"
+            />
+            <StatCard
+              label="Paid accounts"
+              value={counts.paid}
+              icon={<CheckCircle2 size={18} />}
+              tone="forest"
+            />
+            <StatCard label="Rejected" value={counts.rejected} icon={<X size={18} />} tone="beige" />
+            <StatCard
+              label="Total records"
+              value={counts.all}
+              icon={<Wallet size={18} />}
+              tone="beige"
+            />
+          </section>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs
-          options={tabs}
-          value={filter}
-          onChange={setFilter}
-          ariaLabel="Filter registration payments"
-        />
-        <div className="w-full sm:w-72">
-          <Input
-            placeholder="Search name, email, or reference…"
-            icon={<Search size={16} />}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      </div>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <Tabs
+              options={tabs}
+              value={filter}
+              onChange={setFilter}
+              ariaLabel="Filter registration payments"
+            />
+            <div className="w-full sm:w-72">
+              <Input
+                placeholder="Search name, email, or reference…"
+                icon={<Search size={16} />}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+          </div>
 
-      <Table
-        columns={columns}
-        data={filtered}
-        rowKey={(r) => r.id}
-        emptyState={
-          <EmptyState
-            icon={<Wallet size={24} />}
-            title="No registration payments in this view"
-            description="When users submit their Telebirr transaction ID, Verify.ET verification results appear here automatically."
+          <Table
+            columns={columns}
+            data={filtered}
+            rowKey={(r) => r.id}
+            emptyState={
+              <EmptyState
+                icon={<Wallet size={24} />}
+                title="No registration payments in this view"
+                description="When users submit their Telebirr transaction ID, Verify.ET verification results appear here automatically."
+              />
+            }
           />
-        }
-      />
+        </>
+      )}
     </div>
+  );
+}
+
+function AdminPaymentsSkeleton() {
+  return (
+    <SkeletonRegion label="Loading registration payments" className="space-y-7">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+      </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-9 w-28 rounded-xl" />
+          ))}
+        </div>
+        <Skeleton className="h-10 w-full sm:w-72" />
+      </div>
+      <SkeletonTable rows={6} columns={6} />
+    </SkeletonRegion>
   );
 }

@@ -85,7 +85,7 @@ VERIFY_ET_API_KEY=your-verify-et-api-key
 VERIFY_ET_BASE_URL=https://verify.et
 ```
 
-> **Cross-domain cookie note:** When frontend (`vercel.app`) and backend (`onrender.com`) are on different domains, both MUST use **HTTPS**. `src/utils/cookies.ts` automatically sets `secure: true` and `sameSite: "none"` when `NODE_ENV=production`.
+> **Same-origin API proxy (recommended):** `client/vercel.json` and `admin/vercel.json` rewrite `/api/*` to the Render backend. Keep the frontend API base as `/api/v1` (do not point `VITE_API_BASE_URL` directly at `onrender.com`) so the HTTP-only refresh cookie is first-party. Direct cross-domain cookies are blocked by Safari and some browser privacy modes, which causes logout on reload and after access-token expiry. If your backend host differs from `secret-santa-oalj.onrender.com`, update the rewrite destination in both `vercel.json` files and set `VITE_SOCKET_URL` to your backend origin.
 
 ---
 
@@ -100,7 +100,8 @@ Deploy `secret_santa/client` as a static SPA on **Vercel** or **Netlify**:
 - **Frontend Environment Variables:**
   ```env
   VITE_APP_NAME=Secret Santa
-  VITE_API_BASE_URL=https://your-santa-api.onrender.com/api/v1
+  VITE_API_BASE_URL=/api/v1
+  VITE_SOCKET_URL=https://secret-santa-oalj.onrender.com
   VITE_USE_MOCK_SERVICES=false
   VITE_DEFAULT_CURRENCY=ETB
   ```
@@ -116,7 +117,7 @@ Deploy `secret_santa/admin` as a **second independent Vercel or Netlify project*
 - **Admin Environment Variables:**
   ```env
   VITE_APP_NAME=Secret Santa Admin
-  VITE_API_BASE_URL=https://your-santa-api.onrender.com/api/v1
+  VITE_API_BASE_URL=/api/v1
   ```
 - Make sure `ADMIN_URL=https://your-santa-admin.vercel.app` is set on your backend (`secret_santa/server`) so CORS, Socket checks, and refresh-token CSRF checks accept requests from the standalone Admin domain.
 

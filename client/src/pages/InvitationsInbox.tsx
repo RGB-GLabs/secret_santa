@@ -15,6 +15,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { InvitationStatusBadge } from "@/components/groups/GroupStatusBadge";
+import {
+  SkeletonListRow,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
@@ -24,6 +28,7 @@ export default function InvitationsInbox() {
   const user = useAuthStore((s) => s.user);
   const invitations = useGroupStore((s) => s.invitations);
   const groups = useGroupStore((s) => s.groups);
+  const loading = useGroupStore((s) => s.loading);
   const acceptInvitation = useGroupStore((s) => s.acceptInvitation);
   const declineInvitation = useGroupStore((s) => s.declineInvitation);
   const navigate = useNavigate();
@@ -78,7 +83,13 @@ export default function InvitationsInbox() {
         }
       />
 
-      {myInvites.length === 0 ? (
+      {loading ? (
+        <SkeletonRegion label="Loading invitations" className="space-y-4">
+          <SkeletonListRow lines={2} />
+          <SkeletonListRow lines={2} />
+          <SkeletonListRow lines={2} />
+        </SkeletonRegion>
+      ) : myInvites.length === 0 ? (
         <EmptyState
           icon={<MailOpen size={24} />}
           title="No invitations yet"

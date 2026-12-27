@@ -14,6 +14,10 @@ import {
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { GroupAvatar } from "@/components/groups/GroupAvatar";
+import {
+  Skeleton,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as invitationService from "@/services/mock/invitationService";
@@ -40,7 +44,7 @@ export default function Join() {
   const { invitationCode } = useParams<{ invitationCode: string }>();
   const [code, setCode] = useState(invitationCode ?? "");
   const [verdict, setVerdict] = useState<Verdict>({ state: "idle" });
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(Boolean(invitationCode));
   const [joining, setJoining] = useState(false);
   const [joinedGroup, setJoinedGroup] = useState<Group | null>(null);
 
@@ -207,17 +211,19 @@ export default function Join() {
         </Button>
       </form>
 
-      <VerdictPanel verdict={verdict} joining={joining} onAccept={accept} />
+      <VerdictPanel verdict={verdict} checking={checking} joining={joining} onAccept={accept} />
     </div>
   );
 }
 
 function VerdictPanel({
   verdict,
+  checking,
   joining,
   onAccept,
 }: {
   verdict: Verdict;
+  checking: boolean;
   joining: boolean;
   onAccept: () => void;
 }) {
@@ -227,6 +233,10 @@ function VerdictPanel({
     if (verdict.state === "valid") setGroup(verdict.group);
     else setGroup(null);
   }, [verdict]);
+
+  if (checking) {
+    return <JoinPreviewSkeleton />;
+  }
 
   if (verdict.state === "idle") {
     return (
@@ -391,5 +401,36 @@ function InfoRow({
       </dt>
       <dd className="text-right font-medium text-charcoal">{value}</dd>
     </div>
+  );
+}
+
+function JoinPreviewSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading invitation preview"
+      className="overflow-hidden rounded-2xl border border-beige-dark/60 bg-white/60 shadow-card"
+    >
+      <div className="border-b border-beige-dark/50 bg-beige/30 px-6 py-4">
+        <Skeleton className="h-3 w-32" />
+      </div>
+      <div className="space-y-5 p-6">
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-14 w-14 shrink-0 rounded-2xl" />
+          <div className="w-full space-y-2">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+        </div>
+        <div className="space-y-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center justify-between gap-4 border-b border-beige-dark/40 pb-2.5 last:border-0">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="h-12 w-full rounded-xl" />
+      </div>
+    </SkeletonRegion>
   );
 }

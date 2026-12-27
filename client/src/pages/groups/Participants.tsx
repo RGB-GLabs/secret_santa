@@ -21,6 +21,12 @@ import {
   type ParticipantFormValues,
 } from "@/components/participants/ParticipantFormModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  Skeleton,
+  SkeletonListRow,
+  SkeletonRegion,
+  SkeletonTable,
+} from "@/components/ui/Skeleton";
 import { GENDER_LABELS } from "@/types/participant";
 import type { Participant } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
@@ -32,7 +38,7 @@ type SortField = "fullName" | "gender" | "joinedAt";
 type SortDir = "asc" | "desc";
 
 export default function Participants() {
-  const { group, participants, isAdmin, notFound, membership } = useGroupContext();
+  const { group, participants, isAdmin, loading, notFound, membership } = useGroupContext();
   const addParticipant = useGroupStore((s) => s.addParticipant);
   const removeParticipant = useGroupStore((s) => s.removeParticipant);
 
@@ -46,24 +52,6 @@ export default function Participants() {
   const [formOpen, setFormOpen] = useState(false);
   const [removing, setRemoving] = useState<Participant | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  if (notFound) {
-    return (
-      <EmptyState
-        icon={<UsersRound size={24} />}
-        title="Group not found"
-        description="This group doesn't exist or you no longer have access to it."
-        action={
-          <Link to="/groups" className="text-sm font-medium text-wine hover:underline">
-            Back to my groups
-          </Link>
-        }
-      />
-    );
-  }
-  if (!group) return null;
-
-  const existingIds = participants.map((p) => p.participantId.toUpperCase());
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -86,6 +74,26 @@ export default function Participants() {
       }
     });
   }, [participants, query, gender, sortField, sortDir]);
+
+  if (loading) return <ParticipantsSkeleton />;
+
+  if (notFound) {
+    return (
+      <EmptyState
+        icon={<UsersRound size={24} />}
+        title="Group not found"
+        description="This group doesn't exist or you no longer have access to it."
+        action={
+          <Link to="/groups" className="text-sm font-medium text-wine hover:underline">
+            Back to my groups
+          </Link>
+        }
+      />
+    );
+  }
+  if (!group) return null;
+
+  const existingIds = participants.map((p) => p.participantId.toUpperCase());
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, totalPages);
@@ -429,5 +437,34 @@ function Th({
         children
       )}
     </th>
+  );
+}
+
+function ParticipantsSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading participants"
+      className="mx-auto w-full max-w-6xl space-y-7"
+    >
+      <Skeleton className="h-4 w-24" />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <Skeleton className="h-10 w-36 rounded-xl" />
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Skeleton className="h-11 w-full sm:max-w-xs" />
+        <Skeleton className="h-11 w-full sm:w-52" />
+      </div>
+      <SkeletonTable rows={6} columns={3} className="hidden lg:block" />
+      <div className="space-y-3 lg:hidden">
+        {[0, 1, 2, 3].map((i) => (
+          <SkeletonListRow key={i} lines={1} />
+        ))}
+      </div>
+    </SkeletonRegion>
   );
 }

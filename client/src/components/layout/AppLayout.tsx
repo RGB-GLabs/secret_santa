@@ -26,6 +26,7 @@ import { useChatStore } from "@/stores/chatStore";
 import { selectUnreadNotificationCount, useNotificationStore } from "@/stores/notificationStore";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { toast } from "@/stores/toastStore";
+import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +56,7 @@ export function AppLayout() {
   const refreshChats = useChatStore((s) => s.refresh);
   const resetChats = useChatStore((s) => s.reset);
   const notifications = useNotificationStore((s) => s.notifications);
+  const notificationsLoading = useNotificationStore((s) => s.loading);
   const unreadCount = useNotificationStore(selectUnreadNotificationCount);
   const markRead = useNotificationStore((s) => s.markRead);
   const markAllRead = useNotificationStore((s) => s.markAllRead);
@@ -239,7 +241,20 @@ export function AppLayout() {
                         )}
                       </div>
                       <div className="max-h-80 divide-y divide-beige-dark/40 overflow-y-auto">
-                        {notifications.length === 0 ? (
+                        {notificationsLoading && notifications.length === 0 ? (
+                          <SkeletonRegion
+                            label="Loading notifications"
+                            className="space-y-3 px-4 py-4"
+                          >
+                            {[0, 1, 2].map((i) => (
+                              <div key={i} className="space-y-2">
+                                <Skeleton className="h-3.5 w-2/3" />
+                                <Skeleton className="h-3 w-full" />
+                                <Skeleton className="h-2.5 w-16" />
+                              </div>
+                            ))}
+                          </SkeletonRegion>
+                        ) : notifications.length === 0 ? (
                           <p className="px-4 py-6 text-center text-xs text-charcoal-soft">
                             You have no notifications yet.
                           </p>

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, UsersRound } from "lucide-react";
 import { fetchAdminOverview, type AdminOverview } from "@/lib/api";
+import {
+  Skeleton,
+  SkeletonRegion,
+  SkeletonTable,
+} from "@/components/Skeleton";
 
 export default function GroupsMonitorPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -57,7 +62,9 @@ export default function GroupsMonitorPage() {
         </div>
       )}
 
-      {overview && (
+      {loading && !overview ? (
+        <GroupsMonitorSkeleton />
+      ) : overview ? (
         <>
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-charcoal">
@@ -122,7 +129,18 @@ export default function GroupsMonitorPage() {
             </div>
           </section>
         </>
-      )}
+      ) : null}
     </div>
+  );
+}
+
+function GroupsMonitorSkeleton() {
+  return (
+    <SkeletonRegion label="Loading groups monitor" className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-5 w-48" />
+      </div>
+      <SkeletonTable rows={6} columns={4} />
+    </SkeletonRegion>
   );
 }

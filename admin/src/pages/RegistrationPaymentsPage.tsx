@@ -6,6 +6,8 @@ import {
   type RegistrationPaymentStatus,
 } from "@/lib/api";
 
+import { SkeletonTable } from "@/components/Skeleton";
+
 type StatusTab = "ALL" | RegistrationPaymentStatus;
 
 const STATUS_LABELS: Record<RegistrationPaymentStatus, string> = {
@@ -154,7 +156,7 @@ export default function RegistrationPaymentsPage() {
                   tab === t.id ? "bg-white/20 text-cream" : "bg-beige-dark/50"
                 }`}
               >
-                {t.count}
+                {loading && records.length === 0 ? "…" : t.count}
               </span>
             </button>
           ))}
@@ -192,6 +194,9 @@ export default function RegistrationPaymentsPage() {
       </div>
 
       {/* Table */}
+      {loading && records.length === 0 ? (
+        <SkeletonTable rows={6} columns={6} />
+      ) : (
       <div className="overflow-hidden rounded-2xl border border-beige-dark/70 bg-white/85 shadow-soft">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm">
@@ -261,6 +266,7 @@ export default function RegistrationPaymentsPage() {
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 }

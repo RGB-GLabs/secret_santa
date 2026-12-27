@@ -108,14 +108,9 @@ export class AdminApiError extends Error {
 
 function resolveAdminApiBaseUrl(): string {
   const configured = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
-  const raw = (
-    configured ||
-    (import.meta.env.DEV
-      ? "/api/v1"
-      : "https://secret-santa-oalj.onrender.com/api/v1")
-  )
-    .trim()
-    .replace(/\/+$/, "");
+  // Stay same-origin by default: Vite proxies /api in development and
+  // admin/vercel.json proxies /api in production so refresh cookies are first-party.
+  const raw = (configured || "/api/v1").trim().replace(/\/+$/, "");
   if (/^https?:\/\//i.test(raw)) {
     try {
       const parsed = new URL(raw);
@@ -131,6 +126,17 @@ function resolveAdminApiBaseUrl(): string {
 }
 
 export const API_BASE_URL = resolveAdminApiBaseUrl();
+
+interface AdminRefreshLockManager {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+}
+
+function withAdminRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  if (typeof navigator === "undefined") return task();
+  const locks = (navigator as unknown as { locks?: AdminRefreshLockManager }).locks;
+  if (!locks || typeof locks.request !== "function") return task();
+  return locks.request("secret_santa_admin.auth.refresh", task);
+}
 
 let inMemoryToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
@@ -220,7 +226,7 @@ export async function refreshAdminSession(): Promise<{
   accessToken: string;
 } | null> {
   if (!refreshPromise) {
-    refreshPromise = (async () => {
+    const pending = withAdminRefreshLock(async () => {
       try {
         const res = await rawRequest<{
           user: AdminUser;
@@ -230,18 +236,29 @@ export async function refreshAdminSession(): Promise<{
         setAdminAccessToken(res.accessToken);
         setCsrfToken(res.csrfToken ?? null);
         return res.accessToken;
-      } catch {
-        setAdminAccessToken(null);
+      } catch (error) {
+        if (
+          error instanceof AdminApiError &&
+          (error.status === 401 || error.status === 403)
+        ) {
+          setAdminAccessToken(null);
+          setCsrfToken(null);
+        }
         return null;
-      } finally {
-        refreshPromise = null;
       }
-    })();
+    });
+    refreshPromise = pending.finally(() => {
+      refreshPromise = null;
+    });
   }
   const next = await refreshPromise;
   if (!next) return null;
-  const me = await rawRequest<{ user: AdminUser }>("/users/me");
-  return { user: me.user, accessToken: next };
+  try {
+    const me = await rawRequest<{ user: AdminUser }>("/users/me");
+    return { user: me.user, accessToken: next };
+  } catch {
+    return null;
+  }
 }
 
 async function apiRequest<T>(

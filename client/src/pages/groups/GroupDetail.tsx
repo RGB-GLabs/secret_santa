@@ -34,13 +34,21 @@ import {
 } from "@/lib/format";
 import { useGroupContext } from "./useGroup";
 import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonRegion,
+  SkeletonStatCard,
+} from "@/components/ui/Skeleton";
 
 export default function GroupDetail() {
-  const { group, participants, isAdmin, notFound, userId } = useGroupContext();
+  const { group, participants, isAdmin, loading, notFound, userId } = useGroupContext();
   const invitations = useGroupStore((s) => s.invitations);
   const ensureShareInvitationCode = useGroupStore((s) => s.ensureShareInvitationCode);
   const leaveGroup = useGroupStore((s) => s.leaveGroup);
   const navigate = useNavigate();
+
+  if (loading) return <GroupDetailSkeleton />;
 
   if (notFound) {
     return (
@@ -441,5 +449,41 @@ function DateRow({ label, date, target }: { label: string; date: string; target:
       </div>
       <Countdown target={target} className="shrink-0 text-sm" />
     </li>
+  );
+}
+
+function GroupDetailSkeleton() {
+  return (
+    <SkeletonRegion label="Loading group details" className="mx-auto w-full max-w-6xl space-y-7">
+      <Skeleton className="h-4 w-24" />
+      <div className="rounded-2xl border border-beige-dark/70 bg-white/60 p-6 shadow-card sm:p-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex w-full items-start gap-4">
+            <Skeleton className="h-16 w-16 shrink-0 rounded-2xl" />
+            <div className="w-full space-y-3">
+              <Skeleton className="h-7 w-1/2" />
+              <Skeleton className="h-4 w-3/4" />
+              <div className="flex flex-wrap gap-6 pt-1">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+            </div>
+          </div>
+          <Skeleton className="h-10 w-40 shrink-0 rounded-xl" />
+        </div>
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <SkeletonCard lines={4} className="lg:col-span-2" />
+        <SkeletonCard lines={5} className="lg:col-span-3" />
+      </div>
+    </SkeletonRegion>
   );
 }

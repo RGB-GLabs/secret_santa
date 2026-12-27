@@ -36,14 +36,10 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
 
 function resolveApiBaseUrl(): string {
   const configured = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
-  const raw = (
-    configured ||
-    (import.meta.env.DEV
-      ? "/api/v1"
-      : "https://secret-santa-oalj.onrender.com/api/v1")
-  )
-    .trim()
-    .replace(/\/+$/, "");
+  // Prefer an explicit URL, otherwise stay same-origin. In development Vite
+  // proxies /api to the backend; in production client/vercel.json proxies /api
+  // so the HTTP-only refresh cookie is a first-party cookie.
+  const raw = (configured || "/api/v1").trim().replace(/\/+$/, "");
   if (!raw) return "/api/v1";
   if (/^https?:\/\//i.test(raw)) {
     try {
@@ -102,8 +98,33 @@ function getCsrfToken(): string | null {
   return readStoredCsrfToken() ?? readCookie("csrf_token");
 }
 
+interface RefreshSessionPayload<TUser = unknown> {
+  user: TUser;
+  accessToken: string;
+  csrfToken?: string;
+}
+
+interface RefreshLockManager {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+}
+
+function getRefreshLockManager(): RefreshLockManager | null {
+  if (typeof navigator === "undefined") return null;
+  const locks = (navigator as unknown as { locks?: RefreshLockManager }).locks;
+  return locks && typeof locks.request === "function" ? locks : null;
+}
+
+async function withCrossTabRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = getRefreshLockManager();
+  if (!locks) return task();
+  // Refresh tokens rotate on every call. Web Locks serializes refreshes across
+  // tabs on the same origin so two tabs never submit the same old cookie and
+  // trigger the server's reuse-detection logout.
+  return locks.request("secret_santa.auth.refresh", task);
+}
+
 let inMemoryAccessToken: string | null = null;
-let refreshInFlight: Promise<string | null> | null = null;
+let refreshInFlight: Promise<RefreshSessionPayload> | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
 export function setAccessToken(token: string | null): void {
@@ -210,34 +231,59 @@ export class ApiClient {
     return payload as T;
   }
 
-  async refreshAccessToken(): Promise<string | null> {
-    if (refreshInFlight) {
-      return refreshInFlight;
-    }
-
-    refreshInFlight = (async () => {
-      try {
-        const res = await this.executeFetch<
-          ApiSuccessEnvelope<{ accessToken: string; csrfToken?: string }>
-        >("/auth/refresh", {
+  private async performRefresh(): Promise<RefreshSessionPayload> {
+    try {
+      const res = await this.executeFetch<ApiSuccessEnvelope<RefreshSessionPayload>>(
+        "/auth/refresh",
+        {
           method: "POST",
           token: null,
           csrf: true,
           skipAuthRefresh: true,
-        });
-        const nextToken = res?.data?.accessToken ?? null;
-        setAccessToken(nextToken);
-        setCsrfToken(res?.data?.csrfToken ?? null);
-        return nextToken;
-      } catch {
-        setAccessToken(null);
-        return null;
-      } finally {
-        refreshInFlight = null;
+        }
+      );
+      const data = res?.data;
+      if (!data?.accessToken) {
+        throw new ApiError(401, "refresh_failed", "Could not refresh your session.");
       }
-    })();
+      setAccessToken(data.accessToken);
+      setCsrfToken(data.csrfToken ?? null);
+      return data;
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        setAccessToken(null);
+        setCsrfToken(null);
+      }
+      throw error;
+    }
+  }
 
-    return refreshInFlight;
+  /**
+   * Single-flight refresh shared by startup restoration, 401 retries, and any
+   * direct callers. This prevents React StrictMode / parallel requests from
+   * sending two refreshes with the same rotating cookie.
+   */
+  async refreshSession<TUser = unknown>(): Promise<RefreshSessionPayload<TUser>> {
+    if (!refreshInFlight) {
+      refreshInFlight = withCrossTabRefreshLock(() => this.performRefresh()).finally(() => {
+        refreshInFlight = null;
+      });
+    }
+    return refreshInFlight as Promise<RefreshSessionPayload<TUser>>;
+  }
+
+  async refreshAccessToken(): Promise<string | null> {
+    try {
+      const data = await this.refreshSession<unknown>();
+      return data.accessToken;
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        return null;
+      }
+      // Network/5xx failures are transient: keep the signed-in state instead of
+      // logging the user out, and let the next request retry the refresh.
+      throw error;
+    }
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {

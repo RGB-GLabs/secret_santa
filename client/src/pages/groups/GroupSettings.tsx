@@ -10,6 +10,11 @@ import { Card, CardBody } from "@/components/ui/Card";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
+import {
   GROUP_AVATARS,
   GroupAvatar,
   normalizeGroupAvatar,
@@ -29,7 +34,7 @@ const EDITABLE_STATUS_OPTIONS: { value: GroupStatus; label: string }[] = [
 ];
 
 export default function GroupSettings() {
-  const { group, isAdmin, notFound, membership } = useGroupContext();
+  const { group, isAdmin, loading, notFound, membership } = useGroupContext();
   const updateGroup = useGroupStore((s) => s.updateGroup);
   const deleteGroup = useGroupStore((s) => s.deleteGroup);
   const navigate = useNavigate();
@@ -61,6 +66,8 @@ export default function GroupSettings() {
     setVisibility(group.visibility);
     setStatus(group.status);
   }, [group]);
+
+  if (loading) return <GroupSettingsSkeleton />;
 
   if (notFound) {
     return (
@@ -363,5 +370,47 @@ function SectionTitle({ icon: Icon, children }: { icon: typeof Gift; children: R
       <Icon size={16} className="text-wine" aria-hidden="true" />
       {children}
     </h2>
+  );
+}
+
+function GroupSettingsSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading group settings"
+      className="mx-auto w-full max-w-3xl space-y-7"
+    >
+      <Skeleton className="h-4 w-28" />
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-64" />
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft sm:p-8">
+        <div className="space-y-5">
+          <Skeleton className="h-5 w-24" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-28" />
+            <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <Skeleton key={i} className="h-11 w-full" />
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        </div>
+      </div>
+      <SkeletonCard lines={3} />
+    </SkeletonRegion>
   );
 }

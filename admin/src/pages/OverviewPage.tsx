@@ -11,6 +11,12 @@ import {
   Wallet,
 } from "lucide-react";
 import { fetchAdminOverview, fetchApiHealth, type AdminOverview, type ApiHealth } from "@/lib/api";
+import {
+  Skeleton,
+  SkeletonKpiCard,
+  SkeletonPanel,
+  SkeletonRegion,
+} from "@/components/Skeleton";
 
 export default function OverviewPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -70,7 +76,9 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {overview && (
+      {loading && !overview ? (
+        <OverviewSkeleton />
+      ) : overview ? (
         <>
           {/* Receiving accounts & health strip */}
           <div className="grid gap-4 lg:grid-cols-2">
@@ -193,8 +201,32 @@ export default function OverviewPage() {
             </Link>
           </div>
         </>
-      )}
+      ) : null}
     </div>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <SkeletonRegion label="Loading platform overview" className="space-y-6">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <SkeletonPanel lines={2} />
+        <SkeletonPanel lines={2} />
+      </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <SkeletonKpiCard />
+        <SkeletonKpiCard />
+        <SkeletonKpiCard />
+        <SkeletonKpiCard />
+      </div>
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-wine/25 bg-wine/5 p-5 sm:flex-row sm:items-center">
+        <div className="w-full space-y-2">
+          <Skeleton className="h-5 w-1/2" />
+          <Skeleton className="h-3.5 w-3/4" />
+        </div>
+        <Skeleton className="h-9 w-40 shrink-0 rounded-xl" />
+      </div>
+    </SkeletonRegion>
   );
 }
 

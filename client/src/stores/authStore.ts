@@ -37,6 +37,8 @@ interface AuthState {
 }
 
 export const useAuthStore = create<AuthState>((set, get) => {
+  let initializePromise: Promise<void> | null = null;
+
   onUnauthorizedSession(() => {
     setCsrfToken(null);
     set({ user: null, status: "unauthenticated" });
@@ -49,17 +51,24 @@ export const useAuthStore = create<AuthState>((set, get) => {
     pendingRegistrationStatus: null,
     initializing: true,
 
-    initialize: async () => {
-      try {
-        const user = await authService.restoreSession();
-        set({
-          user,
-          status: user ? "authenticated" : "unauthenticated",
-          initializing: false,
-        });
-      } catch {
-        set({ user: null, status: "unauthenticated", initializing: false });
+    initialize: () => {
+      if (!initializePromise) {
+        initializePromise = (async () => {
+          try {
+            const user = await authService.restoreSession();
+            set({
+              user,
+              status: user ? "authenticated" : "unauthenticated",
+              initializing: false,
+            });
+          } catch {
+            set({ user: null, status: "unauthenticated", initializing: false });
+          } finally {
+            initializePromise = null;
+          }
+        })();
       }
+      return initializePromise;
     },
 
     register: async (input) => {

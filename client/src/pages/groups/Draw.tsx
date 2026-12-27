@@ -27,6 +27,12 @@ import { GroupTabs } from "@/components/groups/GroupTabs";
 import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { GroupStatusBadge } from "@/components/groups/GroupStatusBadge";
 import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonRegion,
+  SkeletonStatCard,
+} from "@/components/ui/Skeleton";
+import {
   DEFAULT_MATCHING_POLICY,
   type DrawHistoryEntry,
   type DrawReadiness,
@@ -47,7 +53,7 @@ import { useGroupContext } from "./useGroup";
 const CONFETTI_COLORS = ["#922F3E", "#315C49", "#D8C4A9", "#B8505F", "#4D7A63"];
 
 export default function Draw() {
-  const { group, participants, isAdmin, notFound } = useGroupContext();
+  const { group, participants, isAdmin, loading, notFound } = useGroupContext();
   const user = useAuthStore((s) => s.user);
   const executeDraw = useGroupStore((s) => s.executeDraw);
 
@@ -55,6 +61,8 @@ export default function Draw() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [readiness, setReadiness] = useState<DrawReadiness | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [existingDraw, setExistingDraw] = useState<DrawRun | null>(null);
   const [organizerPairings, setOrganizerPairings] = useState<OrganizerAssignmentEntry[]>([]);
   const [pairingSearch, setPairingSearch] = useState("");
@@ -69,10 +77,12 @@ export default function Draw() {
     if (!group || !isAdmin) {
       setReadiness(null);
       setExistingDraw(null);
+      setLoadFailed(false);
       return;
     }
 
     let cancelled = false;
+    setLoadFailed(false);
 
     void Promise.all([
       drawService.getDrawReadiness(group, participants, policy).catch(() => null),
@@ -86,6 +96,7 @@ export default function Draw() {
     ]).then(([nextReadiness, nextDraw, nextHistory, nextPairings]) => {
       if (cancelled) return;
       setReadiness(nextReadiness);
+      setLoadFailed(!nextReadiness);
       setExistingDraw(nextDraw);
       setDrawHistory(nextHistory);
       setOrganizerPairings(nextDraw ? nextPairings : []);
@@ -94,7 +105,9 @@ export default function Draw() {
     return () => {
       cancelled = true;
     };
-  }, [group, participants, policy, user, isAdmin, justDrawn]);
+  }, [group, participants, policy, user, isAdmin, justDrawn, reloadKey]);
+
+  if (loading) return <DrawSkeleton />;
 
   if (notFound) {
     return (
@@ -130,7 +143,21 @@ export default function Draw() {
       </div>
     );
   }
-  if (!readiness) return null;
+  if (!readiness) {
+    if (loadFailed) {
+      return (
+        <EmptyState
+          icon={<AlertTriangle size={24} />}
+          title="Could not load draw details"
+          description="We couldn't load the readiness data for this group. Please try again."
+          action={
+            <Button onClick={() => setReloadKey((key) => key + 1)}>Try again</Button>
+          }
+        />
+      );
+    }
+    return <DrawSkeleton />;
+  }
 
   const handleConfirmDraw = async () => {
     setProcessing(true);
@@ -681,5 +708,37 @@ function ConfettiBurst() {
         />
       ))}
     </div>
+  );
+}
+
+function DrawSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading draw management"
+      className="mx-auto w-full max-w-6xl space-y-7"
+    >
+      <Skeleton className="h-4 w-32" />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+        </div>
+        <div className="flex gap-2.5">
+          <Skeleton className="h-7 w-24 rounded-full" />
+          <Skeleton className="h-10 w-48 rounded-xl" />
+        </div>
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <SkeletonCard lines={5} className="lg:col-span-2" />
+        <SkeletonCard lines={6} className="lg:col-span-3" />
+      </div>
+      <SkeletonCard lines={4} />
+    </SkeletonRegion>
   );
 }

@@ -22,6 +22,7 @@ interface ChatState {
   threads: AnonymousChatThread[];
   typingThreadId: string | null;
   loading: boolean;
+  messagesLoadingThreadId: string | null;
   socketConnected: boolean;
   refresh: (groupId?: string) => Promise<void>;
   loadThreadMessages: (threadId: string, groupId?: string) => Promise<void>;
@@ -169,6 +170,7 @@ export const useChatStore = create<ChatState>((set, get) => {
     threads: [],
     typingThreadId: null,
     loading: false,
+    messagesLoadingThreadId: null,
     socketConnected: false,
 
     refresh: async (groupId) => {
@@ -179,6 +181,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       if (!chatApiService.canUseChatBackend(threadId)) return;
       ensureSocketListeners();
       void emitJoinConversation(threadId);
+      set({ messagesLoadingThreadId: threadId });
       try {
         const { thread, messages } =
           await chatApiService.getConversationMessages(threadId, groupId);
@@ -189,6 +192,12 @@ export const useChatStore = create<ChatState>((set, get) => {
         }));
       } catch {
         // Ignore transient fetch errors; existing state stays visible.
+      } finally {
+        set((state) =>
+          state.messagesLoadingThreadId === threadId
+            ? { messagesLoadingThreadId: null }
+            : {}
+        );
       }
     },
 
@@ -304,6 +313,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         threads: [],
         typingThreadId: null,
         loading: false,
+        messagesLoadingThreadId: null,
         socketConnected: false,
       });
     },

@@ -30,16 +30,23 @@ import * as assignmentService from "@/services/api/assignmentService";
 import * as preferencesService from "@/services/api/preferencesService";
 import { toast } from "@/stores/toastStore";
 import { formatBudget, formatDate } from "@/lib/format";
+import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
 import { useGroupContext } from "./useGroup";
 
 const CONFETTI_COLORS = ["#922F3E", "#315C49", "#D8C4A9", "#B8505F", "#4D7A63"];
 
 export default function Assignment() {
-  const { group, isAdmin, notFound } = useGroupContext();
+  const { group, isAdmin, loading, notFound } = useGroupContext();
   const user = useAuthStore((s) => s.user);
   const revealAssignment = useGroupStore((s) => s.revealAssignment);
 
   const [assignment, setAssignment] = useState<MyAssignmentView | null>(null);
+  const [assignmentLoading, setAssignmentLoading] = useState(true);
+  const [prefsLoading, setPrefsLoading] = useState(false);
   const [revealing, setRevealing] = useState(false);
   const [justRevealed, setJustRevealed] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -48,10 +55,12 @@ export default function Assignment() {
   useEffect(() => {
     if (!group || !user) {
       setAssignment(null);
+      setAssignmentLoading(false);
       return;
     }
 
     let cancelled = false;
+    setAssignmentLoading(true);
     void assignmentService
       .getMyAssignment(user, group.id)
       .then((res) => {
@@ -59,6 +68,9 @@ export default function Assignment() {
       })
       .catch(() => {
         if (!cancelled) setAssignment(null);
+      })
+      .finally(() => {
+        if (!cancelled) setAssignmentLoading(false);
       });
 
     return () => {
@@ -69,10 +81,12 @@ export default function Assignment() {
   useEffect(() => {
     if (!group || !user || !assignment?.isRevealed) {
       setRecipientPrefs(null);
+      setPrefsLoading(false);
       return;
     }
 
     let cancelled = false;
+    setPrefsLoading(true);
     void preferencesService
       .getRecipientPreferencesForGiver(user, group.id)
       .then((prefs) => {
@@ -80,12 +94,19 @@ export default function Assignment() {
       })
       .catch(() => {
         if (!cancelled) setRecipientPrefs(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPrefsLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
   }, [group, user, assignment?.isRevealed]);
+
+  if (loading || (assignmentLoading && !assignment)) {
+    return <AssignmentSkeleton />;
+  }
 
   if (notFound) {
     return (
@@ -306,7 +327,19 @@ export default function Assignment() {
                 </p>
               </CardHeader>
               <CardBody>
-                {!recipientPrefs ? (
+                {prefsLoading ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {Array.from({ length: 5 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="space-y-2 rounded-xl border border-beige-dark/50 bg-cream/60 p-3.5"
+                      >
+                        <Skeleton className="h-3 w-28" />
+                        <Skeleton className="h-4 w-3/4" />
+                      </div>
+                    ))}
+                  </div>
+                ) : !recipientPrefs ? (
                   <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-beige-dark/60 bg-cream/60 p-5 sm:flex-row sm:items-center">
                     <p className="text-sm text-charcoal-soft">
                       {assignment.recipientName} hasn't filled out their gift
@@ -442,5 +475,33 @@ function RevealConfetti() {
         />
       ))}
     </div>
+  );
+}
+
+function AssignmentSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading assignment"
+      className="mx-auto w-full max-w-5xl space-y-7"
+    >
+      <Skeleton className="h-4 w-36" />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-64 max-w-full" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+        </div>
+        <Skeleton className="h-9 w-36 rounded-xl" />
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="space-y-8 rounded-3xl border border-wine/20 bg-white/50 p-8 text-center shadow-card sm:p-12">
+        <Skeleton className="mx-auto h-24 w-24 rounded-3xl" />
+        <div className="space-y-3">
+          <Skeleton className="mx-auto h-8 w-2/3 max-w-sm" />
+          <Skeleton className="mx-auto h-4 w-full max-w-md" />
+        </div>
+        <Skeleton className="mx-auto h-12 w-48 rounded-xl" />
+      </div>
+      <SkeletonCard lines={4} />
+    </SkeletonRegion>
   );
 }

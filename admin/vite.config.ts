@@ -18,6 +18,18 @@ export default defineConfig({
         target: "https://secret-santa-oalj.onrender.com",
         changeOrigin: true,
         secure: true,
+        configure(proxy) {
+          proxy.on("proxyRes", (proxyRes) => {
+            const raw = proxyRes.headers["set-cookie"];
+            if (!raw) return;
+            const cookies = Array.isArray(raw) ? raw : [raw];
+            proxyRes.headers["set-cookie"] = cookies.map((cookie) =>
+              cookie
+                .replace(/;\s*Secure/gi, "")
+                .replace(/;\s*SameSite=None/gi, "; SameSite=Lax")
+            );
+          });
+        },
       },
     },
   },

@@ -18,6 +18,13 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { GroupCard } from "@/components/groups/GroupCard";
 import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Countdown } from "@/components/ui/Countdown";
+import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonGroupCard,
+  SkeletonRegion,
+  SkeletonStatCard,
+} from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore, selectUserGroups } from "@/stores/groupStore";
 import type { MyAssignmentView } from "@/types";
@@ -31,15 +38,19 @@ export default function Dashboard() {
   const invitations = useGroupStore((s) => s.invitations);
   const activities = useGroupStore((s) => s.activities);
   const groups = useGroupStore(selectUserGroups);
+  const loading = useGroupStore((s) => s.loading);
   const navigate = useNavigate();
   const [myAssignments, setMyAssignments] = useState<MyAssignmentView[]>([]);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(true);
 
   useEffect(() => {
     if (!user) {
       setMyAssignments([]);
+      setAssignmentsLoading(false);
       return;
     }
     let cancelled = false;
+    setAssignmentsLoading(true);
     void assignmentService
       .getMyAssignments(user)
       .then((list) => {
@@ -47,6 +58,9 @@ export default function Dashboard() {
       })
       .catch(() => {
         if (!cancelled) setMyAssignments([]);
+      })
+      .finally(() => {
+        if (!cancelled) setAssignmentsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -54,6 +68,7 @@ export default function Dashboard() {
   }, [user]);
 
   if (!user) return null;
+  if (loading || assignmentsLoading) return <DashboardSkeleton />;
 
   const pendingInvites = invitations.filter(
     (i) =>
@@ -385,4 +400,46 @@ function greeting(): string {
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
   return "Good evening";
+}
+
+function DashboardSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading dashboard"
+      className="mx-auto w-full max-w-6xl space-y-8"
+    >
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="w-full space-y-3">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-9 w-72 max-w-full" />
+          <Skeleton className="h-4 w-96 max-w-full" />
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2.5">
+          <Skeleton className="h-11 w-36 rounded-xl" />
+          <Skeleton className="h-11 w-28 rounded-xl" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+      </div>
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <SkeletonGroupCard />
+          <SkeletonGroupCard />
+          <SkeletonGroupCard />
+        </div>
+      </section>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <SkeletonCard lines={4} className="lg:col-span-2" />
+        <SkeletonCard lines={5} className="lg:col-span-3" />
+      </div>
+    </SkeletonRegion>
+  );
 }

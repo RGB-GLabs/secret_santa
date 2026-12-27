@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, LogOut, RefreshCw, ShieldAlert } from "lucide-react";
 import { API_BASE_URL, fetchApiHealth, type ApiHealth } from "@/lib/api";
 import { useAdminAuth } from "@/context/AuthContext";
+import { Skeleton, SkeletonRegion } from "@/components/Skeleton";
 
 export default function SystemPage() {
   const { admin, logoutAll } = useAdminAuth();
@@ -49,6 +50,23 @@ export default function SystemPage() {
       </div>
 
       <div className="rounded-2xl border border-beige-dark/70 bg-white/85 p-6 shadow-soft space-y-4">
+        {loading && !health ? (
+          <SkeletonRegion label="Checking API health" className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <Skeleton className="h-5 w-44" />
+              <Skeleton className="h-6 w-32 rounded-full" />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="space-y-2 rounded-xl bg-cream/70 p-3">
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-4 w-3/4" />
+                </div>
+              ))}
+            </div>
+          </SkeletonRegion>
+        ) : (
+        <>
         <div className="flex items-center justify-between">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-charcoal">
             <Activity size={18} className="text-forest" />
@@ -93,6 +111,8 @@ export default function SystemPage() {
             </dd>
           </div>
         </dl>
+        </>
+        )}
       </div>
 
       <div className="rounded-2xl border border-wine/25 bg-white/85 p-6 shadow-soft">
