@@ -85,7 +85,9 @@ VERIFY_ET_API_KEY=your-verify-et-api-key
 VERIFY_ET_BASE_URL=https://verify.et
 ```
 
-> **Same-origin API proxy (recommended):** `client/vercel.json` and `admin/vercel.json` rewrite `/api/*` to the Render backend. Keep the frontend API base as `/api/v1` (do not point `VITE_API_BASE_URL` directly at `onrender.com`) so the HTTP-only refresh cookie is first-party. Direct cross-domain cookies are blocked by Safari and some browser privacy modes, which causes logout on reload and after access-token expiry. If your backend host differs from `secret-santa-oalj.onrender.com`, update the rewrite destination in both `vercel.json` files and set `VITE_SOCKET_URL` to your backend origin.
+> **Frontend API configuration:** The frontend reads its backend URL from Vite environment variables — no API host is committed in source or `vercel.json`. Set `VITE_API_BASE_URL` to the backend `/api/v1` URL (and `VITE_SOCKET_URL` to the backend origin) in Vercel Project Settings → Environment Variables. For local development, copy `client/.env.example` to `client/.env`, keep `VITE_API_BASE_URL=/api/v1`, and set `VITE_API_PROXY_TARGET` to the backend origin so Vite proxies `/api` and `/socket.io` locally with localhost-friendly cookies. Never commit `.env`.
+>
+> Make sure the backend's `FRONTEND_URL`, `CORS_ORIGINS`, and `SOCKET_CORS_ORIGIN` include the final Vercel URL, otherwise API/socket requests from the deployed frontend will be rejected. Production cookies use `SameSite=None; Secure`; if a browser blocks third-party cookies (notably Safari ITP), serve the API under the same site via a custom domain/proxy.
 
 ---
 
@@ -97,14 +99,15 @@ Deploy `secret_santa/client` as a static SPA on **Vercel** or **Netlify**:
 - **Build Command:** `npm run build`
 - **Output Directory:** `dist`
 - **SPA Routing:** `client/vercel.json` is already included so deep links (`/dashboard`, `/register/payment`, `/admin/payments`, `/groups/:id`) rewrite cleanly to `index.html`.
-- **Frontend Environment Variables:**
+- **Frontend Environment Variables (Vercel Project Settings → Environment Variables):**
   ```env
   VITE_APP_NAME=Secret Santa
-  VITE_API_BASE_URL=/api/v1
-  VITE_SOCKET_URL=https://secret-santa-oalj.onrender.com
+  VITE_API_BASE_URL=https://your-santa-api.onrender.com/api/v1
+  VITE_SOCKET_URL=https://your-santa-api.onrender.com
   VITE_USE_MOCK_SERVICES=false
   VITE_DEFAULT_CURRENCY=ETB
   ```
+  `VITE_SOCKET_URL` may be omitted when `VITE_API_BASE_URL` is an absolute URL — the socket client derives the backend origin from it automatically.
 
 ---
 
@@ -114,11 +117,12 @@ Deploy `secret_santa/admin` as a **second independent Vercel or Netlify project*
 
 - **Root Directory:** `secret_santa/admin`
 - **Build Command:** `npm run build` (`dist` output; `admin/vercel.json` handles SPA routing)
-- **Admin Environment Variables:**
+- **Admin Environment Variables (Vercel Project Settings → Environment Variables):**
   ```env
   VITE_APP_NAME=Secret Santa Admin
-  VITE_API_BASE_URL=/api/v1
+  VITE_API_BASE_URL=https://your-santa-api.onrender.com/api/v1
   ```
+  For local development, copy `admin/.env.example` to `admin/.env`, keep `VITE_API_BASE_URL=/api/v1`, and set `VITE_API_PROXY_TARGET` to the backend origin.
 - Make sure `ADMIN_URL=https://your-santa-admin.vercel.app` is set on your backend (`secret_santa/server`) so CORS, Socket checks, and refresh-token CSRF checks accept requests from the standalone Admin domain.
 
 ---

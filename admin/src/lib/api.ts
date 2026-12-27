@@ -108,8 +108,8 @@ export class AdminApiError extends Error {
 
 function resolveAdminApiBaseUrl(): string {
   const configured = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
-  // Stay same-origin by default: Vite proxies /api in development and
-  // admin/vercel.json proxies /api in production so refresh cookies are first-party.
+  // Prefer the configured URL from the environment. When it is relative,
+  // the admin app calls its own origin (for example through the Vite dev proxy).
   const raw = (configured || "/api/v1").trim().replace(/\/+$/, "");
   if (/^https?:\/\//i.test(raw)) {
     try {

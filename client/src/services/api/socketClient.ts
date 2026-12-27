@@ -26,8 +26,6 @@ export interface SocketReadReceiptEvent {
   readerRole: "GIVER" | "RECIPIENT";
 }
 
-const DEFAULT_PRODUCTION_SOCKET_URL = "https://secret-santa-oalj.onrender.com";
-
 function resolveSocketUrl(): string | undefined {
   const configuredSocket = (import.meta.env.VITE_SOCKET_URL ?? "").trim();
   if (configuredSocket) {
@@ -47,11 +45,8 @@ function resolveSocketUrl(): string | undefined {
     }
   }
 
-  // When HTTP requests go through the same-origin /api proxy, connect the
-  // Socket.IO client straight to the backend origin in production.
-  if (import.meta.env.PROD) {
-    return DEFAULT_PRODUCTION_SOCKET_URL;
-  }
+  // Same-origin Socket.IO (through the dev proxy) when no absolute API URL
+  // or explicit VITE_SOCKET_URL is configured.
   return undefined;
 }
 

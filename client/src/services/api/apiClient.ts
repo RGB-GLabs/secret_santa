@@ -36,9 +36,8 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
 
 function resolveApiBaseUrl(): string {
   const configured = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
-  // Prefer an explicit URL, otherwise stay same-origin. In development Vite
-  // proxies /api to the backend; in production client/vercel.json proxies /api
-  // so the HTTP-only refresh cookie is a first-party cookie.
+  // Prefer the configured URL from the environment. When it is relative,
+  // the frontend calls its own origin (for example through the Vite dev proxy).
   const raw = (configured || "/api/v1").trim().replace(/\/+$/, "");
   if (!raw) return "/api/v1";
   if (/^https?:\/\//i.test(raw)) {
