@@ -35,8 +35,12 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
 }
 
 function resolveApiBaseUrl(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
   const raw = (
-    import.meta.env.VITE_API_BASE_URL ?? "https://secret-santa-oalj.onrender.com/api/v1"
+    configured ||
+    (import.meta.env.DEV
+      ? "/api/v1"
+      : "https://secret-santa-oalj.onrender.com/api/v1")
   )
     .trim()
     .replace(/\/+$/, "");
@@ -62,6 +66,40 @@ function readCookie(name: string): string | null {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`));
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+const CSRF_STORAGE_KEY = "secret_santa.csrf_token";
+
+function readStoredCsrfToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = window.localStorage.getItem(CSRF_STORAGE_KEY);
+    return value && value.trim().length > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Persist the CSRF token returned by login/refresh. The API may live on a
+ * different origin (e.g. Render vs. Vercel), where document.cookie cannot read
+ * the API's csrf_token cookie. Falls back to the cookie for same-origin setups.
+ */
+export function setCsrfToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.localStorage.setItem(CSRF_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(CSRF_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage failures (e.g. private mode quota); same-origin cookie fallback still works.
+  }
+}
+
+function getCsrfToken(): string | null {
+  return readStoredCsrfToken() ?? readCookie("csrf_token");
 }
 
 let inMemoryAccessToken: string | null = null;
@@ -137,7 +175,7 @@ export class ApiClient {
     }
 
     if (csrf) {
-      const csrfToken = readCookie("csrf_token");
+      const csrfToken = getCsrfToken();
       if (csrfToken) {
         mergedHeaders.set("X-CSRF-Token", csrfToken);
       }
@@ -180,7 +218,7 @@ export class ApiClient {
     refreshInFlight = (async () => {
       try {
         const res = await this.executeFetch<
-          ApiSuccessEnvelope<{ accessToken: string }>
+          ApiSuccessEnvelope<{ accessToken: string; csrfToken?: string }>
         >("/auth/refresh", {
           method: "POST",
           token: null,
@@ -189,6 +227,7 @@ export class ApiClient {
         });
         const nextToken = res?.data?.accessToken ?? null;
         setAccessToken(nextToken);
+        setCsrfToken(res?.data?.csrfToken ?? null);
         return nextToken;
       } catch {
         setAccessToken(null);

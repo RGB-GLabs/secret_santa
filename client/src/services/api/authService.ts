@@ -3,6 +3,7 @@ import {
   ApiError,
   getAccessToken,
   setAccessToken,
+  setCsrfToken,
   USE_MOCK_SERVICES,
 } from "@/services/api/apiClient";
 import * as mockAuthService from "@/services/mock/authService";
@@ -137,6 +138,7 @@ export async function login(input: LoginInput): Promise<User> {
   const data = await apiClient.requestData<{
     user: BackendPublicUser;
     accessToken: string;
+    csrfToken?: string;
   }>("/auth/login", {
     method: "POST",
     body: {
@@ -147,6 +149,7 @@ export async function login(input: LoginInput): Promise<User> {
   });
 
   setAccessToken(data.accessToken);
+  setCsrfToken(data.csrfToken ?? null);
   return mapBackendUser(data.user);
 }
 
@@ -169,6 +172,7 @@ export async function restoreSession(): Promise<User | null> {
     const data = await apiClient.requestData<{
       user: BackendPublicUser;
       accessToken: string;
+      csrfToken?: string;
     }>("/auth/refresh", {
       method: "POST",
       token: null,
@@ -176,6 +180,7 @@ export async function restoreSession(): Promise<User | null> {
       skipAuthRefresh: true,
     });
     setAccessToken(data.accessToken);
+    setCsrfToken(data.csrfToken ?? null);
     return mapBackendUser(data.user);
   } catch {
     setAccessToken(null);
@@ -198,6 +203,7 @@ export async function logout(): Promise<void> {
     // Even if cookie/network fails, clear client-side session state.
   } finally {
     setAccessToken(null);
+    setCsrfToken(null);
   }
 }
 
@@ -211,6 +217,7 @@ export async function logoutAll(): Promise<void> {
     await apiClient.post("/auth/logout-all", undefined);
   } finally {
     setAccessToken(null);
+    setCsrfToken(null);
   }
 }
 
@@ -342,4 +349,5 @@ export async function changePassword(
     newPassword,
   });
   setAccessToken(null);
+  setCsrfToken(null);
 }

@@ -13,7 +13,7 @@ function getCookieBaseOptions(path = "/api/v1/auth"): CookieOptions {
   };
 }
 
-export function setSessionCookies(res: Response, refreshToken: string, expiresAt: Date): void {
+export function setSessionCookies(res: Response, refreshToken: string, expiresAt: Date): string {
   const refreshOptions = getCookieBaseOptions("/api/v1/auth");
   const csrfOptions = getCookieBaseOptions("/");
   const csrfToken = generateSecureToken(24);
@@ -29,6 +29,8 @@ export function setSessionCookies(res: Response, refreshToken: string, expiresAt
     httpOnly: false,
     expires: expiresAt,
   });
+
+  return csrfToken;
 }
 
 export function clearSessionCookies(res: Response): void {

@@ -26,11 +26,12 @@ export async function register(req: Request, res: Response): Promise<void> {
 export async function login(req: Request, res: Response): Promise<void> {
   const session = await authService.loginUser(req.body as LoginInput);
 
-  setSessionCookies(res, session.refreshToken, session.refreshTokenExpiresAt);
+  const csrfToken = setSessionCookies(res, session.refreshToken, session.refreshTokenExpiresAt);
 
   sendSuccess(res, 200, "Login successful", {
     user: session.user,
     accessToken: session.accessToken,
+    csrfToken,
   });
 }
 
@@ -40,11 +41,12 @@ export async function refresh(req: Request, res: Response): Promise<void> {
 
   const session = await authService.refreshUserSession(rawRefreshToken);
 
-  setSessionCookies(res, session.refreshToken, session.refreshTokenExpiresAt);
+  const csrfToken = setSessionCookies(res, session.refreshToken, session.refreshTokenExpiresAt);
 
   sendSuccess(res, 200, "Token refreshed successfully", {
     user: session.user,
     accessToken: session.accessToken,
+    csrfToken,
   });
 }
 

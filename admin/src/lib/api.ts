@@ -107,8 +107,12 @@ export class AdminApiError extends Error {
 }
 
 function resolveAdminApiBaseUrl(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
   const raw = (
-    import.meta.env.VITE_API_BASE_URL ?? "https://secret-santa-oalj.onrender.com/api/v1"
+    configured ||
+    (import.meta.env.DEV
+      ? "/api/v1"
+      : "https://secret-santa-oalj.onrender.com/api/v1")
   )
     .trim()
     .replace(/\/+$/, "");
@@ -135,6 +139,30 @@ function readCookie(name: string): string | null {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`));
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+const CSRF_STORAGE_KEY = "secret_santa_admin.csrf_token";
+
+function setCsrfToken(token: string | null): void {
+  try {
+    if (token) {
+      window.localStorage.setItem(CSRF_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(CSRF_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage failures; same-origin cookie fallback still works.
+  }
+}
+
+function getCsrfToken(): string | null {
+  try {
+    const stored = window.localStorage.getItem(CSRF_STORAGE_KEY);
+    if (stored && stored.trim().length > 0) return stored;
+  } catch {
+    // Ignore storage failures.
+  }
+  return readCookie("csrf_token");
 }
 
 export function setAdminAccessToken(token: string | null): void {
@@ -164,7 +192,7 @@ async function rawRequest<T>(
     headers.set("Authorization", `Bearer ${activeToken}`);
   }
   if (options.csrf) {
-    const csrf = readCookie("csrf_token");
+    const csrf = getCsrfToken();
     if (csrf) {
       headers.set("X-CSRF-Token", csrf);
     }
@@ -194,11 +222,13 @@ export async function refreshAdminSession(): Promise<{
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
-        const res = await rawRequest<{ user: AdminUser; accessToken: string }>(
-          "/auth/refresh",
-          { method: "POST", csrf: true, token: null }
-        );
+        const res = await rawRequest<{
+          user: AdminUser;
+          accessToken: string;
+          csrfToken?: string;
+        }>("/auth/refresh", { method: "POST", csrf: true, token: null });
         setAdminAccessToken(res.accessToken);
+        setCsrfToken(res.csrfToken ?? null);
         return res.accessToken;
       } catch {
         setAdminAccessToken(null);
@@ -235,15 +265,17 @@ export async function adminLogin(
   email: string,
   password: string
 ): Promise<AdminUser> {
-  const data = await rawRequest<{ user: AdminUser; accessToken: string }>(
-    "/auth/login",
-    {
-      method: "POST",
-      body: { email: email.trim(), password },
-      token: null,
-    }
-  );
+  const data = await rawRequest<{
+    user: AdminUser;
+    accessToken: string;
+    csrfToken?: string;
+  }>("/auth/login", {
+    method: "POST",
+    body: { email: email.trim(), password },
+    token: null,
+  });
   setAdminAccessToken(data.accessToken);
+  setCsrfToken(data.csrfToken ?? null);
   if (data.user.role !== "ADMIN") {
     await adminLogout();
     throw new AdminApiError(
@@ -261,6 +293,7 @@ export async function adminLogout(): Promise<void> {
     // Clear local token even if server session is already cleared
   } finally {
     setAdminAccessToken(null);
+    setCsrfToken(null);
   }
 }
 
@@ -269,6 +302,7 @@ export async function adminLogoutAll(): Promise<void> {
     await apiRequest("/auth/logout-all", { method: "POST" });
   } finally {
     setAdminAccessToken(null);
+    setCsrfToken(null);
   }
 }
 

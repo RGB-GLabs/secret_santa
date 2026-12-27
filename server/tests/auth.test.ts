@@ -254,6 +254,7 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
       const { refreshToken, csrfToken } = extractSessionCookies(response);
       expect(refreshToken.length).toBeGreaterThan(20);
       expect(csrfToken.length).toBeGreaterThan(20);
+      expect(response.body.data.csrfToken).toBe(csrfToken);
 
       const storedRefreshTokens = Array.from(mockStore.instance!.tables.refreshTokens.values());
       expect(storedRefreshTokens).toHaveLength(1);
@@ -399,6 +400,8 @@ describe("Phase 2 — Authentication Endpoints & Security", () => {
 
       const session2 = extractSessionCookies(refreshRes);
       expect(session2.refreshToken).not.toBe(session1.refreshToken);
+      expect(refreshRes.body.data.csrfToken).toBe(session2.csrfToken);
+      expect(session2.csrfToken).not.toBe(session1.csrfToken);
 
       // Old token must be revoked, new token active
       const oldRecord = Array.from(mockStore.instance!.tables.refreshTokens.values()).find(

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import {
   onUnauthorizedSession,
+  setCsrfToken,
   USE_MOCK_SERVICES,
 } from "@/services/api/apiClient";
 import * as authService from "@/services/api/authService";
@@ -37,6 +38,7 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set, get) => {
   onUnauthorizedSession(() => {
+    setCsrfToken(null);
     set({ user: null, status: "unauthenticated" });
   });
 
