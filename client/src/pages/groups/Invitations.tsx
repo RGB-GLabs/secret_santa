@@ -66,6 +66,25 @@ export default function Invitations() {
   }
   if (!group) return null;
 
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto w-full max-w-5xl space-y-7">
+        <Link
+          to={`/groups/${group.id}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-charcoal-soft transition-colors hover:text-wine"
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to group
+        </Link>
+        <EmptyState
+          icon={<MailOpen size={24} />}
+          title="Administrator only"
+          description="Invitations are managed by the group administrator."
+        />
+      </div>
+    );
+  }
+
   const useBackend = canUseInvitationBackend(group.id);
   const activeOpenInvite = useBackend
     ? groupInvites.find((i) => i.status === "pending" && !i.inviteeEmail) ?? null

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { GroupStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { GroupTabs } from "@/components/groups/GroupTabs";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Countdown } from "@/components/ui/Countdown";
 import { Badge } from "@/components/ui/Badge";
 import { useGroupStore } from "@/stores/groupStore";
@@ -147,10 +148,10 @@ export default function GroupDetail() {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4">
             <span
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-beige-dark/60 bg-cream text-3xl"
+              className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl shadow-soft"
               aria-hidden="true"
             >
-              {group.avatar}
+              <GroupAvatar avatar={group.avatar} />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -173,7 +174,7 @@ export default function GroupDetail() {
                   <UserRound size={14} className="text-forest" aria-hidden="true" />
                   <dt className="sr-only">Administrator</dt>
                   <dd className="text-charcoal-soft">
-                    Admin: <strong className="text-charcoal">{adminParticipant?.fullName ?? "—"}</strong>
+                    Admin: <strong className="text-charcoal">{adminParticipant?.fullName ?? group.adminName ?? "—"}</strong>
                   </dd>
                 </div>
                 <div className="flex items-center gap-1.5">

@@ -11,8 +11,10 @@ export interface Group {
   id: string;
   name: string;
   description: string;
-  /** Emoji-based group avatar (frontend-only). */
+  /** Illustration id for the group avatar (frontend-only). */
   avatar: string;
+  /** Display name of the group owner/admin when provided by the API. */
+  adminName?: string | null;
   budgetMin: number;
   budgetMax: number;
   /** Only ETB is supported in this phase. */
@@ -55,5 +57,3 @@ export const GROUP_STATUSES: Record<GroupStatus, string> = {
   exchange_completed: "Exchange Completed",
 };
 
-/** Deterministic emoji choices for the avatar picker. */
-export const GROUP_AVATARS = ["🎄", "🎅", "🎁", "❄️", "⭐", "🦌", "🥂", "🕯️", "🧣", "🍪"];

@@ -35,6 +35,7 @@ interface BackendGroup {
   drawDate: string | null;
   revealDate: string | null;
   createdById: string;
+  createdByName?: string | null;
   createdAt: string;
   updatedAt: string;
   memberCount?: number;
@@ -62,7 +63,7 @@ function toClientGroup(bg: BackendGroup): Group {
     id: bg.id,
     name: bg.name,
     description: bg.description ?? "",
-    avatar: "🎁",
+    avatar: "gift",
     budgetMin: bg.budget ? Math.floor(Number(bg.budget) * 0.8) : 0,
     budgetMax: bg.budget ? Number(bg.budget) : 0,
     currency: "ETB",
@@ -72,6 +73,7 @@ function toClientGroup(bg: BackendGroup): Group {
     exchangeDate: bg.revealDate ?? new Date(Date.now() + 21 * 86400000).toISOString(),
     visibility: mapVisibilityToClient(bg.visibility),
     ownerId: bg.createdById,
+    adminName: bg.createdByName ?? null,
     status: mapStatusToClient(bg.status),
     invitationCode: bg.id.slice(0, 8).toUpperCase(),
     createdAt: bg.createdAt,

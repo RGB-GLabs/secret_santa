@@ -16,6 +16,7 @@ import {
 import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GroupCard } from "@/components/groups/GroupCard";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Countdown } from "@/components/ui/Countdown";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore, selectUserGroups } from "@/stores/groupStore";
@@ -301,10 +302,10 @@ export default function Dashboard() {
                           className="flex flex-wrap items-center gap-3 rounded-xl border border-beige-dark/50 bg-cream/60 p-3.5 transition-colors hover:border-wine/40 sm:flex-nowrap"
                         >
                           <span
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-beige-dark/50 bg-white text-lg"
+                            className="h-10 w-10 shrink-0 overflow-hidden rounded-xl"
                             aria-hidden="true"
                           >
-                            {event.avatar}
+                            <GroupAvatar avatar={event.avatar} />
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-charcoal">

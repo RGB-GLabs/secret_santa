@@ -8,7 +8,11 @@ import type { CreateGroupBody, GroupResponse, UpdateGroupBody } from "../types/g
 
 function formatGroup(
   group: Prisma.GroupGetPayload<{
-    include: { memberships: true; _count: { select: { participants: true; memberships: true } } };
+    include: {
+      memberships: true;
+      createdBy: { select: { firstName: true; lastName: true } };
+      _count: { select: { participants: true; memberships: true } };
+    };
   }>,
   userId: string,
 ): GroupResponse {
@@ -25,6 +29,7 @@ function formatGroup(
     drawDate: group.drawDate?.toISOString() ?? null,
     revealDate: group.revealDate?.toISOString() ?? null,
     createdById: group.createdById,
+    createdByName: `${group.createdBy.firstName} ${group.createdBy.lastName}`.trim(),
     createdAt: group.createdAt.toISOString(),
     updatedAt: group.updatedAt.toISOString(),
     memberCount: group._count.memberships,
@@ -101,6 +106,7 @@ export const groupService = {
         group: {
           include: {
             memberships: true,
+            createdBy: { select: { firstName: true, lastName: true } },
             _count: { select: { participants: true, memberships: true } },
           },
         },
@@ -116,6 +122,7 @@ export const groupService = {
       where: { id: groupId },
       include: {
         memberships: true,
+        createdBy: { select: { firstName: true, lastName: true } },
         _count: { select: { participants: true, memberships: true } },
       },
     });
@@ -167,6 +174,7 @@ export const groupService = {
       },
       include: {
         memberships: true,
+        createdBy: { select: { firstName: true, lastName: true } },
         _count: { select: { participants: true, memberships: true } },
       },
     });

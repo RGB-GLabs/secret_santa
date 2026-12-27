@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { Group } from "@/types";
 import { GroupStatusBadge } from "./GroupStatusBadge";
+import { GroupAvatar } from "./GroupAvatar";
 import { Badge } from "@/components/ui/Badge";
 import { toast } from "@/stores/toastStore";
 import { useGroupStore } from "@/stores/groupStore";
@@ -59,10 +60,10 @@ export function GroupCard({
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
           <span
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-beige-dark/60 bg-cream text-2xl"
+            className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl"
             aria-hidden="true"
           >
-            {group.avatar}
+            <GroupAvatar avatar={group.avatar} />
           </span>
           <div className="min-w-0">
             <Link

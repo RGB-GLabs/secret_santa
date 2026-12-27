@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as invitationService from "@/services/mock/invitationService";
@@ -271,8 +272,8 @@ function VerdictPanel({
         </div>
         <div className="space-y-5 p-6">
           <div className="flex items-center gap-4">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-beige-dark/60 bg-cream text-2xl" aria-hidden="true">
-              🎁
+            <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl" aria-hidden="true">
+              <GroupAvatar avatar="gift" />
             </span>
             <div>
               <h2 className="font-display text-xl font-semibold text-charcoal">
@@ -321,8 +322,8 @@ function VerdictPanel({
       </div>
       <div className="space-y-5 p-6">
         <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-beige-dark/60 bg-cream text-2xl" aria-hidden="true">
-            {group.avatar}
+          <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl" aria-hidden="true">
+            <GroupAvatar avatar={group.avatar} />
           </span>
           <div>
             <h2 className="font-display text-xl font-semibold text-charcoal">

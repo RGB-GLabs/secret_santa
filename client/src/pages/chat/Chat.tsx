@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { GroupTabs } from "@/components/groups/GroupTabs";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import {
   GIVER_SUGGESTED_QUESTIONS,
   RECIPIENT_SUGGESTED_QUESTIONS,
@@ -180,10 +181,12 @@ export default function Chat() {
                     )}
                   >
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-beige-dark/60 bg-cream text-lg"
+                      className="h-10 w-10 shrink-0 overflow-hidden rounded-xl"
                       aria-hidden="true"
                     >
-                      {thread.viewerRole === "recipient" ? "🎅" : thread.groupAvatar}
+                      <GroupAvatar
+                        avatar={thread.viewerRole === "recipient" ? "santa" : thread.groupAvatar}
+                      />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">

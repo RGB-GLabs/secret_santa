@@ -24,6 +24,7 @@ import { Modal } from "@/components/ui/Modal";
 import { StatCard } from "@/components/ui/StatCard";
 import { Toggle } from "@/components/ui/Toggle";
 import { GroupTabs } from "@/components/groups/GroupTabs";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { GroupStatusBadge } from "@/components/groups/GroupStatusBadge";
 import {
   DEFAULT_MATCHING_POLICY,
@@ -65,7 +66,7 @@ export default function Draw() {
   } | null>(null);
 
   useEffect(() => {
-    if (!group) {
+    if (!group || !isAdmin) {
       setReadiness(null);
       setExistingDraw(null);
       return;
@@ -109,7 +110,27 @@ export default function Draw() {
       />
     );
   }
-  if (!group || !readiness) return null;
+  if (!group) return null;
+
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto w-full max-w-6xl space-y-7">
+        <Link
+          to={`/groups/${group.id}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-charcoal-soft transition-colors hover:text-wine"
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to group
+        </Link>
+        <EmptyState
+          icon={<Shuffle size={24} />}
+          title="Administrator only"
+          description="The Secret Santa draw is managed by the group administrator."
+        />
+      </div>
+    );
+  }
+  if (!readiness) return null;
 
   const handleConfirmDraw = async () => {
     setProcessing(true);
@@ -530,7 +551,9 @@ export default function Draw() {
                           to={`/groups/${entry.groupId}`}
                           className="inline-flex items-center gap-2 hover:text-wine"
                         >
-                          <span aria-hidden="true">{entry.groupAvatar}</span>
+                          <span className="h-6 w-6 shrink-0 overflow-hidden rounded-lg" aria-hidden="true">
+                            <GroupAvatar avatar={entry.groupAvatar} />
+                          </span>
                           {entry.groupName}
                         </Link>
                       </td>

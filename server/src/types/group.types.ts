@@ -19,6 +19,7 @@ export interface GroupResponse {
   drawDate: string | null;
   revealDate: string | null;
   createdById: string;
+  createdByName: string;
   createdAt: string;
   updatedAt: string;
   memberCount?: number;

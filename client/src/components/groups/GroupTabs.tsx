@@ -19,9 +19,13 @@ const TABS = [
   { segment: "settings", label: "Settings", icon: Settings },
 ];
 
+const ADMIN_ONLY_SEGMENTS = new Set(["invitations", "draw", "settings"]);
+
 export function GroupTabs({ isAdmin }: { isAdmin: boolean }) {
   const { groupId } = useParams<{ groupId: string }>();
-  const visible = isAdmin ? TABS : TABS.filter((t) => t.segment !== "settings");
+  const visible = isAdmin
+    ? TABS
+    : TABS.filter((t) => !ADMIN_ONLY_SEGMENTS.has(t.segment));
 
   return (
     <nav

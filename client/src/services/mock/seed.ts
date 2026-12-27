@@ -26,7 +26,7 @@ export const SEED_GROUPS: Group[] = [
     name: "Family Gift Exchange 2026",
     description:
       "The whole family, one cozy draw. Keep it heartfelt — homemade gifts count double.",
-    avatar: "🎄",
+    avatar: "tree",
     budgetMin: 500,
     budgetMax: 1500,
     currency: "ETB",
@@ -45,7 +45,7 @@ export const SEED_GROUPS: Group[] = [
     name: "Office Secret Santa 2026",
     description:
       "Team celebration for the 4th floor. Small gifts, big laughs.",
-    avatar: "⭐",
+    avatar: "star",
     budgetMin: 300,
     budgetMax: 800,
     currency: "ETB",
@@ -63,7 +63,7 @@ export const SEED_GROUPS: Group[] = [
     id: "grp-friends-003",
     name: "Friendmas 2025",
     description: "Last year's exchange among friends — completed with zero spoilers.",
-    avatar: "🥂",
+    avatar: "cheers",
     budgetMin: 400,
     budgetMax: 1000,
     currency: "ETB",
@@ -82,7 +82,7 @@ export const SEED_GROUPS: Group[] = [
     name: "Winter Warmth 2026",
     description:
       "Draw completed! Reveal your match, check their wishlist, and chat anonymously.",
-    avatar: "🎁",
+    avatar: "gift",
     budgetMin: 600,
     budgetMax: 1200,
     currency: "ETB",

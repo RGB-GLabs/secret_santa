@@ -13,7 +13,11 @@ import {
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card, CardBody } from "@/components/ui/Card";
-import { GROUP_AVATARS } from "@/types/group";
+import {
+  GROUP_AVATARS,
+  GroupAvatar,
+  type GroupAvatarId,
+} from "@/components/groups/GroupAvatar";
 import type { GroupVisibility } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { useAuthStore } from "@/stores/authStore";
@@ -24,7 +28,7 @@ import { cn } from "@/lib/utils";
 interface WizardForm {
   name: string;
   description: string;
-  avatar: string;
+  avatar: GroupAvatarId;
   budgetMin: string;
   budgetMax: string;
   registrationDeadline: string; // yyyy-mm-ddThh:mm
@@ -36,7 +40,7 @@ interface WizardForm {
 const INITIAL: WizardForm = {
   name: "",
   description: "",
-  avatar: GROUP_AVATARS[0],
+  avatar: GROUP_AVATARS[0].id,
   budgetMin: "300",
   budgetMax: "1000",
   registrationDeadline: "",
@@ -363,22 +367,22 @@ function StepBasics({
           role="radiogroup"
           aria-label="Group avatar"
         >
-          {GROUP_AVATARS.map((emoji) => (
+          {GROUP_AVATARS.map(({ id, label }) => (
             <button
-              key={emoji}
+              key={id}
               type="button"
               role="radio"
-              aria-checked={form.avatar === emoji}
-              aria-label={`Avatar ${emoji}`}
-              onClick={() => set("avatar", emoji)}
+              aria-checked={form.avatar === id}
+              aria-label={label}
+              onClick={() => set("avatar", id)}
               className={cn(
-                "flex h-11 items-center justify-center rounded-xl border text-xl transition-all",
-                form.avatar === emoji
-                  ? "border-wine bg-wine/10 scale-105"
+                "flex h-11 items-center justify-center overflow-hidden rounded-xl border p-0.5 transition-all",
+                form.avatar === id
+                  ? "scale-105 border-wine bg-wine/10"
                   : "border-beige-dark bg-cream hover:border-charcoal-faint/60"
               )}
             >
-              {emoji}
+              <GroupAvatar avatar={id} />
             </button>
           ))}
         </div>
@@ -540,10 +544,10 @@ function StepReview({ form }: { form: WizardForm }) {
       <ReviewSection title="Basics" icon={Gift}>
         <div className="flex items-center gap-3">
           <span
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-beige-dark/60 bg-cream text-xl"
+            className="h-10 w-10 shrink-0 overflow-hidden rounded-xl"
             aria-hidden="true"
           >
-            {form.avatar}
+            <GroupAvatar avatar={form.avatar} />
           </span>
           <div>
             <p className="text-sm font-semibold text-charcoal">{form.name || "—"}</p>

@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardBody } from "@/components/ui/Card";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { GROUP_AVATARS } from "@/types/group";
+import {
+  GROUP_AVATARS,
+  GroupAvatar,
+  normalizeGroupAvatar,
+  type GroupAvatarId,
+} from "@/components/groups/GroupAvatar";
 import type { GroupStatus } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
@@ -31,7 +36,7 @@ export default function GroupSettings() {
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [avatar, setAvatar] = useState(GROUP_AVATARS[0]);
+  const [avatar, setAvatar] = useState<GroupAvatarId>(GROUP_AVATARS[0].id);
   const [budgetMin, setBudgetMin] = useState("");
   const [budgetMax, setBudgetMax] = useState("");
   const [registrationDeadline, setRegistrationDeadline] = useState("");
@@ -47,7 +52,7 @@ export default function GroupSettings() {
     if (!group) return;
     setName(group.name);
     setDescription(group.description);
-    setAvatar(group.avatar);
+    setAvatar(normalizeGroupAvatar(group.avatar));
     setBudgetMin(String(group.budgetMin));
     setBudgetMax(String(group.budgetMax));
     setRegistrationDeadline(toDateTimeLocalInputValue(group.registrationDeadline));
@@ -212,22 +217,22 @@ export default function GroupSettings() {
               role="radiogroup"
               aria-label="Group avatar"
             >
-              {GROUP_AVATARS.map((emoji) => (
+              {GROUP_AVATARS.map(({ id, label }) => (
                 <button
-                  key={emoji}
+                  key={id}
                   type="button"
                   role="radio"
-                  aria-checked={avatar === emoji}
-                  aria-label={`Avatar ${emoji}`}
-                  onClick={() => setAvatar(emoji)}
+                  aria-checked={avatar === id}
+                  aria-label={label}
+                  onClick={() => setAvatar(id)}
                   className={cn(
-                    "flex h-11 items-center justify-center rounded-xl border text-xl transition-all",
-                    avatar === emoji
-                      ? "border-wine bg-wine/10 scale-105"
+                    "flex h-11 items-center justify-center overflow-hidden rounded-xl border p-0.5 transition-all",
+                    avatar === id
+                      ? "scale-105 border-wine bg-wine/10"
                       : "border-beige-dark bg-cream hover:border-charcoal-faint/60"
                   )}
                 >
-                  {emoji}
+                  <GroupAvatar avatar={id} />
                 </button>
               ))}
             </div>

@@ -89,7 +89,7 @@ function mapBackendConversation(
     threadId: conv.id,
     groupId: conv.groupId,
     groupName: conv.groupName,
-    groupAvatar: "🎁",
+    groupAvatar: "gift",
     viewerRole,
     peerLabel,
     subtitle:

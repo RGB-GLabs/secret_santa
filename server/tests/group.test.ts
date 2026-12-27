@@ -83,6 +83,7 @@ describe("POST /api/v1/groups", () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.name).toBe("Test Group");
+    expect(res.body.data.createdByName).toBe(`${user.firstName} ${user.lastName}`);
     expect(res.body.data.myRole).toBe("ADMIN");
     expect(res.body.data.memberCount).toBe(1);
     expect(res.body.data.participantCount).toBe(0);

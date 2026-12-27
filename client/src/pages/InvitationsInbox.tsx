@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { InvitationStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { useAuthStore } from "@/stores/authStore";
@@ -105,8 +106,11 @@ export default function InvitationsInbox() {
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="text-xl" aria-hidden="true">
-                      {group?.avatar ?? "🎁"}
+                    <span
+                      className="h-8 w-8 shrink-0 overflow-hidden rounded-xl"
+                      aria-hidden="true"
+                    >
+                      <GroupAvatar avatar={group?.avatar} />
                     </span>
                     <h2 className="font-display text-lg font-semibold text-charcoal">
                       {group?.name ?? "Secret Santa Group"}

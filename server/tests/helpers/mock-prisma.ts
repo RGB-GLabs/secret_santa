@@ -847,12 +847,22 @@ export function createInMemoryPrismaStore() {
         include?: {
           memberships?: { select?: Record<string, boolean> } | boolean;
           participants?: boolean;
+          createdBy?: { select?: Record<string, boolean> };
           _count?: { select?: { participants?: boolean; memberships?: boolean } };
         };
       }) => {
         const found = groups.get(where.id);
         if (!found) return null;
         const result: Record<string, unknown> = { ...found };
+        if (include?.createdBy) {
+          const creator = users.get(found.createdById);
+          result.createdBy = creator
+            ? pickFields(
+              creator as unknown as Record<string, unknown>,
+              include.createdBy.select,
+            )
+            : null;
+        }
         const memberRows = Array.from(groupMemberships.values()).filter(
           (m) => m.groupId === found.id,
         );
@@ -927,6 +937,7 @@ export function createInMemoryPrismaStore() {
         data: Partial<MockGroupRow>;
         include?: {
           memberships?: boolean;
+          createdBy?: { select?: Record<string, boolean> };
           _count?: { select?: { participants?: boolean; memberships?: boolean } };
         };
       }) => {
@@ -940,6 +951,15 @@ export function createInMemoryPrismaStore() {
         const updated: MockGroupRow = { ...existing, ...data, updatedAt: new Date() };
         groups.set(updated.id, updated);
         const result: Record<string, unknown> = { ...updated };
+        if (include?.createdBy) {
+          const creator = users.get(updated.createdById);
+          result.createdBy = creator
+            ? pickFields(
+              creator as unknown as Record<string, unknown>,
+              include.createdBy.select,
+            )
+            : null;
+        }
         if (include?.memberships) {
           result.memberships = Array.from(groupMemberships.values())
             .filter((m) => m.groupId === updated.id)
@@ -1481,11 +1501,25 @@ export function createInMemoryPrismaStore() {
             const participantCount = Array.from(participants.values()).filter(
               (p) => p.groupId === m.groupId,
             ).length;
+            const groupInclude = include.group.include as
+              | {
+                createdBy?: { select?: Record<string, boolean> };
+              }
+              | undefined;
+            const creator = grp ? users.get(grp.createdById) : undefined;
             return {
               ...m,
               group: grp
                 ? {
                   ...grp,
+                  ...(groupInclude?.createdBy && creator
+                    ? {
+                      createdBy: pickFields(
+                        creator as unknown as Record<string, unknown>,
+                        groupInclude.createdBy.select,
+                      ),
+                    }
+                    : {}),
                   memberships: membersList,
                   _count: { participants: participantCount, memberships: membersList.length },
                 }
