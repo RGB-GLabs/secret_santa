@@ -82,6 +82,7 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
       description: null,
       status: "DRAWN",
       visibility: "PRIVATE",
+      avatar: "tree",
       budget: 500,
       currency: "ETB",
       registrationDeadline: null,
@@ -136,6 +137,7 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
       .set("Authorization", `Bearer ${giverToken}`);
     expect(giverConvs.status).toBe(200);
     expect(giverConvs.body.data.conversations).toHaveLength(1);
+    expect(giverConvs.body.data.conversations[0].groupAvatar).toBe("tree");
     const convId = giverConvs.body.data.conversations[0].id as string;
 
     // Unauthorized user blocked from reading or sending
@@ -177,6 +179,7 @@ describe("Anonymous Chat API & Socket.IO (Keri — Phase 5)", () => {
     expect(recvHistory.body.data.conversation.peerLabel).toBe(
       ANONYMOUS_SANTA_LABEL,
     );
+    expect(recvHistory.body.data.conversation.groupAvatar).toBe("tree");
     expect(recvHistory.body.data.messages[0].senderLabel).toBe(
       ANONYMOUS_SANTA_LABEL,
     );

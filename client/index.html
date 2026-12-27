@@ -17,8 +17,307 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      #app-splash,
+      .app-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        overflow: hidden;
+        color: #252923;
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        background:
+          radial-gradient(circle at 17% 16%, rgba(146, 47, 62, 0.09), transparent 30%),
+          radial-gradient(circle at 84% 22%, rgba(49, 92, 73, 0.11), transparent 28%),
+          radial-gradient(circle at 50% 112%, rgba(210, 176, 120, 0.16), transparent 44%),
+          #f6f2ea;
+        transition: opacity 0.35s ease, visibility 0.35s ease;
+      }
+
+      #app-splash.app-splash--hidden,
+      .app-splash--hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .app-splash__flakes {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      .app-splash__flakes span {
+        position: absolute;
+        top: -8%;
+        width: 7px;
+        height: 7px;
+        border-radius: 9999px;
+        background: #ffffff;
+        box-shadow: 0 0 0 1px rgba(146, 47, 62, 0.04);
+        opacity: 0;
+        animation: app-splash-fall 8.5s linear infinite;
+      }
+
+      .app-splash__flakes span:nth-child(1) { left: 7%; animation-delay: -1.2s; animation-duration: 8s; }
+      .app-splash__flakes span:nth-child(2) { left: 18%; width: 5px; height: 5px; animation-delay: -5.8s; animation-duration: 10s; }
+      .app-splash__flakes span:nth-child(3) { left: 31%; animation-delay: -3.4s; animation-duration: 9s; }
+      .app-splash__flakes span:nth-child(4) { left: 44%; width: 4px; height: 4px; animation-delay: -7.1s; animation-duration: 11s; }
+      .app-splash__flakes span:nth-child(5) { left: 58%; animation-delay: -2.2s; animation-duration: 8.5s; }
+      .app-splash__flakes span:nth-child(6) { left: 71%; width: 5px; height: 5px; animation-delay: -6.3s; animation-duration: 9.5s; }
+      .app-splash__flakes span:nth-child(7) { left: 84%; animation-delay: -4.5s; animation-duration: 10.5s; }
+      .app-splash__flakes span:nth-child(8) { left: 94%; width: 4px; height: 4px; animation-delay: -0.6s; animation-duration: 8.8s; }
+      .app-splash__flakes span:nth-child(9) { left: 25%; width: 6px; height: 6px; animation-delay: -8s; animation-duration: 12s; }
+      .app-splash__flakes span:nth-child(10) { left: 66%; width: 6px; height: 6px; animation-delay: -9.5s; animation-duration: 12.5s; }
+
+      @keyframes app-splash-fall {
+        0% {
+          transform: translate3d(0, -8vh, 0) rotate(0deg);
+          opacity: 0;
+        }
+        12% {
+          opacity: 0.9;
+        }
+        100% {
+          transform: translate3d(26px, 112vh, 0) rotate(240deg);
+          opacity: 0;
+        }
+      }
+
+      .app-splash__card {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        width: 100%;
+        max-width: 370px;
+        flex-direction: column;
+        align-items: center;
+        padding: 30px 30px 28px;
+        text-align: center;
+        border: 1px solid rgba(216, 196, 169, 0.78);
+        border-radius: 28px;
+        background: rgba(255, 255, 255, 0.7);
+        box-shadow: 0 18px 55px rgba(37, 41, 35, 0.09);
+        backdrop-filter: blur(8px);
+        animation: app-splash-rise 0.55s ease both;
+      }
+
+      @keyframes app-splash-rise {
+        from {
+          opacity: 0;
+          transform: translateY(10px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .app-splash__scene {
+        width: 178px;
+        max-width: 100%;
+        height: auto;
+        margin-bottom: 2px;
+      }
+
+      .app-splash__tree {
+        transform-box: fill-box;
+        transform-origin: center bottom;
+        animation: app-splash-sway 3.8s ease-in-out infinite;
+      }
+
+      @keyframes app-splash-sway {
+        0%,
+        100% {
+          transform: rotate(-1.5deg);
+        }
+        50% {
+          transform: rotate(1.5deg);
+        }
+      }
+
+      .app-splash__gift {
+        transform-box: fill-box;
+        transform-origin: center bottom;
+        animation: app-splash-bob 2.9s ease-in-out infinite;
+      }
+
+      @keyframes app-splash-bob {
+        0%,
+        100% {
+          transform: translateY(0) rotate(0deg);
+        }
+        50% {
+          transform: translateY(-3px) rotate(1.5deg);
+        }
+      }
+
+      .app-splash__star {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: app-splash-twinkle 1.9s ease-in-out infinite;
+      }
+
+      @keyframes app-splash-twinkle {
+        0%,
+        100% {
+          opacity: 0.75;
+          transform: scale(0.94) rotate(-6deg);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.08) rotate(6deg);
+        }
+      }
+
+      .app-splash__brand {
+        margin: 2px 0 0;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #922f3e;
+      }
+
+      .app-splash__title {
+        margin: 9px 0 0;
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 23px;
+        font-weight: 600;
+        line-height: 1.2;
+        color: #252923;
+      }
+
+      .app-splash__text {
+        margin: 8px 0 0;
+        max-width: 260px;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: #565b52;
+      }
+
+      .app-splash__dots {
+        display: flex;
+        gap: 6px;
+        margin-top: 16px;
+      }
+
+      .app-splash__dots span {
+        width: 7px;
+        height: 7px;
+        border-radius: 9999px;
+        background: #922f3e;
+        opacity: 0.25;
+        animation: app-splash-dot 1.2s ease-in-out infinite;
+      }
+
+      .app-splash__dots span:nth-child(2) {
+        animation-delay: 0.16s;
+      }
+
+      .app-splash__dots span:nth-child(3) {
+        animation-delay: 0.32s;
+      }
+
+      @keyframes app-splash-dot {
+        0%,
+        80%,
+        100% {
+          transform: translateY(0) scale(0.85);
+          opacity: 0.25;
+        }
+        40% {
+          transform: translateY(-4px) scale(1);
+          opacity: 0.9;
+        }
+      }
+
+      @media (max-width: 420px) {
+        .app-splash__card {
+          padding: 24px 20px 22px;
+          border-radius: 24px;
+        }
+
+        .app-splash__title {
+          font-size: 21px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-splash__flakes span,
+        .app-splash__tree,
+        .app-splash__gift,
+        .app-splash__star,
+        .app-splash__dots span,
+        .app-splash__card {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="app-splash" role="status" aria-label="Loading Secret Santa">
+      <div class="app-splash__flakes" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="app-splash__card">
+        <div class="app-splash__scene" aria-hidden="true">
+          <svg viewBox="0 0 200 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="100" cy="145" rx="64" ry="8" fill="#E7D8C6" opacity="0.55" />
+            <circle cx="100" cy="82" r="62" fill="#FFFFFF" opacity="0.72" />
+            <g class="app-splash__tree">
+              <rect x="76" y="116" width="10" height="17" rx="3.5" fill="#A98B6B" />
+              <path d="M81 34 L102 65 H60 Z" fill="#8FA997" />
+              <path d="M81 49 L111 88 H51 Z" fill="#789582" />
+              <path d="M81 68 L123 114 H39 Z" fill="#5F806B" />
+              <circle cx="67" cy="82" r="3.2" fill="#E4CCA0" />
+              <circle cx="98" cy="94" r="3.2" fill="#C98D8D" />
+              <circle cx="70" cy="103" r="3" fill="#F1E4C7" />
+              <circle cx="96" cy="73" r="2.8" fill="#F1E4C7" />
+              <circle cx="104" cy="108" r="2.8" fill="#E4CCA0" />
+            </g>
+            <g class="app-splash__star">
+              <path d="M81 17 L84.2 23.5 L91.4 24.4 L86.2 29.3 L87.5 36.4 L81 33 L74.5 36.4 L75.8 29.3 L70.6 24.4 L77.8 23.5 Z" fill="#D2B078" />
+            </g>
+            <g class="app-splash__gift">
+              <rect x="116" y="94" width="45" height="32" rx="6" fill="#B56B74" />
+              <rect x="111" y="84" width="55" height="13" rx="6.5" fill="#9E4A57" />
+              <rect x="135" y="84" width="7" height="42" fill="#F6EDE0" />
+              <path d="M138.5 84 C132 72 121 75 125 81 C127.5 84 133 84 138.5 84 Z" fill="#F6EDE0" />
+              <path d="M138.5 84 C145 72 156 75 152 81 C149.5 84 144 84 138.5 84 Z" fill="#F6EDE0" />
+              <circle cx="138.5" cy="84" r="4" fill="#D8B78A" />
+              <circle cx="126" cy="108" r="2" fill="#DFA4AB" />
+              <circle cx="153" cy="113" r="2" fill="#DFA4AB" />
+            </g>
+            <g fill="#FFFFFF">
+              <circle cx="36" cy="42" r="2.4" opacity="0.9" />
+              <circle cx="162" cy="47" r="2" opacity="0.85" />
+              <circle cx="47" cy="128" r="2" opacity="0.9" />
+              <circle cx="168" cy="130" r="2.4" opacity="0.85" />
+              <circle cx="109" cy="25" r="1.8" opacity="0.9" />
+            </g>
+            <g stroke="#D2B078" stroke-width="1.8" stroke-linecap="round" opacity="0.75">
+              <path d="M34 74 V82 M30 78 H38" />
+              <path d="M166 67 V75 M162 71 H170" />
+              <path d="M152 27 V33 M149 30 H155" />
+            </g>
+          </svg>
+        </div>
+        <p class="app-splash__brand">Secret Santa</p>
+        <p class="app-splash__title">Wrapping up something magical</p>
+        <p class="app-splash__text">
+          Just a moment while we untangle the fairy lights…
+        </p>
+        <div class="app-splash__dots" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

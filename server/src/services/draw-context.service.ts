@@ -120,7 +120,7 @@ class PrismaDrawContextProvider implements DrawContextProvider {
     return {
       id: group.id,
       name: group.name,
-      avatar: "🎁",
+      avatar: group.avatar ?? "gift",
       ownerId: group.createdById,
       adminUserIds: Array.from(adminSet),
       memberUserIds,
@@ -149,7 +149,7 @@ class PrismaDrawContextProvider implements DrawContextProvider {
     return groups.map((group) => ({
       id: group.id,
       name: group.name,
-      avatar: "🎁",
+      avatar: group.avatar ?? "gift",
       status: mapGroupStatus(group.status),
       exchangeDate: group.revealDate ?? group.drawDate ?? group.createdAt,
     }));

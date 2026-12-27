@@ -654,6 +654,7 @@ describe("Phase 4 — Draw Management, Assignment Storage & Privacy", () => {
         description: null,
         status: "LOCKED",
         visibility: "PRIVATE",
+        avatar: "tree",
         budget: 1000,
         currency: "ETB",
         registrationDeadline: null,

@@ -114,6 +114,7 @@ export interface MockGroupRow {
   description: string | null;
   status: GroupStatus;
   visibility: GroupVisibility;
+  avatar: string;
   budget: number | null;
   currency: string;
   registrationDeadline: Date | null;
@@ -271,7 +272,7 @@ export function createInMemoryPrismaStore() {
       const grp = groups.get(row.groupId);
       out.group = grp
         ? pickFields(grp as unknown as Record<string, unknown>, include.group.select)
-        : { name: "Secret Santa Group" };
+        : { name: "Secret Santa Group", avatar: "gift" };
     }
     if (include?.assignment) {
       const asg = assignments.get(row.assignmentId);
@@ -989,6 +990,7 @@ export function createInMemoryPrismaStore() {
           description: data.description ?? null,
           status: data.status ?? "DRAFT",
           visibility: data.visibility ?? "PRIVATE",
+          avatar: data.avatar ?? "gift",
           budget: data.budget ?? null,
           currency: data.currency ?? "ETB",
           registrationDeadline: data.registrationDeadline ?? null,

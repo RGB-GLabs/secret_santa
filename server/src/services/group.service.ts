@@ -23,6 +23,7 @@ function formatGroup(
     description: group.description,
     status: group.status,
     visibility: group.visibility,
+    avatar: group.avatar ?? "gift",
     budget: group.budget?.toString() ?? null,
     currency: group.currency,
     registrationDeadline: group.registrationDeadline?.toISOString() ?? null,
@@ -78,6 +79,7 @@ export const groupService = {
           name: body.name,
           description: body.description,
           visibility: body.visibility ?? GroupVisibility.PRIVATE,
+          avatar: body.avatar ?? "gift",
           budget: body.budget,
           currency: body.currency ?? "ETB",
           registrationDeadline: body.registrationDeadline
@@ -164,6 +166,7 @@ export const groupService = {
         ...(body.description !== undefined && { description: body.description }),
         ...(body.status !== undefined && { status: body.status }),
         ...(body.visibility !== undefined && { visibility: body.visibility }),
+        ...(body.avatar !== undefined && { avatar: body.avatar }),
         ...(body.budget !== undefined && { budget: body.budget }),
         ...(body.currency !== undefined && { currency: body.currency }),
         ...(body.registrationDeadline !== undefined && {

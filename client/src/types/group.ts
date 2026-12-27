@@ -11,7 +11,7 @@ export interface Group {
   id: string;
   name: string;
   description: string;
-  /** Illustration id for the group avatar (frontend-only). */
+  /** Illustration id for the group avatar. */
   avatar: string;
   /** Display name of the group owner/admin when provided by the API. */
   adminName?: string | null;

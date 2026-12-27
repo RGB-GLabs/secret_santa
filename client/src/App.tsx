@@ -40,6 +40,30 @@ export default function App() {
     void initialize();
   }, [initialize]);
 
+  // The inline splash in index.html covers the blank page while the bundle
+  // loads. Fade it away once React has committed its first screen so the
+  // in-app loading spinner (or the page itself) takes over seamlessly.
+  useEffect(() => {
+    const splash = document.getElementById("app-splash");
+    if (!splash) return;
+
+    let fadeTimer: number | undefined;
+    let removeTimer: number | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      fadeTimer = window.setTimeout(() => {
+        splash.classList.add("app-splash--hidden");
+        splash.setAttribute("aria-hidden", "true");
+        removeTimer = window.setTimeout(() => splash.remove(), 380);
+      }, 130);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (fadeTimer) window.clearTimeout(fadeTimer);
+      if (removeTimer) window.clearTimeout(removeTimer);
+    };
+  }, []);
+
   return (
     <>
       <Routes>

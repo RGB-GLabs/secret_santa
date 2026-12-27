@@ -152,6 +152,7 @@ model Group {
   description          String?
   status               GroupStatus     @default(DRAFT)
   visibility           GroupVisibility @default(PRIVATE)
+  avatar               String          @default("gift")
   budget               Decimal?        @db.Decimal(10, 2)
   currency             String          @default("ETB")
   registrationDeadline DateTime?

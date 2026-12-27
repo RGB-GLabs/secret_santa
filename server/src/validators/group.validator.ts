@@ -7,6 +7,19 @@ const isoDateString = z.string().datetime({ message: "Must be a valid ISO 8601 d
 
 const optionalIsoDate = isoDateString.optional();
 
+const groupAvatarSchema = z.enum([
+  "tree",
+  "gift",
+  "santa",
+  "snowflake",
+  "star",
+  "reindeer",
+  "cheers",
+  "candle",
+  "scarf",
+  "cookie",
+]);
+
 // ── Group validators ──────────────────────────────────────────────────────────
 
 export const createGroupSchema = z
@@ -22,6 +35,7 @@ export const createGroupSchema = z
       .max(500, "Description must be at most 500 characters")
       .optional(),
     visibility: z.enum([GroupVisibility.PUBLIC, GroupVisibility.PRIVATE]).optional(),
+    avatar: groupAvatarSchema.optional(),
     budget: z.number().positive("Budget must be positive").optional(),
     currency: z
       .string()
@@ -69,6 +83,7 @@ export const updateGroupSchema = z
       ])
       .optional(),
     visibility: z.enum([GroupVisibility.PUBLIC, GroupVisibility.PRIVATE]).optional(),
+    avatar: groupAvatarSchema.optional(),
     budget: z.number().positive().optional(),
     currency: z.string().trim().length(3).toUpperCase().optional(),
     registrationDeadline: optionalIsoDate,

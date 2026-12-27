@@ -34,6 +34,7 @@ export interface BackendSafeConversationView {
   id: string;
   groupId: string;
   groupName: string;
+  groupAvatar: string;
   viewerRole: "GIVER" | "RECIPIENT";
   peerLabel: string;
   unreadCount: number;
@@ -89,7 +90,7 @@ function mapBackendConversation(
     threadId: conv.id,
     groupId: conv.groupId,
     groupName: conv.groupName,
-    groupAvatar: "gift",
+    groupAvatar: conv.groupAvatar || "gift",
     viewerRole,
     peerLabel,
     subtitle:

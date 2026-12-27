@@ -88,6 +88,26 @@ describe("POST /api/v1/groups", () => {
     expect(res.body.data.memberCount).toBe(1);
     expect(res.body.data.participantCount).toBe(0);
     expect(res.body.data.status).toBe("DRAFT");
+    expect(res.body.data.avatar).toBe("gift");
+  });
+
+  it("persists the chosen group avatar", async () => {
+    const user = createUser();
+    const token = tokenFor(user.id);
+
+    const res = await createGroupViaApi(token, { avatar: "reindeer" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.avatar).toBe("reindeer");
+  });
+
+  it("400 when avatar is not a supported illustration", async () => {
+    const user = createUser();
+    const token = tokenFor(user.id);
+
+    const res = await createGroupViaApi(token, { avatar: "not-a-real-avatar" });
+
+    expect(res.status).toBe(400);
   });
 
   it("400 when name is too short", async () => {
@@ -209,6 +229,27 @@ describe("PATCH /api/v1/groups/:groupId", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.name).toBe("Updated Name");
+  });
+
+  it("admin can update the group avatar", async () => {
+    const user = createUser();
+    const token = tokenFor(user.id);
+    const created = await createGroupViaApi(token);
+    const groupId = created.body.data.id as string;
+
+    const res = await request(app)
+      .patch(`/api/v1/groups/${groupId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ avatar: "snowflake" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.avatar).toBe("snowflake");
+
+    const fetched = await request(app)
+      .get(`/api/v1/groups/${groupId}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.data.avatar).toBe("snowflake");
   });
 
   it("403 non-admin cannot update", async () => {

@@ -29,6 +29,7 @@ interface BackendGroup {
   description: string | null;
   status: string;
   visibility: string;
+  avatar?: string | null;
   budget: string | null;
   currency: string;
   registrationDeadline: string | null;
@@ -63,7 +64,7 @@ function toClientGroup(bg: BackendGroup): Group {
     id: bg.id,
     name: bg.name,
     description: bg.description ?? "",
-    avatar: "gift",
+    avatar: bg.avatar || "gift",
     budgetMin: bg.budget ? Math.floor(Number(bg.budget) * 0.8) : 0,
     budgetMax: bg.budget ? Number(bg.budget) : 0,
     currency: "ETB",
@@ -139,6 +140,7 @@ export async function createGroup(input: CreateGroupInput): Promise<Group> {
     name: input.name,
     description: input.description || undefined,
     visibility: input.visibility === "public" ? "PUBLIC" : "PRIVATE",
+    avatar: input.avatar,
     budget: input.budgetMax || undefined,
     currency: "ETB",
     registrationDeadline: input.registrationDeadline,
@@ -168,6 +170,7 @@ export async function updateGroup(groupId: string, input: UpdateGroupInput): Pro
   if (input.visibility !== undefined) {
     body.visibility = input.visibility === "public" ? "PUBLIC" : "PRIVATE";
   }
+  if (input.avatar !== undefined) body.avatar = input.avatar;
   if (input.status !== undefined) {
     const statusMap: Record<Group["status"], string> = {
       draft: "DRAFT",
@@ -201,6 +204,7 @@ export async function updateGroupSettings(
   if (input.visibility !== undefined) {
     body.visibility = input.visibility === "public" ? "PUBLIC" : "PRIVATE";
   }
+  if (input.avatar !== undefined) body.avatar = input.avatar;
 
   const data = await apiClient.requestData<BackendGroup>(`/groups/${groupId}/settings`, {
     method: "PATCH",

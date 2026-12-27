@@ -13,6 +13,7 @@ export interface GroupResponse {
   description: string | null;
   status: GroupStatus;
   visibility: GroupVisibility;
+  avatar: string;
   budget: string | null;
   currency: string;
   registrationDeadline: string | null;
@@ -31,6 +32,7 @@ export interface CreateGroupBody {
   name: string;
   description?: string;
   visibility?: GroupVisibility;
+  avatar?: string;
   budget?: number;
   currency?: string;
   registrationDeadline?: string;
@@ -43,6 +45,7 @@ export interface UpdateGroupBody {
   description?: string;
   status?: GroupStatus;
   visibility?: GroupVisibility;
+  avatar?: string;
   budget?: number;
   currency?: string;
   registrationDeadline?: string;

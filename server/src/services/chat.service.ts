@@ -12,6 +12,7 @@ export interface ConversationRecord {
   id: string;
   groupId: string;
   groupName: string;
+  groupAvatar: string;
   assignmentId: string;
   giverUserId: string;
   recipientUserId: string;
@@ -53,6 +54,7 @@ export interface SafeConversationView {
   id: string;
   groupId: string;
   groupName: string;
+  groupAvatar: string;
   viewerRole: ChatSenderRole;
   peerLabel: string;
   unreadCount: number;
@@ -288,6 +290,7 @@ export class ChatService {
           id: conv.id,
           groupId: conv.groupId,
           groupName: conv.groupName,
+          groupAvatar: conv.groupAvatar,
           viewerRole,
           peerLabel:
             viewerRole === "RECIPIENT"
@@ -317,6 +320,7 @@ export class ChatService {
       id: string;
       groupId: string;
       groupName: string;
+      groupAvatar: string;
       viewerRole: ChatSenderRole;
       peerLabel: string;
     };
@@ -333,6 +337,7 @@ export class ChatService {
         id: conversation.id,
         groupId: conversation.groupId,
         groupName: conversation.groupName,
+        groupAvatar: conversation.groupAvatar,
         viewerRole,
         peerLabel:
           viewerRole === "RECIPIENT"
@@ -436,7 +441,7 @@ interface PrismaConversationRow {
   recipientUserId: string;
   createdAt: Date;
   updatedAt: Date;
-  group: { name: string };
+  group: { name: string; avatar: string };
   assignment: { recipientName: string };
   giver?: { email: string } | null;
   recipient?: { email: string } | null;
@@ -447,6 +452,7 @@ function toConversationRecord(row: PrismaConversationRow): ConversationRecord {
     id: row.id,
     groupId: row.groupId,
     groupName: row.group.name,
+    groupAvatar: row.group.avatar ?? "gift",
     assignmentId: row.assignmentId,
     giverUserId: row.giverUserId,
     recipientUserId: row.recipientUserId,
@@ -471,7 +477,7 @@ function toMessageRecord(row: PrismaMessage): MessageRecord {
 }
 
 const conversationInclude = {
-  group: { select: { name: true } },
+  group: { select: { name: true, avatar: true } },
   assignment: { select: { recipientName: true } },
   giver: { select: { email: true } },
   recipient: { select: { email: true } },

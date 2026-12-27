@@ -193,7 +193,12 @@ export default function Chat() {
                       aria-hidden="true"
                     >
                       <GroupAvatar
-                        avatar={thread.viewerRole === "recipient" ? "santa" : thread.groupAvatar}
+                        avatar={
+                          thread.viewerRole === "recipient"
+                            ? "santa"
+                            : groups.find((g) => g.id === thread.groupId)?.avatar ??
+                              thread.groupAvatar
+                        }
                       />
                     </span>
                     <div className="min-w-0 flex-1">
