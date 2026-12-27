@@ -36,6 +36,7 @@ const GENDER_OPTIONS: { value: Gender; label: string }[] = [
 export default function Profile() {
   const user = useAuthStore((s) => s.user);
   const updateProfile = useAuthStore((s) => s.updateProfile);
+  const uploadAvatar = useAuthStore((s) => s.uploadAvatar);
   const changePassword = useAuthStore((s) => s.changePassword);
   const logout = useAuthStore((s) => s.logout);
   const logoutAll = useAuthStore((s) => s.logoutAll);
@@ -50,6 +51,7 @@ export default function Profile() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
     user?.avatarUrl ?? null
   );
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
   const [profileErrors, setProfileErrors] = useState<{
     fullName?: string;
     email?: string;
@@ -66,20 +68,26 @@ export default function Profile() {
 
   const handleAvatarUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Invalid file", "Please choose an image file (PNG, JPG, WebP).");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type.toLowerCase())) {
+      toast.error("Invalid file", "Please choose a PNG, JPG, or WebP image.");
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
       toast.error("Image too large", "Please choose an image under 2 MB.");
       return;
     }
+    setPendingAvatarFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setAvatarUrl(reader.result);
       }
+    };
+    reader.onerror = () => {
+      setPendingAvatarFile(null);
+      toast.error("Could not read image", "Please choose another image file.");
     };
     reader.readAsDataURL(file);
   };
@@ -98,19 +106,28 @@ export default function Profile() {
 
     setSavingProfile(true);
     try {
+      let nextAvatarUrl = avatarUrl;
+
+      if (pendingAvatarFile) {
+        const uploadedUser = await uploadAvatar(pendingAvatarFile);
+        nextAvatarUrl = uploadedUser.avatarUrl ?? null;
+        setPendingAvatarFile(null);
+        setAvatarUrl(nextAvatarUrl);
+      }
+
       if (USE_MOCK_SERVICES) {
         await updateProfile({
           fullName,
           email,
           phone: phone.trim() || null,
           gender,
-          avatarUrl,
+          avatarUrl: nextAvatarUrl,
         });
       } else {
         await updateProfile({
           fullName,
           ...(gender === "female" || gender === "male" ? { gender } : {}),
-          avatarUrl,
+          avatarUrl: nextAvatarUrl,
         });
       }
       toast.success("Profile updated", "Your personal details have been saved.");
@@ -262,7 +279,7 @@ export default function Profile() {
                   <input
                     ref={fileRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     className="sr-only"
                     onChange={handleAvatarUpload}
                   />
@@ -281,14 +298,20 @@ export default function Profile() {
                       variant="ghost"
                       size="sm"
                       icon={<Trash2 size={15} />}
-                      onClick={() => setAvatarUrl(null)}
+                      onClick={() => {
+                        setAvatarUrl(null);
+                        setPendingAvatarFile(null);
+                        if (fileRef.current) fileRef.current.value = "";
+                      }}
                     >
                       Remove
                     </Button>
                   )}
                 </div>
                 <p className="text-xs text-charcoal-faint">
-                  PNG, JPG, or WebP up to 2 MB. Stored locally in mock mode.
+                  {USE_MOCK_SERVICES
+                    ? "PNG, JPG, or WebP up to 2 MB. Stored locally in mock mode."
+                    : "PNG, JPG, or WebP up to 2 MB. Uploaded securely to Cloudinary when you save."}
                 </p>
               </div>
             </div>

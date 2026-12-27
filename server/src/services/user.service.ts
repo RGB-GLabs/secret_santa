@@ -4,6 +4,7 @@ import { AppError } from "../utils/app-error.js";
 import { hashPassword, verifyPassword } from "../utils/crypto.js";
 import type { ChangePasswordInput, UpdateProfileInput } from "../validators/user.validator.js";
 import { toPublicUser } from "./auth.service.js";
+import { uploadAvatarImage } from "./cloudinary.service.js";
 
 const publicUserSelect = {
   id: true,
@@ -57,6 +58,21 @@ export async function updateCurrentUserProfile(
   const updatedUser = await prisma.user.update({
     where: { id: userId },
     data,
+    select: publicUserSelect,
+  });
+
+  return toPublicUser(updatedUser);
+}
+
+export async function updateCurrentUserAvatar(
+  userId: string,
+  fileBuffer: Buffer,
+): Promise<PublicUser> {
+  const { url } = await uploadAvatarImage(fileBuffer, userId);
+
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: { profilePicture: url },
     select: publicUserSelect,
   });
 

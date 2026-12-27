@@ -28,6 +28,20 @@ export async function updateMe(req: Request, res: Response): Promise<void> {
   sendSuccess(res, 200, "User profile updated successfully", { user });
 }
 
+export async function uploadAvatar(req: Request, res: Response): Promise<void> {
+  if (!req.user) {
+    throw new AppError("Authentication required", 401);
+  }
+
+  if (!req.file) {
+    throw new AppError("Choose an image file to upload as your profile picture.", 400);
+  }
+
+  const user = await userService.updateCurrentUserAvatar(req.user.id, req.file.buffer);
+
+  sendSuccess(res, 200, "Profile picture uploaded successfully", { user });
+}
+
 export async function changeMyPassword(req: Request, res: Response): Promise<void> {
   if (!req.user) {
     throw new AppError("Authentication required", 401);

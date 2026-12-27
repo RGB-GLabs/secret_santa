@@ -78,6 +78,34 @@ export const openApiSpec = {
         },
       },
     },
+    "/users/me/avatar": {
+      post: {
+        tags: ["Auth"],
+        summary: "Upload a profile picture to Cloudinary (multipart field: avatar)",
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["avatar"],
+                properties: {
+                  avatar: {
+                    type: "string",
+                    format: "binary",
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Profile picture uploaded and saved" },
+          "400": { description: "Missing, invalid, or oversized image file" },
+          "503": { description: "Cloudinary is not configured on the server" },
+        },
+      },
+    },
     "/groups": {
       get: {
         tags: ["Groups"],

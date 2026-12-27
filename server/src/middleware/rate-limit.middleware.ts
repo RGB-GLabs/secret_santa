@@ -56,6 +56,12 @@ export const passwordResetLimiter = createAuthRateLimiter({
   message: "Too many password reset requests, please try again later",
 });
 
+export const avatarUploadLimiter = createAuthRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  message: "Too many profile picture uploads, please try again later",
+});
+
 // --- Phase 3: Public invitation endpoints (Meazi) ---
 
 export const invitationRateLimit = createAuthRateLimiter({

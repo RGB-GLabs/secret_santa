@@ -33,6 +33,7 @@ interface AuthState {
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   updateProfile: (input: UpdateProfileInput) => Promise<User>;
+  uploadAvatar: (file: File) => Promise<User>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
@@ -163,6 +164,16 @@ export const useAuthStore = create<AuthState>((set, get) => {
         throw new Error("You need to be signed in.");
       }
       const user = await authService.updateProfile(current.id, input);
+      set({ user });
+      return user;
+    },
+
+    uploadAvatar: async (file) => {
+      const current = get().user;
+      if (!current) {
+        throw new Error("You need to be signed in.");
+      }
+      const user = await authService.uploadAvatar(file);
       set({ user });
       return user;
     },

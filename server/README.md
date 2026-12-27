@@ -89,6 +89,7 @@ Run inside `server/`:
 
 - `GET /api/v1/users/me` — Retrieve authenticated user profile (`id`, `email`, `firstName`, `lastName`, `profilePicture`, `role`, `isEmailVerified`, `createdAt`).
 - `PATCH /api/v1/users/me` — Update `firstName`, `lastName`, and/or `profilePicture` (rejects protected/unexpected fields with `400`).
+- `POST /api/v1/users/me/avatar` — Upload a profile picture (`multipart/form-data` field `avatar`; PNG, JPG, or WebP up to 2 MB) to Cloudinary and save the CDN URL. Requires `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in `server/.env`.
 - `PATCH /api/v1/users/me/password` — Change password with `{ currentPassword, newPassword }` and revoke active refresh tokens (`200`).
 
 ### Draws & Assignments (Phase 4)

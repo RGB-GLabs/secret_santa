@@ -16,6 +16,14 @@ const mockStore = vi.hoisted(() => ({
   instance: null as ReturnType<typeof createInMemoryPrismaStore> | null,
 }));
 
+const mockCloudinary = vi.hoisted(() => ({
+  uploadAvatarImage: vi.fn(),
+}));
+
+vi.mock("../src/services/cloudinary.service.js", () => ({
+  uploadAvatarImage: mockCloudinary.uploadAvatarImage,
+}));
+
 vi.mock("../src/config/database.js", async () => {
   const { createInMemoryPrismaStore } = await import("./helpers/mock-prisma.js");
   const store = createInMemoryPrismaStore();
@@ -49,6 +57,11 @@ describe("Phase 2 — User Profile & Authorization", () => {
     mockStore.instance?.reset();
     provider = new CapturingEmailProvider();
     emailService.setProvider(provider);
+    mockCloudinary.uploadAvatarImage.mockReset();
+    mockCloudinary.uploadAvatarImage.mockResolvedValue({
+      url: "https://res.cloudinary.com/demo/image/upload/v1/secret-santa/avatars/user-test.jpg",
+      publicId: "secret-santa/avatars/user-test",
+    });
   });
 
   afterEach(() => {
@@ -167,6 +180,95 @@ describe("Phase 2 — User Profile & Authorization", () => {
         .send({ profilePicture: "javascript:alert(1)" });
 
       expect(res.status).toBe(400);
+    });
+  });
+
+  describe("POST /api/v1/users/me/avatar", () => {
+    it("uploads a profile picture to Cloudinary and persists the returned URL", async () => {
+      const { accessToken, userId } = await createAuthenticatedUser();
+      const imageBuffer = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+
+      const res = await request(app)
+        .post("/api/v1/users/me/avatar")
+        .set("Authorization", `Bearer ${accessToken}`)
+        .attach("avatar", imageBuffer, {
+          filename: "avatar.jpg",
+          contentType: "image/jpeg",
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.profilePicture).toBe(
+        "https://res.cloudinary.com/demo/image/upload/v1/secret-santa/avatars/user-test.jpg",
+      );
+      expect(mockCloudinary.uploadAvatarImage).toHaveBeenCalledTimes(1);
+      expect(mockCloudinary.uploadAvatarImage).toHaveBeenCalledWith(imageBuffer, userId);
+      expect(mockStore.instance!.tables.users.get(userId)!.profilePicture).toBe(
+        "https://res.cloudinary.com/demo/image/upload/v1/secret-santa/avatars/user-test.jpg",
+      );
+    });
+
+    it("rejects unauthenticated uploads", async () => {
+      const res = await request(app)
+        .post("/api/v1/users/me/avatar")
+        .attach("avatar", Buffer.from([0xff, 0xd8, 0xff]), {
+          filename: "avatar.jpg",
+          contentType: "image/jpeg",
+        });
+
+      expect(res.status).toBe(401);
+      expect(mockCloudinary.uploadAvatarImage).not.toHaveBeenCalled();
+    });
+
+    it("rejects missing, unsupported, and oversized files", async () => {
+      const { accessToken } = await createAuthenticatedUser();
+
+      const missing = await request(app)
+        .post("/api/v1/users/me/avatar")
+        .set("Authorization", `Bearer ${accessToken}`);
+      expect(missing.status).toBe(400);
+      expect(missing.body.message).toMatch(/choose an image file/i);
+
+      const unsupported = await request(app)
+        .post("/api/v1/users/me/avatar")
+        .set("Authorization", `Bearer ${accessToken}`)
+        .attach("avatar", Buffer.from("not an image"), {
+          filename: "avatar.txt",
+          contentType: "text/plain",
+        });
+      expect(unsupported.status).toBe(400);
+      expect(unsupported.body.message).toMatch(/PNG, JPG, or WebP/i);
+
+      const oversized = await request(app)
+        .post("/api/v1/users/me/avatar")
+        .set("Authorization", `Bearer ${accessToken}`)
+        .attach("avatar", Buffer.alloc(2 * 1024 * 1024 + 1), {
+          filename: "huge.png",
+          contentType: "image/png",
+        });
+      expect(oversized.status).toBe(400);
+      expect(oversized.body.message).toMatch(/2 MB or smaller/i);
+
+      expect(mockCloudinary.uploadAvatarImage).not.toHaveBeenCalled();
+    });
+
+    it("returns 503 when Cloudinary is not configured", async () => {
+      const { accessToken } = await createAuthenticatedUser();
+      const { AppError } = await import("../src/utils/app-error.js");
+      mockCloudinary.uploadAvatarImage.mockRejectedValueOnce(
+        new AppError("Profile picture uploads are not configured on the server.", 503),
+      );
+
+      const res = await request(app)
+        .post("/api/v1/users/me/avatar")
+        .set("Authorization", `Bearer ${accessToken}`)
+        .attach("avatar", Buffer.from([0xff, 0xd8, 0xff]), {
+          filename: "avatar.jpg",
+          contentType: "image/jpeg",
+        });
+
+      expect(res.status).toBe(503);
+      expect(res.body.message).toMatch(/not configured/i);
     });
   });
 

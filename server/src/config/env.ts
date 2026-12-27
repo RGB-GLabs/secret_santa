@@ -127,6 +127,17 @@ const envSchema = z
       .default("https://verify.et"),
     VERIFY_ET_WAIT_MS: z.coerce.number().int().min(0).max(8000).default(8000),
     VERIFY_ET_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
+
+    // --- Profile Picture Uploads (Cloudinary) ---
+    CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+    CLOUDINARY_API_KEY: z.string().trim().optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().optional(),
+    CLOUDINARY_AVATAR_FOLDER: z.string().trim().min(1).default("secret-santa/avatars"),
+    MAX_AVATAR_SIZE_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(2 * 1024 * 1024),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production" && data.BCRYPT_SALT_ROUNDS < 10) {

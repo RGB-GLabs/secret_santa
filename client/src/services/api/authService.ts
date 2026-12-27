@@ -323,6 +323,42 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
   return mapBackendUser(data.user);
 }
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new ApiError(400, "invalid_image", "Could not read the selected image."));
+      }
+    };
+    reader.onerror = () =>
+      reject(new ApiError(400, "invalid_image", "Could not read the selected image."));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadAvatar(file: File): Promise<User> {
+  if (USE_MOCK_SERVICES) {
+    const current = await mockAuthService.getCurrentUser();
+    if (!current) {
+      throw new ApiError(401, "not_authenticated", "You need to be signed in.");
+    }
+    const avatarUrl = await readFileAsDataUrl(file);
+    return mockAuthService.updateProfile(current.id, { avatarUrl });
+  }
+
+  const formData = new FormData();
+  formData.append("avatar", file);
+
+  const data = await apiClient.requestData<{ user: BackendPublicUser }>("/users/me/avatar", {
+    method: "POST",
+    body: formData,
+  });
+  return mapBackendUser(data.user);
+}
+
 export async function changePassword(
   userId: string,
   currentPassword: string,
