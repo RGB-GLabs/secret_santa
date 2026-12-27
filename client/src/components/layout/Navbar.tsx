@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { Download, Menu, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Logo } from "./Logo";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
+import { toast } from "@/stores/toastStore";
 
 const NAV_LINKS = [
   { label: "How It Works", href: "#how-it-works" },
@@ -17,6 +19,15 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const isAuthenticated = useAuthStore((s) => s.status === "authenticated");
+  const { canInstall, promptInstall } = usePwaInstall();
+
+  const handleInstall = async () => {
+    const accepted = await promptInstall();
+    if (accepted) {
+      toast.success("App installed", "Secret Santa is ready on your device.");
+      setOpen(false);
+    }
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -63,6 +74,17 @@ export function Navbar() {
         </ul>
 
         <div className="hidden items-center gap-2.5 lg:flex">
+          {canInstall && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={<Download size={14} />}
+              onClick={() => void handleInstall()}
+            >
+              Install app
+            </Button>
+          )}
           {isAuthenticated ? (
             <ButtonLink to="/dashboard" size="sm">
               Go to Dashboard
@@ -114,6 +136,17 @@ export function Navbar() {
                 </a>
               ))}
               <div className="mt-3 flex flex-col gap-2 border-t border-beige-dark/50 pt-4">
+                {canInstall && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    icon={<Download size={14} />}
+                    onClick={() => void handleInstall()}
+                  >
+                    Install app
+                  </Button>
+                )}
                 {isAuthenticated ? (
                   <ButtonLink to="/dashboard" onClick={() => setOpen(false)}>
                     Go to Dashboard

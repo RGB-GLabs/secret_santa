@@ -434,7 +434,7 @@ export function AppLayout() {
               className="mx-auto mb-5 flex max-w-6xl items-center gap-2.5 rounded-xl border border-wine/30 bg-wine/10 px-4 py-2.5 text-xs font-medium text-wine"
             >
               <WifiOff size={15} aria-hidden="true" />
-              You are offline. Changes stay saved locally in your browser.
+              You are offline. Reconnect to sync your groups and messages.
             </div>
           )}
           {canInstall && !installDismissed && (
