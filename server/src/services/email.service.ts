@@ -68,13 +68,11 @@ class SmtpEmailProvider implements EmailProvider {
         messageId: info.messageId,
       };
     } catch (error) {
-      if (env.NODE_ENV === "development") {
-        const code =
-          typeof error === "object" && error !== null && "code" in error
-            ? String((error as { code?: unknown }).code)
-            : "SMTP_ERROR";
-        console.error(`[EmailService:smtp] Delivery failed (${code}).`);
-      }
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? String((error as { code?: unknown }).code)
+          : "SMTP_ERROR";
+      console.error(`[EmailService:smtp] Delivery failed (${code}).`);
       // Never leak SMTP credentials or raw tokens on delivery failure
       throw new AppError("Unable to send email at this time", 502);
     }
@@ -120,9 +118,7 @@ export class BrevoEmailProvider implements EmailProvider {
       });
 
       if (!response.ok) {
-        if (env.NODE_ENV === "development") {
-          console.error(`[EmailService:brevo] API returned HTTP ${response.status}.`);
-        }
+        console.error(`[EmailService:brevo] API returned HTTP ${response.status}.`);
         throw new AppError("Unable to send email at this time", 502);
       }
 
@@ -143,9 +139,7 @@ export class BrevoEmailProvider implements EmailProvider {
       if (error instanceof AppError) {
         throw error;
       }
-      if (env.NODE_ENV === "development") {
-        console.error("[EmailService:brevo] Network request failed.");
-      }
+      console.error("[EmailService:brevo] Network request failed.");
       throw new AppError("Unable to send email at this time", 502);
     }
   }

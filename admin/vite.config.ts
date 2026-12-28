@@ -22,6 +22,17 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const proxyTarget = resolveProxyTarget(env);
 
+  if (process.env.VERCEL) {
+    const apiBase = (env.VITE_API_BASE_URL ?? "").trim();
+    if (!/^https?:\/\//i.test(apiBase)) {
+      throw new Error(
+        "Vercel build requires VITE_API_BASE_URL to be the absolute backend URL, " +
+          "for example https://your-backend.example.com/api/v1. " +
+          "Set it in Vercel Project Settings -> Environment Variables and redeploy.",
+      );
+    }
+  }
+
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
