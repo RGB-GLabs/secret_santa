@@ -4,6 +4,7 @@ import { Mail, MailCheck, ArrowLeft } from "lucide-react";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { useAuthStore } from "@/stores/authStore";
 import { getDevResetToken } from "@/services/mock/authService";
 import { isEmail } from "@/lib/utils";
@@ -24,11 +25,18 @@ export default function ForgotPassword() {
     }
     setError(null);
     setSubmitting(true);
-    // Mock service: always succeeds without revealing account existence,
-    // and (in this demo) records a dev reset token in localStorage.
-    await forgotPassword(email);
-    setSubmitting(false);
-    setSent(true);
+    try {
+      await forgotPassword(email);
+      setSent(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to send reset link. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -46,18 +54,34 @@ export default function ForgotPassword() {
               Check your inbox
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-charcoal-soft">
-              If an account exists for <strong>{email}</strong>, a password
-              reset link is on its way. This is a demo, so in this mock build
-              use the link below to continue.
+              {USE_MOCK_SERVICES ? (
+                <>
+                  If an account exists for <strong>{email}</strong>, a password
+                  reset link is on its way. This is a demo, so in this mock
+                  build use the link below to continue.
+                </>
+              ) : (
+                <>
+                  If an account exists for <strong>{email}</strong>, we&apos;ve
+                  emailed you a password reset link. Check your inbox and spam
+                  folder.
+                </>
+              )}
             </p>
           </div>
-          <ButtonLink
-            to={`/reset-password${getDevTokenQuery(email)}`}
-            size="lg"
-            className="w-full"
-          >
-            Continue to reset password
-          </ButtonLink>
+          {USE_MOCK_SERVICES ? (
+            <ButtonLink
+              to={`/reset-password${getDevTokenQuery(email)}`}
+              size="lg"
+              className="w-full"
+            >
+              Continue to reset password
+            </ButtonLink>
+          ) : (
+            <ButtonLink to="/login" size="lg" className="w-full">
+              Back to sign in
+            </ButtonLink>
+          )}
           <p className="text-sm text-charcoal-soft">
             Wrong address?{" "}
             <button

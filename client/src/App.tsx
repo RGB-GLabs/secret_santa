@@ -8,6 +8,7 @@ import { useAuthStore } from "@/stores/authStore";
 import Landing from "@/pages/Landing";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
+import RegistrationPayment from "@/pages/auth/RegistrationPayment";
 import ForgotPassword from "@/pages/auth/ForgotPassword";
 import ResetPassword from "@/pages/auth/ResetPassword";
 import VerifyEmail from "@/pages/auth/VerifyEmail";
@@ -19,7 +20,6 @@ import Participants from "@/pages/groups/Participants";
 import Invitations from "@/pages/groups/Invitations";
 import Draw from "@/pages/groups/Draw";
 import Assignment from "@/pages/groups/Assignment";
-import Payments from "@/pages/groups/Payments";
 import GroupSettings from "@/pages/groups/GroupSettings";
 import Chat from "@/pages/chat/Chat";
 import Join from "@/pages/Join";
@@ -27,6 +27,7 @@ import InvitationsInbox from "@/pages/InvitationsInbox";
 import Profile from "@/pages/protected/Profile";
 import Settings from "@/pages/Settings";
 import Notifications from "@/pages/protected/Notifications";
+import AdminRegistrationPayments from "@/pages/protected/AdminRegistrationPayments";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsOfService from "@/pages/TermsOfService";
 import NotFound from "@/pages/NotFound";
@@ -38,6 +39,30 @@ export default function App() {
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  // The inline splash in index.html covers the blank page while the bundle
+  // loads. Fade it away once React has committed its first screen so the
+  // in-app loading spinner (or the page itself) takes over seamlessly.
+  useEffect(() => {
+    const splash = document.getElementById("app-splash");
+    if (!splash) return;
+
+    let fadeTimer: number | undefined;
+    let removeTimer: number | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      fadeTimer = window.setTimeout(() => {
+        splash.classList.add("app-splash--hidden");
+        splash.setAttribute("aria-hidden", "true");
+        removeTimer = window.setTimeout(() => splash.remove(), 380);
+      }, 130);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (fadeTimer) window.clearTimeout(fadeTimer);
+      if (removeTimer) window.clearTimeout(removeTimer);
+    };
+  }, []);
 
   return (
     <>
@@ -57,6 +82,14 @@ export default function App() {
           element={
             <RedirectIfAuthenticated>
               <Register />
+            </RedirectIfAuthenticated>
+          }
+        />
+        <Route
+          path="/register/payment"
+          element={
+            <RedirectIfAuthenticated>
+              <RegistrationPayment />
             </RedirectIfAuthenticated>
           }
         />
@@ -94,7 +127,6 @@ export default function App() {
           <Route path="/groups/:groupId" element={<GroupDetail />} />
           <Route path="/groups/:groupId/participants" element={<Participants />} />
           <Route path="/groups/:groupId/invitations" element={<Invitations />} />
-          <Route path="/groups/:groupId/payments" element={<Payments />} />
           <Route path="/groups/:groupId/draw" element={<Draw />} />
           <Route path="/groups/:groupId/assignment" element={<Assignment />} />
           <Route path="/groups/:groupId/chat" element={<Chat />} />
@@ -106,6 +138,7 @@ export default function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/notifications" element={<Notifications />} />
+          <Route path="/admin/payments" element={<AdminRegistrationPayments />} />
         </Route>
 
         <Route path="*" element={<NotFound />} />

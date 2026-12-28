@@ -62,6 +62,7 @@ export interface RegisterInput {
   fullName: string;
   email: string;
   password: string;
+  gender: "female" | "male";
 }
 
 export interface LoginInput {

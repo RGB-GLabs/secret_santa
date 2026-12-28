@@ -12,6 +12,7 @@ import {
   MailOpen,
   MessageCircle,
   Settings,
+  ShieldCheck,
   UserRound,
   UsersRound,
   WifiOff,
@@ -22,12 +23,11 @@ import { Logo } from "./Logo";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import { useChatStore } from "@/stores/chatStore";
-import {
-  selectUnreadNotificationCount,
-  useNotificationStore,
-} from "@/stores/notificationStore";
+import { selectUnreadNotificationCount, useNotificationStore } from "@/stores/notificationStore";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { toast } from "@/stores/toastStore";
+import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
+import { Avatar } from "@/components/ui/Avatar";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +55,9 @@ export function AppLayout() {
   const initializeGroups = useGroupStore((s) => s.initialize);
   const initializeNotifications = useNotificationStore((s) => s.initialize);
   const refreshChats = useChatStore((s) => s.refresh);
+  const resetChats = useChatStore((s) => s.reset);
   const notifications = useNotificationStore((s) => s.notifications);
+  const notificationsLoading = useNotificationStore((s) => s.loading);
   const unreadCount = useNotificationStore(selectUnreadNotificationCount);
   const markRead = useNotificationStore((s) => s.markRead);
   const markAllRead = useNotificationStore((s) => s.markAllRead);
@@ -83,14 +85,16 @@ export function AppLayout() {
     };
   }, []);
 
-  // Load / refresh mock group & notification data whenever the signed-in user changes.
+  // Load / refresh group, chat, and notification data whenever the signed-in user changes.
   useEffect(() => {
     if (user) {
       initializeGroups();
-      initializeNotifications();
-      refreshChats();
+      void initializeNotifications();
+      void refreshChats();
+    } else {
+      resetChats();
     }
-  }, [user, initializeGroups, initializeNotifications, refreshChats]);
+  }, [user, initializeGroups, initializeNotifications, refreshChats, resetChats]);
 
   // Close dropdowns on outside click.
   useEffect(() => {
@@ -106,11 +110,23 @@ export function AppLayout() {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     toast.info("Signed out", "You have been logged out successfully.");
     navigate("/login");
   };
+
+  const sidebarItems =
+    user?.role === "admin"
+      ? [
+          ...SIDEBAR_ITEMS,
+          {
+            to: "/admin/payments",
+            label: "Registration Payments",
+            icon: ShieldCheck,
+          },
+        ]
+      : SIDEBAR_ITEMS;
 
   return (
     <div className="flex min-h-screen overflow-x-clip bg-cream">
@@ -123,7 +139,7 @@ export function AppLayout() {
           <Logo to="/dashboard" />
         </div>
         <nav className="flex-1 space-y-1 px-4 py-5">
-          {SIDEBAR_ITEMS.map(({ to, label, icon: Icon, end }) => (
+          {sidebarItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -213,9 +229,7 @@ export function AppLayout() {
                       className="fixed inset-x-3 top-16 z-40 mt-1 overflow-hidden rounded-2xl border border-beige-dark/70 bg-white shadow-card sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-96"
                     >
                       <div className="flex items-center justify-between border-b border-beige-dark/50 px-4 py-3">
-                        <p className="text-sm font-semibold text-charcoal">
-                          Notifications
-                        </p>
+                        <p className="text-sm font-semibold text-charcoal">Notifications</p>
                         {unreadCount > 0 && (
                           <button
                             type="button"
@@ -228,7 +242,20 @@ export function AppLayout() {
                         )}
                       </div>
                       <div className="max-h-80 divide-y divide-beige-dark/40 overflow-y-auto">
-                        {notifications.length === 0 ? (
+                        {notificationsLoading && notifications.length === 0 ? (
+                          <SkeletonRegion
+                            label="Loading notifications"
+                            className="space-y-3 px-4 py-4"
+                          >
+                            {[0, 1, 2].map((i) => (
+                              <div key={i} className="space-y-2">
+                                <Skeleton className="h-3.5 w-2/3" />
+                                <Skeleton className="h-3 w-full" />
+                                <Skeleton className="h-2.5 w-16" />
+                              </div>
+                            ))}
+                          </SkeletonRegion>
+                        ) : notifications.length === 0 ? (
                           <p className="px-4 py-6 text-center text-xs text-charcoal-soft">
                             You have no notifications yet.
                           </p>
@@ -292,9 +319,12 @@ export function AppLayout() {
                   aria-expanded={profileOpen}
                   className="flex items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 transition-colors hover:border-beige-dark/60 hover:bg-beige/40"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-forest text-sm font-semibold text-cream">
-                    {user?.fullName?.charAt(0).toUpperCase() ?? "?"}
-                  </span>
+                  <Avatar
+                    name={user?.fullName ?? "Guest"}
+                    src={user?.avatarUrl}
+                    size="sm"
+                    className="h-8 w-8"
+                  />
                   <span className="hidden max-w-[12ch] truncate text-sm font-medium text-charcoal sm:block">
                     {user?.fullName?.split(" ")[0] ?? "Guest"}
                   </span>
@@ -404,7 +434,7 @@ export function AppLayout() {
               className="mx-auto mb-5 flex max-w-6xl items-center gap-2.5 rounded-xl border border-wine/30 bg-wine/10 px-4 py-2.5 text-xs font-medium text-wine"
             >
               <WifiOff size={15} aria-hidden="true" />
-              You are offline. Changes stay saved locally in your browser.
+              You are offline. Reconnect to sync your groups and messages.
             </div>
           )}
           {canInstall && !installDismissed && (
@@ -503,9 +533,6 @@ function NotificationDot() {
     );
   if (!pending) return null;
   return (
-    <span
-      className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-wine"
-      aria-hidden="true"
-    />
+    <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-wine" aria-hidden="true" />
   );
 }

@@ -4,7 +4,6 @@ import { motion } from "motion/react";
 import {
   ArrowRight,
   CalendarClock,
-  CheckCircle2,
   Gift,
   PartyPopper,
   Search,
@@ -14,17 +13,23 @@ import {
 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
+import {
+  Skeleton,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as invitationService from "@/services/mock/invitationService";
+import * as invitationApiService from "@/services/api/invitationService";
 import { toast } from "@/stores/toastStore";
 import { formatBudget, formatDate } from "@/lib/format";
-import type { Group } from "@/types";
+import type { Group, Invitation } from "@/types";
 
 type Verdict =
   | { state: "idle" }
   | { state: "invalid"; reason: string }
-  | { state: "valid"; group: Group };
+  | { state: "valid"; group: Group | null; invitation?: Invitation | null; code: string };
 
 const REASON_MESSAGES: Record<string, string> = {
   not_found: "We couldn't find that invitation code. Double-check and try again.",
@@ -39,7 +44,7 @@ export default function Join() {
   const { invitationCode } = useParams<{ invitationCode: string }>();
   const [code, setCode] = useState(invitationCode ?? "");
   const [verdict, setVerdict] = useState<Verdict>({ state: "idle" });
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(Boolean(invitationCode));
   const [joining, setJoining] = useState(false);
   const [joinedGroup, setJoinedGroup] = useState<Group | null>(null);
 
@@ -48,36 +53,72 @@ export default function Join() {
   const refresh = useGroupStore((s) => s.refresh);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    setCode(invitationCode ?? "");
-    setVerdict({ state: "idle" });
-  }, [invitationCode]);
+  const extractInvitationCode = (raw: string): string => {
+    const trimmed = raw.trim();
+    const match = trimmed.match(/\/join\/([^/?#\s]+)/i);
+    return match?.[1] ? decodeURIComponent(match[1]).trim() : trimmed;
+  };
 
-  const validate = (e: FormEvent) => {
-    e.preventDefault();
-    if (!user || !code.trim()) return;
+  const runValidation = async (rawCode: string) => {
+    if (!user) return;
+    const cleaned = extractInvitationCode(rawCode);
+    if (!cleaned) return;
+    if (cleaned !== code) setCode(cleaned);
     setChecking(true);
     try {
-      const result = invitationService.validateInvitationCode(user, code.trim());
-      if (result.valid && result.group) {
-        setVerdict({ state: "valid", group: result.group });
+      if (invitationApiService.canUseInvitationBackend()) {
+        const result = await invitationApiService.validateInvitation(cleaned);
+        if (result.valid) {
+          setVerdict({
+            state: "valid",
+            group: result.group ?? null,
+            invitation: result.invitation ?? null,
+            code: cleaned,
+          });
+        } else {
+          setVerdict({
+            state: "invalid",
+            reason: REASON_MESSAGES[result.reason ?? "not_found"],
+          });
+        }
       } else {
-        setVerdict({
-          state: "invalid",
-          reason: REASON_MESSAGES[result.reason ?? "not_found"],
-        });
+        const result = invitationService.validateInvitationCode(user, cleaned);
+        if (result.valid && result.group) {
+          setVerdict({ state: "valid", group: result.group, code: cleaned });
+        } else {
+          setVerdict({
+            state: "invalid",
+            reason: REASON_MESSAGES[result.reason ?? "not_found"],
+          });
+        }
       }
     } finally {
       setChecking(false);
     }
   };
 
-  const accept = () => {
-    if (!code.trim()) return;
+  useEffect(() => {
+    const initial = invitationCode ? extractInvitationCode(invitationCode) : "";
+    setCode(initial);
+    setVerdict({ state: "idle" });
+    if (initial && user) {
+      void runValidation(initial);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invitationCode, user?.id]);
+
+  const validate = async (e: FormEvent) => {
+    e.preventDefault();
+    await runValidation(code);
+  };
+
+  const accept = async () => {
+    const cleaned = extractInvitationCode(code);
+    if (!cleaned) return;
     setJoining(true);
     try {
-      const result = acceptInvitation(code.trim());
-      refresh();
+      const result = await acceptInvitation(cleaned);
+      await refresh();
       setJoinedGroup(result.group);
       toast.success(
         "Welcome to the group!",
@@ -153,10 +194,9 @@ export default function Join() {
           placeholder="e.g. FAM26X"
           icon={<Search size={16} />}
           value={code}
-          hint="The 6–8 character code from your invitation or the group owner."
-          className="uppercase"
+          hint="The code from your invitation link or group organizer."
           onChange={(e) => {
-            setCode(e.target.value.toUpperCase());
+            setCode(e.target.value);
             setVerdict({ state: "idle" });
           }}
         />
@@ -171,17 +211,19 @@ export default function Join() {
         </Button>
       </form>
 
-      <VerdictPanel verdict={verdict} joining={joining} onAccept={accept} />
+      <VerdictPanel verdict={verdict} checking={checking} joining={joining} onAccept={accept} />
     </div>
   );
 }
 
 function VerdictPanel({
   verdict,
+  checking,
   joining,
   onAccept,
 }: {
   verdict: Verdict;
+  checking: boolean;
   joining: boolean;
   onAccept: () => void;
 }) {
@@ -191,6 +233,10 @@ function VerdictPanel({
     if (verdict.state === "valid") setGroup(verdict.group);
     else setGroup(null);
   }, [verdict]);
+
+  if (checking) {
+    return <JoinPreviewSkeleton />;
+  }
 
   if (verdict.state === "idle") {
     return (
@@ -221,6 +267,55 @@ function VerdictPanel({
     );
   }
 
+  if (verdict.state === "valid" && !group) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="overflow-hidden rounded-2xl border border-beige-dark/60 bg-white/60 shadow-card"
+      >
+        <div className="border-b border-beige-dark/50 bg-beige/30 px-6 py-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-charcoal-soft">
+            Valid invitation
+          </p>
+        </div>
+        <div className="space-y-5 p-6">
+          <div className="flex items-center gap-4">
+            <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl" aria-hidden="true">
+              <GroupAvatar avatar="gift" />
+            </span>
+            <div>
+              <h2 className="font-display text-xl font-semibold text-charcoal">
+                Private Secret Santa Group
+              </h2>
+              <p className="mt-0.5 text-sm text-charcoal-soft">
+                Accept this invitation to view the group details and join the exchange.
+              </p>
+            </div>
+          </div>
+          {verdict.invitation && (
+            <dl className="grid gap-3 text-sm">
+              <InfoRow
+                icon={<CalendarClock size={15} />}
+                label="Invitation expires"
+                value={formatDate(verdict.invitation.expiresAt)}
+              />
+            </dl>
+          )}
+          <Button
+            size="lg"
+            loading={joining}
+            onClick={onAccept}
+            className="w-full"
+          >
+            {joining ? "Joining…" : "Accept invitation & join"}
+          </Button>
+        </div>
+      </motion.div>
+    );
+  }
+
   if (!group) return null;
 
   return (
@@ -237,8 +332,8 @@ function VerdictPanel({
       </div>
       <div className="space-y-5 p-6">
         <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-beige-dark/60 bg-cream text-2xl" aria-hidden="true">
-            {group.avatar}
+          <span className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl" aria-hidden="true">
+            <GroupAvatar avatar={group.avatar} />
           </span>
           <div>
             <h2 className="font-display text-xl font-semibold text-charcoal">
@@ -274,13 +369,6 @@ function VerdictPanel({
             label="Draw & exchange"
             value={`${formatDate(group.drawDate)} · ${formatDate(group.exchangeDate)}`}
           />
-          {group.paymentRequired && (
-            <InfoRow
-              icon={<CheckCircle2 size={15} />}
-              label="Participation fee"
-              value={`${group.participationFee} ${group.currency} via ${group.paymentProvider}`}
-            />
-          )}
         </dl>
 
         <Button
@@ -313,5 +401,36 @@ function InfoRow({
       </dt>
       <dd className="text-right font-medium text-charcoal">{value}</dd>
     </div>
+  );
+}
+
+function JoinPreviewSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading invitation preview"
+      className="overflow-hidden rounded-2xl border border-beige-dark/60 bg-white/60 shadow-card"
+    >
+      <div className="border-b border-beige-dark/50 bg-beige/30 px-6 py-4">
+        <Skeleton className="h-3 w-32" />
+      </div>
+      <div className="space-y-5 p-6">
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-14 w-14 shrink-0 rounded-2xl" />
+          <div className="w-full space-y-2">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+        </div>
+        <div className="space-y-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center justify-between gap-4 border-b border-beige-dark/40 pb-2.5 last:border-0">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="h-12 w-full rounded-xl" />
+      </div>
+    </SkeletonRegion>
   );
 }

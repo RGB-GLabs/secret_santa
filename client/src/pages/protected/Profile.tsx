@@ -21,21 +21,25 @@ import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { GiftPreferencesForm } from "@/components/preferences/GiftPreferencesForm";
-import { GENDER_LABELS, type Gender } from "@/types/participant";
+import { type Gender } from "@/types/participant";
+import { USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
 import { formatDate } from "@/lib/format";
 import { isEmail } from "@/lib/utils";
 
-const GENDER_OPTIONS: { value: Gender; label: string }[] = (
-  Object.keys(GENDER_LABELS) as Gender[]
-).map((key) => ({ value: key, label: GENDER_LABELS[key] }));
+const GENDER_OPTIONS: { value: Gender; label: string }[] = [
+  { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
+];
 
 export default function Profile() {
   const user = useAuthStore((s) => s.user);
   const updateProfile = useAuthStore((s) => s.updateProfile);
+  const uploadAvatar = useAuthStore((s) => s.uploadAvatar);
   const changePassword = useAuthStore((s) => s.changePassword);
   const logout = useAuthStore((s) => s.logout);
+  const logoutAll = useAuthStore((s) => s.logoutAll);
   const navigate = useNavigate();
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -47,6 +51,7 @@ export default function Profile() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
     user?.avatarUrl ?? null
   );
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
   const [profileErrors, setProfileErrors] = useState<{
     fullName?: string;
     email?: string;
@@ -63,20 +68,26 @@ export default function Profile() {
 
   const handleAvatarUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Invalid file", "Please choose an image file (PNG, JPG, WebP).");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type.toLowerCase())) {
+      toast.error("Invalid file", "Please choose a PNG, JPG, or WebP image.");
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
       toast.error("Image too large", "Please choose an image under 2 MB.");
       return;
     }
+    setPendingAvatarFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setAvatarUrl(reader.result);
       }
+    };
+    reader.onerror = () => {
+      setPendingAvatarFile(null);
+      toast.error("Could not read image", "Please choose another image file.");
     };
     reader.readAsDataURL(file);
   };
@@ -95,13 +106,30 @@ export default function Profile() {
 
     setSavingProfile(true);
     try {
-      await updateProfile({
-        fullName,
-        email,
-        phone: phone.trim() || null,
-        gender,
-        avatarUrl,
-      });
+      let nextAvatarUrl = avatarUrl;
+
+      if (pendingAvatarFile) {
+        const uploadedUser = await uploadAvatar(pendingAvatarFile);
+        nextAvatarUrl = uploadedUser.avatarUrl ?? null;
+        setPendingAvatarFile(null);
+        setAvatarUrl(nextAvatarUrl);
+      }
+
+      if (USE_MOCK_SERVICES) {
+        await updateProfile({
+          fullName,
+          email,
+          phone: phone.trim() || null,
+          gender,
+          avatarUrl: nextAvatarUrl,
+        });
+      } else {
+        await updateProfile({
+          fullName,
+          ...(gender === "female" || gender === "male" ? { gender } : {}),
+          avatarUrl: nextAvatarUrl,
+        });
+      }
       toast.success("Profile updated", "Your personal details have been saved.");
     } catch (err) {
       toast.error(
@@ -120,8 +148,16 @@ export default function Profile() {
       setPasswordError("Please enter your current password.");
       return;
     }
-    if (newPassword.length < 8) {
-      setPasswordError("New password must be at least 8 characters.");
+    if (
+      newPassword.length < 8 ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[a-z]/.test(newPassword) ||
+      !/\d/.test(newPassword) ||
+      !/[^A-Za-z0-9]/.test(newPassword)
+    ) {
+      setPasswordError(
+        "New password needs 8+ characters, upper, lower, number, and a special character."
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -135,7 +171,15 @@ export default function Profile() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("Password changed", "Your password has been updated.");
+      if (USE_MOCK_SERVICES) {
+        toast.success("Password changed", "Your password has been updated.");
+      } else {
+        toast.success(
+          "Password changed",
+          "All active sessions were signed out. Please sign in with your new password."
+        );
+        navigate("/login");
+      }
     } catch (err) {
       setPasswordError(
         err instanceof Error ? err.message : "Could not change password."
@@ -145,9 +189,15 @@ export default function Profile() {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     toast.info("Signed out", "You have been logged out.");
+    navigate("/login");
+  };
+
+  const handleLogoutAll = async () => {
+    await logoutAll();
+    toast.info("Signed out everywhere", "All active sessions have been revoked.");
     navigate("/login");
   };
 
@@ -173,6 +223,15 @@ export default function Profile() {
             >
               Sign out
             </Button>
+            {!USE_MOCK_SERVICES && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLogoutAll}
+              >
+                Sign out all
+              </Button>
+            )}
           </div>
         }
       />
@@ -220,7 +279,7 @@ export default function Profile() {
                   <input
                     ref={fileRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     className="sr-only"
                     onChange={handleAvatarUpload}
                   />
@@ -239,14 +298,20 @@ export default function Profile() {
                       variant="ghost"
                       size="sm"
                       icon={<Trash2 size={15} />}
-                      onClick={() => setAvatarUrl(null)}
+                      onClick={() => {
+                        setAvatarUrl(null);
+                        setPendingAvatarFile(null);
+                        if (fileRef.current) fileRef.current.value = "";
+                      }}
                     >
                       Remove
                     </Button>
                   )}
                 </div>
                 <p className="text-xs text-charcoal-faint">
-                  PNG, JPG, or WebP up to 2 MB. Stored locally in mock mode.
+                  {USE_MOCK_SERVICES
+                    ? "PNG, JPG, or WebP up to 2 MB. Stored locally in mock mode."
+                    : "PNG, JPG, or WebP up to 2 MB. Uploaded securely to Cloudinary when you save."}
                 </p>
               </div>
             </div>
@@ -279,8 +344,13 @@ export default function Profile() {
               />
               <Select
                 label="Gender"
-                value={gender}
-                options={GENDER_OPTIONS}
+                value={gender === "female" || gender === "male" ? gender : ""}
+                options={[
+                  ...(gender !== "female" && gender !== "male"
+                    ? [{ value: "", label: "Select Female or Male" }]
+                    : []),
+                  ...GENDER_OPTIONS,
+                ]}
                 onChange={(e) => setGender(e.target.value as Gender)}
               />
             </div>
@@ -306,7 +376,9 @@ export default function Profile() {
             Change password
           </h2>
           <p className="mt-0.5 text-xs text-charcoal-soft">
-            Update your mock account password anytime.
+            {USE_MOCK_SERVICES
+              ? "Update your mock account password anytime."
+              : "Update your account password. Existing sessions will be signed out."}
           </p>
         </CardHeader>
         <CardBody>

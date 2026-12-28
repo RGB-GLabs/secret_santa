@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { ApiError } from "@/services/api/apiClient";
 import { AuthError } from "@/services/mock/authService";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
@@ -28,8 +29,9 @@ export default function ResetPassword() {
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
-    if (strength.score < 4) {
-      next.password = "Password doesn't meet all requirements yet.";
+    if (strength.score < 4 || !/[^A-Za-z0-9]/.test(password)) {
+      next.password =
+        "Password needs 8+ characters, upper, lower, number, and a special character.";
     }
     if (confirmPassword !== password) {
       next.confirm = "Passwords don't match.";
@@ -48,7 +50,7 @@ export default function ResetPassword() {
       setDone(true);
     } catch (err) {
       setServerError(
-        err instanceof AuthError
+        err instanceof ApiError || err instanceof AuthError || err instanceof Error
           ? err.message
           : "Something went wrong. Please try again."
       );

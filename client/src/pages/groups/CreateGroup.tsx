@@ -9,75 +9,66 @@ import {
   Gift,
   PartyPopper,
   Settings2,
-  Wallet,
 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
-import { Toggle } from "@/components/ui/Toggle";
 import { Card, CardBody } from "@/components/ui/Card";
-import { GROUP_AVATARS } from "@/types/group";
-import type { GroupVisibility, PaymentProvider } from "@/types";
+import {
+  GROUP_AVATARS,
+  GroupAvatar,
+  type GroupAvatarId,
+} from "@/components/groups/GroupAvatar";
+import type { GroupVisibility } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
-import {
-  formatBudget,
-  formatDate,
-  fromDateTimeInputValue,
-} from "@/lib/format";
+import { formatBudget, formatDateTime, fromDateTimeInputValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface WizardForm {
   name: string;
   description: string;
-  avatar: string;
+  avatar: GroupAvatarId;
   budgetMin: string;
   budgetMax: string;
-  registrationDeadline: string; // yyyy-mm-dd
+  registrationDeadline: string; // yyyy-mm-ddThh:mm
   drawDate: string;
   exchangeDate: string;
-  paymentRequired: boolean;
-  participationFee: string;
-  paymentProvider: PaymentProvider | null;
   visibility: GroupVisibility;
 }
 
 const INITIAL: WizardForm = {
   name: "",
   description: "",
-  avatar: GROUP_AVATARS[0],
+  avatar: GROUP_AVATARS[0].id,
   budgetMin: "300",
   budgetMax: "1000",
   registrationDeadline: "",
   drawDate: "",
   exchangeDate: "",
-  paymentRequired: false,
-  participationFee: "50",
-  paymentProvider: "Payo",
   visibility: "invitation_only",
 };
 
 const STEPS = [
   { title: "Basic information", icon: Gift },
   { title: "Important dates", icon: CalendarClock },
-  { title: "Participation", icon: Wallet },
   { title: "Review & create", icon: PartyPopper },
 ];
 
-function defaultDate(offsetDays: number): string {
+function defaultDateTime(offsetDays: number, time: string): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${time}`;
 }
 
 export default function CreateGroup() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<WizardForm>(() => ({
     ...INITIAL,
-    registrationDeadline: defaultDate(7),
-    drawDate: defaultDate(14),
-    exchangeDate: defaultDate(21),
+    registrationDeadline: defaultDateTime(7, "23:59"),
+    drawDate: defaultDateTime(14, "20:00"),
+    exchangeDate: defaultDateTime(21, "15:00"),
   }));
   const [errors, setErrors] = useState<Partial<Record<keyof WizardForm, string>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -112,11 +103,7 @@ export default function CreateGroup() {
       if (!Number.isFinite(max) || max <= 0) {
         next.budgetMax = "Enter a valid maximum budget.";
       }
-      if (
-        Number.isFinite(min) &&
-        Number.isFinite(max) &&
-        min > max
-      ) {
+      if (Number.isFinite(min) && Number.isFinite(max) && min > max) {
         next.budgetMin = "Minimum budget cannot exceed the maximum budget.";
       }
     }
@@ -132,26 +119,18 @@ export default function CreateGroup() {
         next.exchangeDate = "Gift exchange date is required.";
       }
       if (form.registrationDeadline && form.drawDate) {
-        const reg = new Date(`${form.registrationDeadline}T23:59:59`).getTime();
-        const draw = new Date(`${form.drawDate}T23:59:59`).getTime();
+        const reg = new Date(form.registrationDeadline).getTime();
+        const draw = new Date(form.drawDate).getTime();
         if (reg >= draw) {
-          next.registrationDeadline =
-            "Registration must close before the draw date.";
+          next.registrationDeadline = "Registration deadline must be before the draw date and time.";
         }
       }
       if (form.drawDate && form.exchangeDate) {
-        const draw = new Date(`${form.drawDate}T23:59:59`).getTime();
-        const exchange = new Date(`${form.exchangeDate}T23:59:59`).getTime();
-        if (draw > exchange) {
-          next.drawDate = "The draw date cannot be after the gift exchange.";
+        const draw = new Date(form.drawDate).getTime();
+        const exchange = new Date(form.exchangeDate).getTime();
+        if (draw >= exchange) {
+          next.drawDate = "The draw date and time must be before the gift exchange.";
         }
-      }
-    }
-
-    if (index === 2 && form.paymentRequired) {
-      const fee = Number(form.participationFee);
-      if (!Number.isFinite(fee) || fee < 1 || fee > 100_000) {
-        next.participationFee = "Enter a participation fee between 1 and 100,000 ETB.";
       }
     }
 
@@ -173,7 +152,7 @@ export default function CreateGroup() {
     if (submitting) return; // guard against double submission
 
     // Validate every step before creating.
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       if (!validateStep(i)) {
         setStep(i);
         return;
@@ -183,7 +162,7 @@ export default function CreateGroup() {
 
     setSubmitting(true);
     try {
-      const group = createGroup({
+      const group = await createGroup({
         name: form.name.trim(),
         description: form.description.trim(),
         avatar: form.avatar,
@@ -192,9 +171,6 @@ export default function CreateGroup() {
         registrationDeadline: fromDateTimeInputValue(form.registrationDeadline, "23:59"),
         drawDate: fromDateTimeInputValue(form.drawDate, "20:00"),
         exchangeDate: fromDateTimeInputValue(form.exchangeDate, "15:00"),
-        paymentRequired: form.paymentRequired,
-        participationFee: form.paymentRequired ? Number(form.participationFee) : 0,
-        paymentProvider: form.paymentRequired ? form.paymentProvider : null,
         visibility: form.visibility,
         status: "registration_open",
       });
@@ -235,8 +211,8 @@ export default function CreateGroup() {
             Your group is ready!
           </h1>
           <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-charcoal-soft">
-            “{form.name}” has been created and you are its administrator. Invite
-            your participants and share the joy.
+            “{form.name}” has been created and you are its administrator. Invite your participants
+            and share the joy.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Button size="lg" onClick={finish} iconRight={<ArrowRight size={17} />}>
@@ -259,7 +235,7 @@ export default function CreateGroup() {
             Create a group
           </h1>
           <p className="mt-1.5 text-sm text-charcoal-soft">
-            Four quick steps — your information is kept as you move between steps.
+            Three quick steps — your information is kept as you move between steps.
           </p>
         </div>
         <ButtonLink to="/groups" variant="ghost" icon={<ArrowLeft size={15} />}>
@@ -275,14 +251,20 @@ export default function CreateGroup() {
           </span>
           <span>{Math.round(progress)}%</span>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-beige" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+        <div
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-beige"
+          role="progressbar"
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
           <motion.div
             className="h-full rounded-full bg-wine"
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.35 }}
           />
         </div>
-        <ol className="mt-4 grid grid-cols-4 gap-2">
+        <ol className="mt-4 grid grid-cols-3 gap-2">
           {STEPS.map(({ title, icon: Icon }, i) => (
             <li
               key={title}
@@ -293,7 +275,11 @@ export default function CreateGroup() {
                 i > step && "bg-beige/40 text-charcoal-faint"
               )}
             >
-              {i < step ? <Check size={12} aria-hidden="true" /> : <Icon size={12} aria-hidden="true" />}
+              {i < step ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <Icon size={12} aria-hidden="true" />
+              )}
               <span className="hidden truncate sm:inline">{title}</span>
             </li>
           ))}
@@ -312,8 +298,7 @@ export default function CreateGroup() {
             >
               {step === 0 && <StepBasics form={form} set={set} errors={errors} />}
               {step === 1 && <StepDates form={form} set={set} errors={errors} />}
-              {step === 2 && <StepParticipation form={form} set={set} errors={errors} />}
-              {step === 3 && <StepReview form={form} />}
+              {step === 2 && <StepReview form={form} />}
             </motion.div>
           </AnimatePresence>
         </CardBody>
@@ -335,11 +320,7 @@ export default function CreateGroup() {
             Continue
           </Button>
         ) : (
-          <Button
-            type="submit"
-            loading={submitting}
-            icon={<PartyPopper size={16} />}
-          >
+          <Button type="submit" loading={submitting} icon={<PartyPopper size={16} />}>
             {submitting ? "Creating…" : "Create group"}
           </Button>
         )}
@@ -386,22 +367,22 @@ function StepBasics({
           role="radiogroup"
           aria-label="Group avatar"
         >
-          {GROUP_AVATARS.map((emoji) => (
+          {GROUP_AVATARS.map(({ id, label }) => (
             <button
-              key={emoji}
+              key={id}
               type="button"
               role="radio"
-              aria-checked={form.avatar === emoji}
-              aria-label={`Avatar ${emoji}`}
-              onClick={() => set("avatar", emoji)}
+              aria-checked={form.avatar === id}
+              aria-label={label}
+              onClick={() => set("avatar", id)}
               className={cn(
-                "flex h-11 items-center justify-center rounded-xl border text-xl transition-all",
-                form.avatar === emoji
-                  ? "border-wine bg-wine/10 scale-105"
+                "flex h-11 items-center justify-center overflow-hidden rounded-xl border p-0.5 transition-all",
+                form.avatar === id
+                  ? "scale-105 border-wine bg-wine/10"
                   : "border-beige-dark bg-cream hover:border-charcoal-faint/60"
               )}
             >
-              {emoji}
+              <GroupAvatar avatar={id} />
             </button>
           ))}
         </div>
@@ -435,6 +416,27 @@ function StepBasics({
         hint="Only ETB is supported in this phase."
         aria-readonly
       />
+      <div>
+        <p className="mb-2 text-sm font-medium text-charcoal">Group visibility</p>
+        <div
+          className="grid gap-2.5 sm:grid-cols-2"
+          role="radiogroup"
+          aria-label="Group visibility"
+        >
+          <VisibilityOption
+            active={form.visibility === "invitation_only"}
+            onClick={() => set("visibility", "invitation_only")}
+            title="Invitation only"
+            description="Participants join with an invitation code you share."
+          />
+          <VisibilityOption
+            active={form.visibility === "public"}
+            onClick={() => set("visibility", "public")}
+            title="Public discovery"
+            description="Listed in public discovery (coming in a later phase)."
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -453,28 +455,28 @@ function StepDates({
       <Input
         label="Registration deadline"
         required
-        type="date"
+        type="datetime-local"
         value={form.registrationDeadline}
         error={errors.registrationDeadline}
-        hint="Last day for participants to join."
+        hint="Last date and time for participants to join."
         onChange={(e) => set("registrationDeadline", e.target.value)}
       />
       <Input
-        label="Assignment / draw date"
+        label="Draw date & time"
         required
-        type="date"
+        type="datetime-local"
         value={form.drawDate}
         error={errors.drawDate}
-        hint="When Secret Santa assignments are generated (in a later phase)."
+        hint="When Secret Santa assignments can be generated."
         onChange={(e) => set("drawDate", e.target.value)}
       />
       <Input
-        label="Gift exchange date"
+        label="Gift exchange date & time"
         required
-        type="date"
+        type="datetime-local"
         value={form.exchangeDate}
         error={errors.exchangeDate}
-        hint="The celebration — presents are exchanged."
+        hint="When the celebration happens and presents are exchanged."
         onChange={(e) => set("exchangeDate", e.target.value)}
       />
       <div className="rounded-xl border border-beige-dark/60 bg-beige/30 p-4">
@@ -482,87 +484,18 @@ function StepDates({
           <CalendarClock size={15} className="mt-0.5 shrink-0 text-wine" aria-hidden="true" />
           Timeline: participants join until{" "}
           <strong className="text-charcoal">
-            {form.registrationDeadline ? formatDate(form.registrationDeadline) : "…"}
+            {form.registrationDeadline ? formatDateTime(form.registrationDeadline) : "…"}
           </strong>
           , names are drawn on{" "}
           <strong className="text-charcoal">
-            {form.drawDate ? formatDate(form.drawDate) : "…"}
+            {form.drawDate ? formatDateTime(form.drawDate) : "…"}
           </strong>
           , and gifts are exchanged on{" "}
           <strong className="text-charcoal">
-            {form.exchangeDate ? formatDate(form.exchangeDate) : "…"}
+            {form.exchangeDate ? formatDateTime(form.exchangeDate) : "…"}
           </strong>
           .
         </p>
-      </div>
-    </div>
-  );
-}
-
-function StepParticipation({
-  form,
-  set,
-  errors,
-}: {
-  form: WizardForm;
-  set: SetField;
-  errors: Partial<Record<keyof WizardForm, string>>;
-}) {
-  return (
-    <div className="space-y-6">
-      <Toggle
-        checked={form.paymentRequired}
-        onChange={(v) => set("paymentRequired", v)}
-        label="Require a participation fee"
-        description="When enabled, participants pay the fee to complete registration. When disabled, no payment information is collected."
-      />
-
-      {form.paymentRequired && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          transition={{ duration: 0.25 }}
-          className="space-y-5 overflow-hidden rounded-xl border border-beige-dark/60 bg-beige/30 p-5"
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Participation fee (ETB)"
-              required
-              type="number"
-              min={1}
-              value={form.participationFee}
-              error={errors.participationFee}
-              onChange={(e) => set("participationFee", e.target.value)}
-            />
-            <Select
-              label="Payment provider"
-              options={[{ value: "Payo", label: "Payo (display only)" }]}
-              value={form.paymentProvider ?? "Payo"}
-              onChange={(e) =>
-                set("paymentProvider", e.target.value as PaymentProvider)
-              }
-              hint="No real payments are processed in this phase."
-            />
-          </div>
-        </motion.div>
-      )}
-
-      <div>
-        <p className="mb-2 text-sm font-medium text-charcoal">Group visibility</p>
-        <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Group visibility">
-          <VisibilityOption
-            active={form.visibility === "invitation_only"}
-            onClick={() => set("visibility", "invitation_only")}
-            title="Invitation only"
-            description="Participants join with an invitation code you share."
-          />
-          <VisibilityOption
-            active={form.visibility === "public"}
-            onClick={() => set("visibility", "public")}
-            title="Public discovery"
-            description="Listed in public discovery (coming in a later phase)."
-          />
-        </div>
       </div>
     </div>
   );
@@ -605,55 +538,58 @@ function StepReview({ form }: { form: WizardForm }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-charcoal-soft">
-        Almost there — review your group before creating it. You can step back
-        to any section to make changes.
+        Almost there — review your group before creating it. You can step back to any section to
+        make changes.
       </p>
       <ReviewSection title="Basics" icon={Gift}>
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-beige-dark/60 bg-cream text-xl" aria-hidden="true">
-            {form.avatar}
+          <span
+            className="h-10 w-10 shrink-0 overflow-hidden rounded-xl"
+            aria-hidden="true"
+          >
+            <GroupAvatar avatar={form.avatar} />
           </span>
           <div>
             <p className="text-sm font-semibold text-charcoal">{form.name || "—"}</p>
-            <p className="text-xs text-charcoal-soft">
-              {form.description || "No description"}
-            </p>
+            <p className="text-xs text-charcoal-soft">{form.description || "No description"}</p>
           </div>
         </div>
         <p className="text-sm text-charcoal-soft">
-          Budget: <strong className="text-charcoal">{formatBudget(Number(form.budgetMin) || 0, Number(form.budgetMax) || 0)}</strong>
+          Budget:{" "}
+          <strong className="text-charcoal">
+            {formatBudget(Number(form.budgetMin) || 0, Number(form.budgetMax) || 0)}
+          </strong>
         </p>
       </ReviewSection>
       <ReviewSection title="Important dates" icon={CalendarClock}>
         <ul className="space-y-1.5 text-sm text-charcoal-soft">
-          <li>Registration closes: <strong className="text-charcoal">{formatDate(form.registrationDeadline)}</strong></li>
-          <li>Draw: <strong className="text-charcoal">{formatDate(form.drawDate)}</strong></li>
-          <li>Gift exchange: <strong className="text-charcoal">{formatDate(form.exchangeDate)}</strong></li>
+          <li>
+            Registration closes:{" "}
+            <strong className="text-charcoal">{formatDateTime(form.registrationDeadline)}</strong>
+          </li>
+          <li>
+            Draw: <strong className="text-charcoal">{formatDateTime(form.drawDate)}</strong>
+          </li>
+          <li>
+            Gift exchange:{" "}
+            <strong className="text-charcoal">{formatDateTime(form.exchangeDate)}</strong>
+          </li>
         </ul>
       </ReviewSection>
-      <ReviewSection title="Participation" icon={Wallet}>
-        <p className="text-sm text-charcoal-soft">
-          {form.paymentRequired ? (
-            <>
-              Fee: <strong className="text-charcoal">{form.participationFee} ETB</strong> via{" "}
-              <strong className="text-charcoal">{form.paymentProvider}</strong> (display only)
-            </>
-          ) : (
-            "No participation fee — joining is free."
-          )}
-        </p>
+      <ReviewSection title="Visibility" icon={Settings2}>
         <p className="text-sm text-charcoal-soft">
           Visibility:{" "}
           <strong className="text-charcoal">
-            {form.visibility === "invitation_only" ? "Invitation only" : "Public discovery (coming soon)"}
+            {form.visibility === "invitation_only"
+              ? "Invitation only"
+              : "Public discovery (coming soon)"}
           </strong>
         </p>
       </ReviewSection>
       <div className="rounded-xl border border-beige-dark/60 bg-beige/30 p-4">
         <p className="flex items-start gap-2 text-xs leading-relaxed text-charcoal-soft">
           <Settings2 size={15} className="mt-0.5 shrink-0 text-wine" aria-hidden="true" />
-          You'll be the group administrator and the invitation code will be
-          generated automatically.
+          You'll be the group administrator and the invitation code will be generated automatically.
         </p>
       </div>
     </div>
@@ -679,4 +615,3 @@ function ReviewSection({
     </section>
   );
 }
-

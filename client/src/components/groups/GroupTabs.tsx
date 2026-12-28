@@ -7,23 +7,25 @@ import {
   MessageCircle,
   Settings,
   Shuffle,
-  Wallet,
 } from "lucide-react";
 
 const TABS = [
   { segment: "", label: "Overview", icon: CalendarClock, end: true },
   { segment: "participants", label: "Participants", icon: ListChecks },
   { segment: "invitations", label: "Invitations", icon: MailOpen },
-  { segment: "payments", label: "Payments", icon: Wallet },
   { segment: "draw", label: "Draw", icon: Shuffle },
   { segment: "assignment", label: "Assignment", icon: Gift },
   { segment: "chat", label: "Chat", icon: MessageCircle },
   { segment: "settings", label: "Settings", icon: Settings },
 ];
 
+const ADMIN_ONLY_SEGMENTS = new Set(["invitations", "draw", "settings"]);
+
 export function GroupTabs({ isAdmin }: { isAdmin: boolean }) {
   const { groupId } = useParams<{ groupId: string }>();
-  const visible = isAdmin ? TABS : TABS.filter((t) => t.segment !== "settings");
+  const visible = isAdmin
+    ? TABS
+    : TABS.filter((t) => !ADMIN_ONLY_SEGMENTS.has(t.segment));
 
   return (
     <nav

@@ -18,19 +18,25 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  Skeleton,
+  SkeletonListRow,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { InvitationStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
-import { invitationLink } from "@/services/mock/invitationService";
+import { canUseInvitationBackend, invitationLink } from "@/services/api/invitationService";
 import { copyToClipboard, formatDate } from "@/lib/format";
 import { isEmail } from "@/lib/utils";
 import { useGroupContext } from "./useGroup";
 
 export default function Invitations() {
-  const { group, isAdmin, notFound } = useGroupContext();
+  const { group, isAdmin, loading, notFound } = useGroupContext();
   const invitations = useGroupStore((s) => s.invitations);
   const createInvitation = useGroupStore((s) => s.createInvitation);
+  const ensureShareInvitationCode = useGroupStore((s) => s.ensureShareInvitationCode);
   const resendInvitation = useGroupStore((s) => s.resendInvitation);
   const revokeInvitation = useGroupStore((s) => s.revokeInvitation);
 
@@ -39,6 +45,7 @@ export default function Invitations() {
   const [inviteeEmail, setInviteeEmail] = useState("");
   const [errors, setErrors] = useState<{ name?: string; email?: string; server?: string }>({});
   const [revoking, setRevoking] = useState<string | null>(null);
+  const [generatingShare, setGeneratingShare] = useState(false);
 
   const groupInvites = useMemo(
     () =>
@@ -47,6 +54,8 @@ export default function Invitations() {
         .sort((a, b) => new Date(b.invitedAt).getTime() - new Date(a.invitedAt).getTime()),
     [invitations, group?.id]
   );
+
+  if (loading) return <InvitationsSkeleton />;
 
   if (notFound) {
     return (
@@ -64,8 +73,31 @@ export default function Invitations() {
   }
   if (!group) return null;
 
-  const code = group.invitationCode;
-  const link = invitationLink(code);
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto w-full max-w-5xl space-y-7">
+        <Link
+          to={`/groups/${group.id}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-charcoal-soft transition-colors hover:text-wine"
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to group
+        </Link>
+        <EmptyState
+          icon={<MailOpen size={24} />}
+          title="Administrator only"
+          description="Invitations are managed by the group administrator."
+        />
+      </div>
+    );
+  }
+
+  const useBackend = canUseInvitationBackend(group.id);
+  const activeOpenInvite = useBackend
+    ? groupInvites.find((i) => i.status === "pending" && !i.inviteeEmail) ?? null
+    : null;
+  const code = useBackend ? (activeOpenInvite?.code ?? null) : group.invitationCode;
+  const link = code ? invitationLink(code) : null;
 
   const copy = async (text: string, what: string) => {
     const ok = await copyToClipboard(text);
@@ -73,23 +105,52 @@ export default function Invitations() {
     else toast.error("Copy failed", "Your browser blocked clipboard access.");
   };
 
+  const getOrCreateShareCode = async (): Promise<string | null> => {
+    if (code) return code;
+    setGeneratingShare(true);
+    try {
+      return await ensureShareInvitationCode(group.id);
+    } catch (err) {
+      toast.error(
+        "Could not generate code",
+        err instanceof Error ? err.message : "Please try again."
+      );
+      return null;
+    } finally {
+      setGeneratingShare(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    const activeCode = await getOrCreateShareCode();
+    if (activeCode) await copy(activeCode, "Code");
+  };
+
+  const handleCopyLink = async () => {
+    const activeCode = await getOrCreateShareCode();
+    if (activeCode) await copy(invitationLink(activeCode), "Invitation link");
+  };
+
   const share = async () => {
+    const activeCode = await getOrCreateShareCode();
+    if (!activeCode) return;
+    const shareUrl = invitationLink(activeCode);
     if (navigator.share) {
       try {
         await navigator.share({
           title: group.name,
-          text: `Join my Secret Santa group “${group.name}”! Code: ${code}`,
-          url: link,
+          text: `Join my Secret Santa group “${group.name}”! Code: ${activeCode}`,
+          url: shareUrl,
         });
       } catch {
         /* dismissed */
       }
     } else {
-      copy(link, "Invitation link");
+      await copy(shareUrl, "Invitation link");
     }
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
     if (inviteeName.trim().length < 2) next.name = "Please enter the invitee's name.";
@@ -98,10 +159,12 @@ export default function Invitations() {
     if (Object.keys(next).length > 0) return;
 
     try {
-      createInvitation(group.id, { groupId: group.id, inviteeName, inviteeEmail });
+      await createInvitation(group.id, { groupId: group.id, inviteeName, inviteeEmail });
       toast.success(
-        "Invitation sent (mock)",
-        `${inviteeName} will see it in their Invitations page. No real email is sent.`
+        useBackend ? "Invitation created" : "Invitation sent (mock)",
+        useBackend
+          ? `Invitation created for ${inviteeName}. Share the generated link or code.`
+          : `${inviteeName} will see it in their Invitations page. No real email is sent.`
       );
       setFormOpen(false);
       setInviteeName("");
@@ -112,10 +175,10 @@ export default function Invitations() {
     }
   };
 
-  const confirmRevoke = () => {
+  const confirmRevoke = async () => {
     if (!revoking) return;
     try {
-      revokeInvitation(group.id, revoking);
+      await revokeInvitation(group.id, revoking);
       toast.success("Invitation revoked", "It can no longer be accepted.");
     } catch (err) {
       toast.error("Could not revoke", err instanceof Error ? err.message : undefined);
@@ -153,14 +216,22 @@ export default function Invitations() {
         className="rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft"
       >
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-wide text-charcoal-soft">
-              Group invitation code
+              {useBackend ? "Shareable single-use invitation code" : "Group invitation code"}
             </p>
-            <p className="mt-2 font-mono text-2xl font-semibold tracking-[0.3em] text-wine">
-              {code}
-            </p>
-            <p className="mt-2 text-sm text-charcoal-soft">{link}</p>
+            {code && link ? (
+              <>
+                <p className="mt-2 break-all font-mono text-lg font-semibold tracking-wider text-wine sm:text-xl">
+                  {code}
+                </p>
+                <p className="mt-2 break-all text-sm text-charcoal-soft">{link}</p>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-charcoal-soft">
+                No active open link yet. Generate a single-use shareable link or create a personal invitation below.
+              </p>
+            )}
           </div>
           {isAdmin && (
             <div className="flex flex-wrap gap-2">
@@ -168,19 +239,21 @@ export default function Invitations() {
                 variant="outline"
                 size="sm"
                 icon={<Copy size={14} />}
-                onClick={() => copy(code, "Code")}
+                loading={generatingShare}
+                onClick={handleCopyCode}
               >
-                Copy code
+                {code ? "Copy code" : "Generate & copy code"}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 icon={<Link2 size={14} />}
-                onClick={() => copy(link, "Invitation link")}
+                loading={generatingShare}
+                onClick={handleCopyLink}
               >
                 Copy link
               </Button>
-              <Button size="sm" icon={<Share2 size={14} />} onClick={share}>
+              <Button size="sm" icon={<Share2 size={14} />} loading={generatingShare} onClick={share}>
                 Share invitation
               </Button>
             </div>
@@ -213,10 +286,19 @@ export default function Invitations() {
                 invitation={invitation}
                 index={i}
                 isAdmin={isAdmin}
+                onCopyCode={() => copy(invitation.code, "Invitation code")}
                 onCopy={() => copy(invitationLink(invitation.code), "Invitation link")}
-                onResend={() => {
-                  resendInvitation(group.id, invitation.id);
-                  toast.success("Invitation resent (mock)", `${invitation.inviteeName} was notified again.`);
+                onResend={async () => {
+                  try {
+                    await resendInvitation(group.id, invitation.id);
+                    if (useBackend) {
+                      await copy(invitationLink(invitation.code), "Invitation link");
+                    } else {
+                      toast.success("Invitation resent (mock)", `${invitation.inviteeName} was notified again.`);
+                    }
+                  } catch (err) {
+                    toast.error("Could not resend", err instanceof Error ? err.message : undefined);
+                  }
                 }}
                 onRevoke={() => setRevoking(invitation.id)}
               />
@@ -230,7 +312,11 @@ export default function Invitations() {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title="Create an invitation"
-        description="The invitee will be able to join with a personal code (mock — no real email is sent)."
+        description={
+          useBackend
+            ? "Create a personal invitation code & link to share with your friend."
+            : "The invitee will be able to join with a personal code (mock — no real email is sent)."
+        }
       >
         <form onSubmit={submit} noValidate className="space-y-4">
           {errors.server && (
@@ -291,6 +377,7 @@ function InvitationRow({
   invitation,
   index,
   isAdmin,
+  onCopyCode,
   onCopy,
   onResend,
   onRevoke,
@@ -298,6 +385,7 @@ function InvitationRow({
   invitation: import("@/types").Invitation;
   index: number;
   isAdmin: boolean;
+  onCopyCode: () => void;
   onCopy: () => void;
   onResend: () => void;
   onRevoke: () => void;
@@ -337,8 +425,18 @@ function InvitationRow({
               <>
                 <button
                   type="button"
+                  onClick={onCopyCode}
+                  aria-label="Copy invitation code"
+                  title="Copy invitation code"
+                  className="rounded-lg border border-beige-dark bg-cream p-2 text-charcoal-soft transition-colors hover:border-wine hover:text-wine"
+                >
+                  <Copy size={15} />
+                </button>
+                <button
+                  type="button"
                   onClick={onCopy}
                   aria-label="Copy invitation link"
+                  title="Copy invitation link"
                   className="rounded-lg border border-beige-dark bg-cream p-2 text-charcoal-soft transition-colors hover:border-wine hover:text-wine"
                 >
                   <Link2 size={15} />
@@ -367,5 +465,46 @@ function InvitationRow({
         )}
       </div>
     </motion.li>
+  );
+}
+
+function InvitationsSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading invitations"
+      className="mx-auto w-full max-w-5xl space-y-7"
+    >
+      <Skeleton className="h-4 w-24" />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        <Skeleton className="h-10 w-36 rounded-xl" />
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="w-full space-y-3">
+            <Skeleton className="h-3 w-48" />
+            <Skeleton className="h-6 w-56" />
+            <Skeleton className="h-4 w-72 max-w-full" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-9 w-32 rounded-xl" />
+            <Skeleton className="h-9 w-28 rounded-xl" />
+            <Skeleton className="h-9 w-36 rounded-xl" />
+          </div>
+        </div>
+      </div>
+      <div className="space-y-4">
+        <Skeleton className="h-6 w-40" />
+        <div className="space-y-3">
+          <SkeletonListRow lines={2} />
+          <SkeletonListRow lines={2} />
+          <SkeletonListRow lines={2} />
+        </div>
+      </div>
+    </SkeletonRegion>
   );
 }

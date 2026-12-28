@@ -1,0 +1,6 @@
+firstName,lastName,email,phone,gender
+Daniel,Bekele,daniel@test.com,+251911000002,MALE
+Meron,Alemu,meron@test.com,+251911000003,FEMALE
+Yonas,Girma,yonas@test.com,+251911000004,MALE
+Hana,Tadesse,hana@test.com,,FEMALE
+Liya,Worku,liya@test.com,+251911000006,NON_BINARY

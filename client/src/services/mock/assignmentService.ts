@@ -8,11 +8,13 @@ import type {
   Group,
   MatchingPolicy,
   MyAssignmentView,
+  OrganizerAssignmentEntry,
   Participant,
   User,
 } from "@/types";
 import { DEFAULT_MATCHING_POLICY } from "@/types/assignment";
-import { getGroupsForUser, logActivity, updateGroup } from "./groupService";
+import { getGroupById, getGroupsForUser, logActivity, updateGroup } from "./groupService";
+import { getParticipants } from "./participantService";
 import {
   generateId,
   seedIfEmpty,
@@ -199,18 +201,11 @@ export function computeOptimalMatching(
 export function getEligibleParticipants(
   group: Group,
   participants: Participant[],
-  policy: MatchingPolicy = DEFAULT_MATCHING_POLICY
+  _policy: MatchingPolicy = DEFAULT_MATCHING_POLICY
 ): Participant[] {
   return participants.filter((p) => {
     if (p.groupId !== group.id) return false;
     if (p.registrationStatus === "left") {
-      return false;
-    }
-    if (
-      group.paymentRequired &&
-      policy.requirePaidIfEnabled &&
-      p.paymentStatus === "pending"
-    ) {
       return false;
     }
     return true;
@@ -229,9 +224,6 @@ export function getDrawReadiness(
     (p) => p.registrationStatus === "registered" || p.registrationStatus === "admin"
   );
   const eligible = getEligibleParticipants(group, participants, policy);
-  const pendingPaymentCount = group.paymentRequired
-    ? registered.filter((p) => p.paymentStatus === "pending").length
-    : 0;
   const incompleteInfoCount = registered.filter(
     (p) => !p.fullName.trim() || !p.participantId.trim() || p.gender === "undisclosed"
   ).length;
@@ -270,14 +262,6 @@ export function getDrawReadiness(
     });
   }
 
-  if (pendingPaymentCount > 0) {
-    warnings.push({
-      code: "pending_payments",
-      severity: "warning",
-      message: `${pendingPaymentCount} participant${pendingPaymentCount === 1 ? " has" : "s have"} pending payment verification.`,
-    });
-  }
-
   if (incompleteInfoCount > 0) {
     warnings.push({
       code: "incomplete_info",
@@ -299,7 +283,6 @@ export function getDrawReadiness(
   return {
     totalRegistered: registered.length,
     eligibleCount: eligible.length,
-    pendingPaymentCount,
     incompleteInfoCount,
     genderDistribution,
     ready: !hasBlocker,
@@ -462,6 +445,36 @@ export function revealMyAssignment(
   };
 }
 
+export function getOrganizerAssignments(
+  user: User,
+  groupId: string
+): OrganizerAssignmentEntry[] {
+  const group = getGroupById(groupId);
+  if (!group || group.ownerId !== user.id) {
+    return [];
+  }
+  const byParticipantId = new Map(
+    getParticipants(groupId).map((p) => [p.id, p])
+  );
+  return loadAssignments()
+    .filter((a) => a.groupId === groupId)
+    .map((a) => {
+      const giver = byParticipantId.get(a.giverParticipantId);
+      return {
+        id: a.id,
+        giverParticipantId: a.giverParticipantId,
+        giverName: giver?.fullName ?? "Participant",
+        giverGender: giver?.gender ?? "undisclosed",
+        recipientParticipantId: a.recipientParticipantId,
+        recipientName: a.recipientName,
+        recipientGender: a.recipientGender,
+        isCrossGender: a.isCrossGender,
+        isRevealed: a.isRevealed,
+        revealedAt: a.revealedAt,
+      };
+    });
+}
+
 /**
  * Aggregate draw history for the user's groups (never leaks giver/recipient pairs).
  */
@@ -509,7 +522,6 @@ export function runMatchingSelfTest(): {
     role: "participant",
     userId: null,
     registrationStatus: "registered",
-    paymentStatus: "not_required",
     joinedAt: new Date().toISOString(),
   });
 

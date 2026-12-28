@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -14,7 +14,6 @@ import {
   Shuffle,
   Sparkles,
   UsersRound,
-  Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -25,15 +24,28 @@ import { Modal } from "@/components/ui/Modal";
 import { StatCard } from "@/components/ui/StatCard";
 import { Toggle } from "@/components/ui/Toggle";
 import { GroupTabs } from "@/components/groups/GroupTabs";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { GroupStatusBadge } from "@/components/groups/GroupStatusBadge";
 import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonRegion,
+  SkeletonStatCard,
+} from "@/components/ui/Skeleton";
+import {
   DEFAULT_MATCHING_POLICY,
+  type DrawHistoryEntry,
+  type DrawReadiness,
+  type DrawRun,
   type MatchingPolicy,
+  type OrganizerAssignmentEntry,
 } from "@/types/assignment";
 import { GENDER_LABELS, type Gender } from "@/types/participant";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
-import * as assignmentService from "@/services/mock/assignmentService";
+import * as drawService from "@/services/api/drawService";
+import * as assignmentService from "@/services/api/assignmentService";
+import { USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { toast } from "@/stores/toastStore";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useGroupContext } from "./useGroup";
@@ -41,33 +53,61 @@ import { useGroupContext } from "./useGroup";
 const CONFETTI_COLORS = ["#922F3E", "#315C49", "#D8C4A9", "#B8505F", "#4D7A63"];
 
 export default function Draw() {
-  const { group, participants, isAdmin, notFound } = useGroupContext();
+  const { group, participants, isAdmin, loading, notFound } = useGroupContext();
   const user = useAuthStore((s) => s.user);
   const executeDraw = useGroupStore((s) => s.executeDraw);
 
   const [policy, setPolicy] = useState<MatchingPolicy>(DEFAULT_MATCHING_POLICY);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [readiness, setReadiness] = useState<DrawReadiness | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [existingDraw, setExistingDraw] = useState<DrawRun | null>(null);
+  const [organizerPairings, setOrganizerPairings] = useState<OrganizerAssignmentEntry[]>([]);
+  const [pairingSearch, setPairingSearch] = useState("");
+  const [drawHistory, setDrawHistory] = useState<DrawHistoryEntry[]>([]);
   const [justDrawn, setJustDrawn] = useState<{
     participantCount: number;
     crossGenderMatches: number;
     sameGenderMatches: number;
   } | null>(null);
 
-  const readiness = useMemo(() => {
-    if (!group) return null;
-    return assignmentService.getDrawReadiness(group, participants, policy);
-  }, [group, participants, policy]);
+  useEffect(() => {
+    if (!group || !isAdmin) {
+      setReadiness(null);
+      setExistingDraw(null);
+      setLoadFailed(false);
+      return;
+    }
 
-  const existingDraw = useMemo(
-    () => (group ? assignmentService.getDrawForGroup(group.id) : null),
-    [group, justDrawn]
-  );
+    let cancelled = false;
+    setLoadFailed(false);
 
-  const drawHistory = useMemo(
-    () => (user ? assignmentService.getDrawHistoryForUser(user) : []),
-    [user, justDrawn]
-  );
+    void Promise.all([
+      drawService.getDrawReadiness(group, participants, policy).catch(() => null),
+      drawService.getDrawForGroup(group.id).catch(() => null),
+      user
+        ? drawService.getDrawHistoryForUser(user).catch(() => [])
+        : Promise.resolve([]),
+      user && isAdmin
+        ? assignmentService.getOrganizerAssignments(user, group.id).catch(() => [])
+        : Promise.resolve([]),
+    ]).then(([nextReadiness, nextDraw, nextHistory, nextPairings]) => {
+      if (cancelled) return;
+      setReadiness(nextReadiness);
+      setLoadFailed(!nextReadiness);
+      setExistingDraw(nextDraw);
+      setDrawHistory(nextHistory);
+      setOrganizerPairings(nextDraw ? nextPairings : []);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [group, participants, policy, user, isAdmin, justDrawn, reloadKey]);
+
+  if (loading) return <DrawSkeleton />;
 
   if (notFound) {
     return (
@@ -83,32 +123,65 @@ export default function Draw() {
       />
     );
   }
-  if (!group || !readiness) return null;
+  if (!group) return null;
 
-  const handleConfirmDraw = () => {
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto w-full max-w-6xl space-y-7">
+        <Link
+          to={`/groups/${group.id}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-charcoal-soft transition-colors hover:text-wine"
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to group
+        </Link>
+        <EmptyState
+          icon={<Shuffle size={24} />}
+          title="Administrator only"
+          description="The Secret Santa draw is managed by the group administrator."
+        />
+      </div>
+    );
+  }
+  if (!readiness) {
+    if (loadFailed) {
+      return (
+        <EmptyState
+          icon={<AlertTriangle size={24} />}
+          title="Could not load draw details"
+          description="We couldn't load the readiness data for this group. Please try again."
+          action={
+            <Button onClick={() => setReloadKey((key) => key + 1)}>Try again</Button>
+          }
+        />
+      );
+    }
+    return <DrawSkeleton />;
+  }
+
+  const handleConfirmDraw = async () => {
     setProcessing(true);
-    window.setTimeout(() => {
-      try {
-        const result = executeDraw(group.id, policy);
-        setJustDrawn({
-          participantCount: result.participantCount,
-          crossGenderMatches: result.crossGenderMatches,
-          sameGenderMatches: result.sameGenderMatches,
-        });
-        setConfirmOpen(false);
-        toast.success(
-          "Secret Santa draw complete!",
-          `${result.participantCount} participants have been matched.`
-        );
-      } catch (err) {
-        toast.error(
-          "Could not run draw",
-          err instanceof Error ? err.message : "Please check readiness warnings."
-        );
-      } finally {
-        setProcessing(false);
-      }
-    }, 1100);
+    try {
+      const result = await executeDraw(group.id, policy);
+      setJustDrawn({
+        participantCount: result.participantCount,
+        crossGenderMatches: result.crossGenderMatches,
+        sameGenderMatches: result.sameGenderMatches,
+      });
+      setExistingDraw(result.draw);
+      setConfirmOpen(false);
+      toast.success(
+        "Secret Santa draw complete!",
+        `${result.participantCount} participants have been matched.`
+      );
+    } catch (err) {
+      toast.error(
+        "Could not run draw",
+        err instanceof Error ? err.message : "Please check readiness warnings."
+      );
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const genderEntries = (Object.keys(GENDER_LABELS) as Gender[]).filter(
@@ -192,7 +265,7 @@ export default function Draw() {
       </AnimatePresence>
 
       {/* Stats */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Draw readiness metrics">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Draw readiness metrics">
         <StatCard
           label="Registered"
           value={readiness.totalRegistered}
@@ -204,12 +277,6 @@ export default function Draw() {
           value={readiness.eligibleCount}
           icon={<CheckCircle2 size={18} />}
           tone="forest"
-        />
-        <StatCard
-          label="Pending payments"
-          value={readiness.pendingPaymentCount}
-          icon={<Wallet size={18} />}
-          tone="beige"
         />
         <StatCard
           label="Readiness"
@@ -301,25 +368,25 @@ export default function Draw() {
                   Registration deadline
                 </dt>
                 <dd className="font-medium text-charcoal">
-                  {formatDate(group.registrationDeadline)}
+                  {formatDateTime(group.registrationDeadline)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="flex items-center gap-1.5 text-charcoal-soft">
                   <Shuffle size={14} className="text-forest" />
-                  Draw date
+                  Draw date & time
                 </dt>
                 <dd className="font-medium text-charcoal">
-                  {formatDate(group.drawDate)}
+                  {formatDateTime(group.drawDate)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="flex items-center gap-1.5 text-charcoal-soft">
                   <Gift size={14} className="text-wine" />
-                  Exchange date
+                  Exchange date & time
                 </dt>
                 <dd className="font-medium text-charcoal">
-                  {formatDate(group.exchangeDate)}
+                  {formatDateTime(group.exchangeDate)}
                 </dd>
               </div>
             </dl>
@@ -339,7 +406,9 @@ export default function Draw() {
                   Weighted bipartite matching guarantees fair, conflict-free pairings.
                 </p>
               </div>
-              <Badge variant="beige">Simulation engine</Badge>
+              <Badge variant="beige">
+                {USE_MOCK_SERVICES ? "Simulation engine" : "Matching engine"}
+              </Badge>
             </div>
           </CardHeader>
           <CardBody className="space-y-5">
@@ -371,19 +440,6 @@ export default function Draw() {
                   description="Permits same-gender matches when gender counts are unequal."
                 />
               </div>
-              {group.paymentRequired && (
-                <div className="border-t border-beige-dark/40 pt-3">
-                  <Toggle
-                    checked={policy.requirePaidIfEnabled}
-                    disabled={!isAdmin || !!existingDraw}
-                    onChange={(val) =>
-                      setPolicy((p) => ({ ...p, requirePaidIfEnabled: val }))
-                    }
-                    label="Require verified payment for eligibility"
-                    description="Only participants with paid or waived fees enter the draw."
-                  />
-                </div>
-              )}
             </div>
 
             {!isAdmin && (
@@ -394,6 +450,97 @@ export default function Draw() {
           </CardBody>
         </Card>
       </div>
+
+      {/* Organizer Draw Pairings Monitor */}
+      {isAdmin && existingDraw && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-charcoal">
+                  <UsersRound size={18} className="text-forest" aria-hidden="true" />
+                  Draw pairings (Organizer monitor)
+                </h2>
+                <p className="mt-0.5 text-xs text-charcoal-soft">
+                  Who drew whom for “{group.name}” — visible only to you as group creator.{" "}
+                  {organizerPairings.filter((p) => p.isRevealed).length} of{" "}
+                  {organizerPairings.length} revealed.
+                </p>
+              </div>
+              <input
+                type="search"
+                value={pairingSearch}
+                onChange={(e) => setPairingSearch(e.target.value)}
+                placeholder="Search giver or recipient…"
+                aria-label="Search draw pairings"
+                className="h-9 w-full rounded-xl border border-beige-dark bg-cream px-3 text-sm text-charcoal placeholder:text-charcoal-faint focus:border-wine focus:outline-none sm:w-64"
+              />
+            </div>
+          </CardHeader>
+          <CardBody>
+            {organizerPairings.length === 0 ? (
+              <p className="py-4 text-sm text-charcoal-soft">
+                No pairings recorded for this draw yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[540px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-beige-dark/60 text-xs uppercase tracking-wide text-charcoal-soft">
+                      <th className="pb-3 font-medium">Gift giver</th>
+                      <th className="pb-3 font-medium">Draws for (recipient)</th>
+                      <th className="pb-3 font-medium">Match</th>
+                      <th className="pb-3 font-medium">Reveal status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-beige-dark/40">
+                    {organizerPairings
+                      .filter((pair) => {
+                        const q = pairingSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          pair.giverName.toLowerCase().includes(q) ||
+                          pair.recipientName.toLowerCase().includes(q)
+                        );
+                      })
+                      .map((pair) => (
+                        <tr key={pair.id}>
+                          <td className="py-3.5">
+                            <p className="font-medium text-charcoal">{pair.giverName}</p>
+                            <p className="text-xs text-charcoal-soft">
+                              {GENDER_LABELS[pair.giverGender]}
+                            </p>
+                          </td>
+                          <td className="py-3.5">
+                            <p className="font-medium text-wine">{pair.recipientName}</p>
+                            <p className="text-xs text-charcoal-soft">
+                              {GENDER_LABELS[pair.recipientGender]}
+                            </p>
+                          </td>
+                          <td className="py-3.5">
+                            <Badge variant={pair.isCrossGender ? "forest" : "beige"}>
+                              {pair.isCrossGender ? "Cross-gender" : "Same-gender"}
+                            </Badge>
+                          </td>
+                          <td className="py-3.5 text-xs text-charcoal-soft">
+                            {pair.isRevealed ? (
+                              <span className="font-medium text-forest">
+                                Revealed
+                                {pair.revealedAt ? ` · ${formatDateTime(pair.revealedAt)}` : ""}
+                              </span>
+                            ) : (
+                              "Not revealed yet"
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      )}
 
       {/* Draw History */}
       <Card>
@@ -431,7 +578,9 @@ export default function Draw() {
                           to={`/groups/${entry.groupId}`}
                           className="inline-flex items-center gap-2 hover:text-wine"
                         >
-                          <span aria-hidden="true">{entry.groupAvatar}</span>
+                          <span className="h-6 w-6 shrink-0 overflow-hidden rounded-lg" aria-hidden="true">
+                            <GroupAvatar avatar={entry.groupAvatar} />
+                          </span>
                           {entry.groupName}
                         </Link>
                       </td>
@@ -481,16 +630,6 @@ export default function Draw() {
               <dt className="text-charcoal-soft">Same-gender fallback</dt>
               <dd className="font-medium text-charcoal">
                 {policy.allowSameGenderFallback ? "Allowed" : "Strict"}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-charcoal-soft">Payment filter</dt>
-              <dd className="font-medium text-charcoal">
-                {group.paymentRequired
-                  ? policy.requirePaidIfEnabled
-                    ? "Paid / waived only"
-                    : "All registered"
-                  : "No fee required"}
               </dd>
             </div>
           </dl>
@@ -569,5 +708,37 @@ function ConfettiBurst() {
         />
       ))}
     </div>
+  );
+}
+
+function DrawSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading draw management"
+      className="mx-auto w-full max-w-6xl space-y-7"
+    >
+      <Skeleton className="h-4 w-32" />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+        </div>
+        <div className="flex gap-2.5">
+          <Skeleton className="h-7 w-24 rounded-full" />
+          <Skeleton className="h-10 w-48 rounded-xl" />
+        </div>
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <SkeletonCard lines={5} className="lg:col-span-2" />
+        <SkeletonCard lines={6} className="lg:col-span-3" />
+      </div>
+      <SkeletonCard lines={4} />
+    </SkeletonRegion>
   );
 }

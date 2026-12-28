@@ -1,72 +1,124 @@
 import { create } from "zustand";
 import type { CreateNotificationInput, NotificationItem } from "@/types";
-import * as notificationService from "@/services/mock/notificationService";
+import * as notificationApiService from "@/services/api/notificationService";
 import { useAuthStore } from "@/stores/authStore";
+import { toast } from "@/stores/toastStore";
 
 interface NotificationState {
   notifications: NotificationItem[];
   loading: boolean;
-  initialize: () => void;
-  refresh: () => void;
-  notify: (input: CreateNotificationInput) => NotificationItem;
-  markRead: (notificationId: string) => void;
-  markAllRead: () => void;
-  remove: (notificationId: string) => void;
+  initialize: () => Promise<void>;
+  refresh: () => Promise<void>;
+  notify: (input: CreateNotificationInput) => NotificationItem | null;
+  markRead: (notificationId: string) => Promise<void>;
+  markAllRead: () => Promise<void>;
+  remove: (notificationId: string) => Promise<void>;
 }
 
-export const useNotificationStore = create<NotificationState>((set) => {
-  const sync = () => {
+export const useNotificationStore = create<NotificationState>((set, get) => {
+  const sync = async () => {
     const user = useAuthStore.getState().user;
-    set({
-      notifications: user
-        ? notificationService.getNotificationsForUser(user.id)
-        : [],
-    });
+    if (!user) {
+      set({ notifications: [] });
+      return;
+    }
+
+    try {
+      const notifications =
+        await notificationApiService.getNotificationsForUser(user.id);
+      set({ notifications });
+    } catch {
+      // Keep existing list on transient errors.
+    }
   };
 
   return {
     notifications: [],
     loading: false,
 
-    initialize: () => {
+    initialize: async () => {
       set({ loading: true });
-      sync();
+      await sync();
       set({ loading: false });
     },
 
-    refresh: sync,
+    refresh: async () => {
+      await sync();
+    },
 
     notify: (input) => {
-      const created = notificationService.createNotification(input);
-      sync();
+      // Backend notifications are created server-side by events/hooks.
+      if (notificationApiService.canUseNotificationBackend()) {
+        void sync();
+        return null;
+      }
+      const created = notificationApiService.createMockNotification(input);
+      void sync();
       return created;
     },
 
-    markRead: (notificationId) => {
+    markRead: async (notificationId) => {
       const user = useAuthStore.getState().user;
       if (!user) return;
-      const notifications = notificationService.markNotificationRead(
-        user.id,
-        notificationId
-      );
-      set({ notifications });
+
+      const prev = get().notifications;
+      set({
+        notifications: prev.map((n) =>
+          n.id === notificationId ? { ...n, read: true } : n
+        ),
+      });
+
+      try {
+        await notificationApiService.markNotificationRead(
+          user.id,
+          notificationId
+        );
+      } catch (err) {
+        set({ notifications: prev });
+        toast.error(
+          "Could not update notification",
+          err instanceof Error ? err.message : "Please try again."
+        );
+      }
     },
 
-    markAllRead: () => {
+    markAllRead: async () => {
       const user = useAuthStore.getState().user;
       if (!user) return;
-      const notifications = notificationService.markAllNotificationsRead(user.id);
-      set({ notifications });
+
+      const prev = get().notifications;
+      set({ notifications: prev.map((n) => ({ ...n, read: true })) });
+
+      try {
+        await notificationApiService.markAllNotificationsRead(user.id);
+      } catch (err) {
+        set({ notifications: prev });
+        toast.error(
+          "Could not mark all read",
+          err instanceof Error ? err.message : "Please try again."
+        );
+      }
     },
 
-    remove: (notificationId) => {
+    remove: async (notificationId) => {
       const user = useAuthStore.getState().user;
       if (!user) return;
-      const notifications = notificationService.deleteNotification(
-        user.id,
-        notificationId
-      );
-      set({ notifications });
+
+      const prev = get().notifications;
+      set({ notifications: prev.filter((n) => n.id !== notificationId) });
+
+      try {
+        await notificationApiService.deleteNotification(
+          user.id,
+          notificationId
+        );
+      } catch (err) {
+        set({ notifications: prev });
+        toast.error(
+          "Could not delete notification",
+          err instanceof Error ? err.message : "Please try again."
+        );
+      }
     },
   };
 });

@@ -18,12 +18,13 @@ import {
 } from "lucide-react";
 import { GroupStatusBadge } from "@/components/groups/GroupStatusBadge";
 import { GroupTabs } from "@/components/groups/GroupTabs";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Countdown } from "@/components/ui/Countdown";
 import { Badge } from "@/components/ui/Badge";
-import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import * as groupService from "@/services/mock/groupService";
-import { invitationLink } from "@/services/mock/invitationService";
+import { isBackendGroupId } from "@/services/api/groupService";
+import { invitationLink } from "@/services/api/invitationService";
 import { toast } from "@/stores/toastStore";
 import {
   copyToClipboard,
@@ -33,13 +34,21 @@ import {
 } from "@/lib/format";
 import { useGroupContext } from "./useGroup";
 import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonRegion,
+  SkeletonStatCard,
+} from "@/components/ui/Skeleton";
 
 export default function GroupDetail() {
-  const { group, participants, isAdmin, notFound, userId } = useGroupContext();
+  const { group, participants, isAdmin, loading, notFound, userId } = useGroupContext();
   const invitations = useGroupStore((s) => s.invitations);
+  const ensureShareInvitationCode = useGroupStore((s) => s.ensureShareInvitationCode);
   const leaveGroup = useGroupStore((s) => s.leaveGroup);
-  const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
+
+  if (loading) return <GroupDetailSkeleton />;
 
   if (notFound) {
     return (
@@ -66,41 +75,65 @@ export default function GroupDetail() {
   const pendingInvites = invitations.filter(
     (i) => i.groupId === group.id && i.status === "pending"
   ).length;
-  const paid = group.paymentRequired
-    ? participants.filter((p) => p.paymentStatus === "paid").length
-    : null;
 
   const copyLink = async () => {
-    const ok = await copyToClipboard(invitationLink(group.invitationCode));
-    if (ok) toast.success("Invitation link copied", "Share it with your participants.");
-    else toast.error("Copy failed", "Your browser blocked clipboard access.");
-  };
-
-  const share = async () => {
-    const link = invitationLink(group.invitationCode);
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: group.name,
-          text: `Join my Secret Santa group “${group.name}”!`,
-          url: link,
-        });
-      } catch {
-        /* user dismissed the share sheet */
-      }
-    } else {
-      copyLink();
+    try {
+      const code = await ensureShareInvitationCode(group.id);
+      const ok = await copyToClipboard(invitationLink(code));
+      if (ok) toast.success("Invitation link copied", "Share it with your friend.");
+      else toast.error("Copy failed", "Your browser blocked clipboard access.");
+    } catch (err) {
+      toast.error(
+        "Could not create invitation",
+        err instanceof Error ? err.message : "Please try again."
+      );
     }
   };
 
-  const handleLeave = () => {
-    if (!userId) return;
-    leaveGroup(group.id);
-    toast.info("You left the group", `You are no longer in “${group.name}”.`);
-    navigate("/groups");
+  const share = async () => {
+    try {
+      const code = await ensureShareInvitationCode(group.id);
+      const link = invitationLink(code);
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: group.name,
+            text: `Join my Secret Santa group “${group.name}”! Code: ${code}`,
+            url: link,
+          });
+        } catch {
+          /* user dismissed the share sheet */
+        }
+      } else {
+        const ok = await copyToClipboard(link);
+        if (ok) toast.success("Invitation link copied", "Share it with your friend.");
+        else toast.error("Copy failed", "Your browser blocked clipboard access.");
+      }
+    } catch (err) {
+      toast.error(
+        "Could not create invitation",
+        err instanceof Error ? err.message : "Please try again."
+      );
+    }
   };
 
-  const activities = groupService.getActivitiesForGroup(group.id, 5);
+  const handleLeave = async () => {
+    if (!userId) return;
+    try {
+      await leaveGroup(group.id);
+      toast.info("You left the group", `You are no longer in “${group.name}”.`);
+      navigate("/groups");
+    } catch (err) {
+      toast.error(
+        "Could not leave group",
+        err instanceof Error ? err.message : "Please try again."
+      );
+    }
+  };
+
+  const activities = isBackendGroupId(group.id)
+    ? []
+    : groupService.getActivitiesForGroup(group.id, 5);
   const adminParticipant = participants.find((p) => p.userId === group.ownerId);
 
   return (
@@ -123,10 +156,10 @@ export default function GroupDetail() {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4">
             <span
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-beige-dark/60 bg-cream text-3xl"
+              className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl shadow-soft"
               aria-hidden="true"
             >
-              {group.avatar}
+              <GroupAvatar avatar={group.avatar} />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -149,7 +182,7 @@ export default function GroupDetail() {
                   <UserRound size={14} className="text-forest" aria-hidden="true" />
                   <dt className="sr-only">Administrator</dt>
                   <dd className="text-charcoal-soft">
-                    Admin: <strong className="text-charcoal">{adminParticipant?.fullName ?? "—"}</strong>
+                    Admin: <strong className="text-charcoal">{adminParticipant?.fullName ?? group.adminName ?? "—"}</strong>
                   </dd>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -271,10 +304,10 @@ export default function GroupDetail() {
           tone="beige"
         />
         <StatTile
-          label={group.paymentRequired ? "Payments received" : "Payments"}
-          value={group.paymentRequired ? `${paid}/${participants.length}` : "Not required"}
-          icon={<Wallet size={18} />}
-          tone={group.paymentRequired ? "forest" : "beige"}
+          label="Visibility"
+          value={group.visibility === "public" ? "Public" : "Invite only"}
+          icon={<Lock size={18} />}
+          tone="beige"
         />
       </div>
 
@@ -361,14 +394,6 @@ export default function GroupDetail() {
           </div>
         </section>
       </div>
-
-      {user && isAdmin && group.paymentRequired && paid !== null && paid < participants.length && (
-        <p className="text-sm text-charcoal-soft">
-          {participants.length - paid} participant{participants.length - paid === 1 ? "" : "s"} still{" "}
-          {participants.length - paid === 1 ? "has" : "have"} a pending {group.participationFee}{" "}
-          {group.currency} fee.
-        </p>
-      )}
     </div>
   );
 }
@@ -424,5 +449,41 @@ function DateRow({ label, date, target }: { label: string; date: string; target:
       </div>
       <Countdown target={target} className="shrink-0 text-sm" />
     </li>
+  );
+}
+
+function GroupDetailSkeleton() {
+  return (
+    <SkeletonRegion label="Loading group details" className="mx-auto w-full max-w-6xl space-y-7">
+      <Skeleton className="h-4 w-24" />
+      <div className="rounded-2xl border border-beige-dark/70 bg-white/60 p-6 shadow-card sm:p-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex w-full items-start gap-4">
+            <Skeleton className="h-16 w-16 shrink-0 rounded-2xl" />
+            <div className="w-full space-y-3">
+              <Skeleton className="h-7 w-1/2" />
+              <Skeleton className="h-4 w-3/4" />
+              <div className="flex flex-wrap gap-6 pt-1">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+            </div>
+          </div>
+          <Skeleton className="h-10 w-40 shrink-0 rounded-xl" />
+        </div>
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <SkeletonCard lines={4} className="lg:col-span-2" />
+        <SkeletonCard lines={5} className="lg:col-span-3" />
+      </div>
+    </SkeletonRegion>
   );
 }

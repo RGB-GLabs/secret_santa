@@ -17,12 +17,17 @@ import * as groupService from "@/services/mock/groupService";
 import * as participantService from "@/services/mock/participantService";
 import * as invitationService from "@/services/mock/invitationService";
 import * as assignmentService from "@/services/mock/assignmentService";
+import * as groupApiService from "@/services/api/groupService";
+import * as participantApiService from "@/services/api/participantService";
+import * as invitationApiService from "@/services/api/invitationService";
+import * as drawApiService from "@/services/api/drawService";
+import * as assignmentApiService from "@/services/api/assignmentService";
 import * as notificationService from "@/services/mock/notificationService";
 import { useAuthStore } from "@/stores/authStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 
 interface GroupState {
-  /** All groups visible in the mock database (filtered per user in selectors). */
+  /** All groups visible in the store (filtered per user in selectors). */
   groups: Group[];
   /** Stable cached list of groups the signed-in user owns or participates in. */
   userGroups: Group[];
@@ -35,57 +40,54 @@ interface GroupState {
   /** Latest async error message, for error states. */
   error: string | null;
 
-  /** Reload every collection from localStorage. Call after any mutation. */
-  refresh: () => void;
-  initialize: () => void;
+  /** Reload groups, participants, and invitations from backend or mock storage. */
+  refresh: () => Promise<void>;
+  /** Fetch a single group's latest details, participants, and invitations. */
+  loadGroupDetails: (groupId: string) => Promise<void>;
+  initialize: () => Promise<void>;
 
-  createGroup: (input: CreateGroupInput) => Group;
-  updateGroup: (groupId: string, input: UpdateGroupInput) => Group;
-  deleteGroup: (groupId: string) => void;
+  createGroup: (input: CreateGroupInput) => Promise<Group>;
+  updateGroup: (groupId: string, input: UpdateGroupInput) => Promise<Group>;
+  deleteGroup: (groupId: string) => Promise<void>;
 
-  addParticipant: (groupId: string, input: AddParticipantInput) => Participant;
+  addParticipant: (groupId: string, input: AddParticipantInput) => Promise<Participant>;
   updateParticipant: (
     groupId: string,
     participantRowId: string,
     input: UpdateParticipantInput
-  ) => Participant;
-  removeParticipant: (groupId: string, participantRowId: string) => void;
-  leaveGroup: (groupId: string) => void;
-  bulkImport: (
-    groupId: string,
-    rows: participantService.BulkImportRowInput[]
-  ) => { imported: Participant[]; skipped: { id: string; reason: string }[] };
-  markPayment: (participantRowId: string, paid: boolean) => void;
+  ) => Promise<Participant>;
+  removeParticipant: (groupId: string, participantRowId: string) => Promise<void>;
+  leaveGroup: (groupId: string) => Promise<void>;
 
-  createInvitation: (groupId: string, input: CreateInvitationInput) => Invitation;
-  resendInvitation: (groupId: string, invitationId: string) => void;
-  revokeInvitation: (groupId: string, invitationId: string) => void;
-  declineInvitation: (invitationId: string) => void;
-  acceptInvitation: (code: string) => { group: Group };
+  createInvitation: (groupId: string, input: CreateInvitationInput) => Promise<Invitation>;
+  ensureShareInvitationCode: (groupId: string) => Promise<string>;
+  resendInvitation: (groupId: string, invitationId: string) => Promise<void>;
+  revokeInvitation: (groupId: string, invitationId: string) => Promise<void>;
+  declineInvitation: (invitationId: string) => Promise<void>;
+  acceptInvitation: (code: string) => Promise<{ group: Group }>;
 
   executeDraw: (
     groupId: string,
-    policy?: MatchingPolicy
-  ) => {
+    policy?: MatchingPolicy,
+    revealAt?: string | null
+  ) => Promise<{
     draw: DrawRun;
     participantCount: number;
     crossGenderMatches: number;
     sameGenderMatches: number;
-  };
-  revealAssignment: (groupId: string) => MyAssignmentView | null;
+  }>;
+  revealAssignment: (groupId: string) => Promise<MyAssignmentView | null>;
 }
 
-export const useGroupStore = create<GroupState>((set) => {
-  const reload = () => {
+export const useGroupStore = create<GroupState>((set, get) => {
+  const reloadMock = () => {
     const groups = groupService.getGroups();
     const participants = participantService.getAllParticipants();
     const user = useAuthStore.getState().user;
     const memberOf = user
       ? new Set(
           participants
-            .filter(
-              (p) => p.userId === user.id && p.registrationStatus !== "left"
-            )
+            .filter((p) => p.userId === user.id && p.registrationStatus !== "left")
             .map((p) => p.groupId)
         )
       : new Set<string>();
@@ -101,6 +103,91 @@ export const useGroupStore = create<GroupState>((set) => {
       activities: user ? groupService.getActivitiesForUser(user, 12) : [],
       draws: assignmentService.getAllDraws(),
       error: null,
+    });
+  };
+
+  const reload = async () => {
+    if (!groupApiService.canUseGroupBackend()) {
+      reloadMock();
+      return;
+    }
+
+    const user = useAuthStore.getState().user;
+    const groups = await groupApiService.getGroups();
+
+    const [participantResults, invitationResults] = await Promise.all([
+      Promise.allSettled(
+        groups.map((g) => participantApiService.getParticipants(g.id, { limit: 100 }))
+      ),
+      Promise.allSettled(
+        groups
+          .filter((g) => user && g.ownerId === user.id)
+          .map((g) => invitationApiService.getInvitations(g.id))
+      ),
+    ]);
+
+    const participants = participantResults.flatMap((res) =>
+      res.status === "fulfilled" ? res.value : []
+    );
+    const invitations = invitationResults.flatMap((res) =>
+      res.status === "fulfilled" ? res.value : []
+    );
+
+    set({
+      groups,
+      userGroups: groups,
+      participants,
+      invitations,
+      activities: [],
+      draws: [],
+      error: null,
+    });
+  };
+
+  const loadGroupDetails = async (groupId: string) => {
+    if (!groupApiService.canUseGroupBackend(groupId)) {
+      reloadMock();
+      return;
+    }
+
+    const user = useAuthStore.getState().user;
+    const group = await groupApiService.getGroupById(groupId);
+    if (!group) {
+      set((state) => ({
+        groups: state.groups.filter((g) => g.id !== groupId),
+        userGroups: state.userGroups.filter((g) => g.id !== groupId),
+        participants: state.participants.filter((p) => p.groupId !== groupId),
+        invitations: state.invitations.filter((i) => i.groupId !== groupId),
+      }));
+      return;
+    }
+
+    const [groupParticipants, groupInvitations] = await Promise.all([
+      participantApiService.getParticipants(groupId, { limit: 100 }).catch(() => []),
+      user && group.ownerId === user.id
+        ? invitationApiService.getInvitations(groupId).catch(() => [])
+        : Promise.resolve([] as Invitation[]),
+    ]);
+
+    set((state) => {
+      const upsert = (list: Group[]) =>
+        list.some((g) => g.id === groupId)
+          ? list.map((g) => (g.id === groupId ? group : g))
+          : [group, ...list];
+
+      return {
+        groups: upsert(state.groups),
+        userGroups: upsert(state.userGroups),
+        participants: [
+          ...state.participants.filter((p) => p.groupId !== groupId),
+          ...groupParticipants,
+        ],
+        invitations: [
+          ...state.invitations.filter((i) => i.groupId !== groupId),
+          ...groupInvitations,
+        ],
+        error: null,
+      };
     });
   };
 
@@ -127,11 +214,12 @@ export const useGroupStore = create<GroupState>((set) => {
     error: null,
 
     refresh: reload,
+    loadGroupDetails,
 
-    initialize: () => {
+    initialize: async () => {
       set({ loading: true });
       try {
-        reload();
+        await reload();
       } catch (e) {
         set({ error: e instanceof Error ? e.message : "Failed to load data." });
       } finally {
@@ -139,36 +227,65 @@ export const useGroupStore = create<GroupState>((set) => {
       }
     },
 
-    createGroup: (input) => {
+    createGroup: async (input) => {
       const user = withUser();
+      if (groupApiService.canUseGroupBackend()) {
+        const group = await groupApiService.createGroup(input);
+        await reload();
+        return group;
+      }
       const group = groupService.createGroup(user, input);
-      reload();
+      reloadMock();
       return group;
     },
 
-    updateGroup: (groupId, input) => {
+    updateGroup: async (groupId, input) => {
       const user = withUser();
+      if (groupApiService.canUseGroupBackend(groupId)) {
+        const group = await groupApiService.updateGroup(groupId, input);
+        await loadGroupDetails(groupId);
+        return group;
+      }
       const group = groupService.updateGroup(groupId, user, input);
-      reload();
+      reloadMock();
       return group;
     },
 
-    deleteGroup: (groupId) => {
+    deleteGroup: async (groupId) => {
       const user = withUser();
+      if (groupApiService.canUseGroupBackend(groupId)) {
+        await groupApiService.deleteGroup(groupId);
+        await reload();
+        return;
+      }
       groupService.deleteGroup(groupId, user);
-      reload();
+      reloadMock();
     },
 
-    addParticipant: (groupId, input) => {
+    addParticipant: async (groupId, input) => {
       const user = withUser();
+      if (participantApiService.canUseParticipantBackend(groupId)) {
+        const participant = await participantApiService.addParticipant(groupId, input);
+        await loadGroupDetails(groupId);
+        return participant;
+      }
       const group = findGroup(groupId);
       const participant = participantService.addParticipant(user, group, input);
-      reload();
+      reloadMock();
       return participant;
     },
 
-    updateParticipant: (groupId, participantRowId, input) => {
+    updateParticipant: async (groupId, participantRowId, input) => {
       const user = withUser();
+      if (participantApiService.canUseParticipantBackend(groupId)) {
+        const participant = await participantApiService.updateParticipant(
+          groupId,
+          participantRowId,
+          input
+        );
+        await loadGroupDetails(groupId);
+        return participant;
+      }
       const group = findGroup(groupId);
       const participant = participantService.updateParticipant(
         user,
@@ -176,89 +293,156 @@ export const useGroupStore = create<GroupState>((set) => {
         participantRowId,
         input
       );
-      reload();
+      reloadMock();
       return participant;
     },
 
-    removeParticipant: (groupId, participantRowId) => {
+    removeParticipant: async (groupId, participantRowId) => {
       const user = withUser();
+      if (participantApiService.canUseParticipantBackend(groupId)) {
+        await participantApiService.removeParticipant(groupId, participantRowId);
+        await loadGroupDetails(groupId);
+        return;
+      }
       const group = findGroup(groupId);
       participantService.removeParticipant(user, group, participantRowId);
-      reload();
+      reloadMock();
     },
 
-    leaveGroup: (groupId) => {
+    leaveGroup: async (groupId) => {
       const user = withUser();
+      if (participantApiService.canUseParticipantBackend(groupId)) {
+        const myParticipant = get().participants.find(
+          (p) => p.groupId === groupId && p.userId === user.id
+        );
+        if (!myParticipant) {
+          throw new Error("You are not a member of this group.");
+        }
+        await participantApiService.updateParticipant(groupId, myParticipant.id, {
+          registrationStatus: "left",
+        });
+        await reload();
+        return;
+      }
       const membership = groupService.getMembership(user.id, groupId);
       if (!membership) throw new Error("You are not a member of this group.");
       participantService.leaveGroup(membership, findGroup(groupId));
-      reload();
+      reloadMock();
     },
 
-    bulkImport: (groupId, rows) => {
+    createInvitation: async (groupId, input) => {
       const user = withUser();
-      const group = findGroup(groupId);
-      const result = participantService.bulkImportParticipants(user, group, rows);
-      reload();
-      return result;
-    },
-
-    markPayment: (participantRowId, paid) => {
-      participantService.markPayment(participantRowId, paid ? "paid" : "pending");
-      reload();
-    },
-
-    createInvitation: (groupId, input) => {
-      const user = withUser();
+      if (invitationApiService.canUseInvitationBackend(groupId)) {
+        const invitation = await invitationApiService.createInvitation(groupId, input);
+        await loadGroupDetails(groupId);
+        return invitation;
+      }
       const group = findGroup(groupId);
       const invitation = invitationService.createInvitation(user, group, input);
-      reload();
+      reloadMock();
       return invitation;
     },
 
-    resendInvitation: (groupId, invitationId) => {
+    ensureShareInvitationCode: async (groupId) => {
+      const group = get().groups.find((g) => g.id === groupId);
+      if (!invitationApiService.canUseInvitationBackend(groupId)) {
+        if (!group) throw new Error("Group not found.");
+        return group.invitationCode;
+      }
+
+      const existing = get().invitations.find(
+        (i) => i.groupId === groupId && i.status === "pending" && !i.inviteeEmail
+      );
+      if (existing) {
+        return existing.code;
+      }
+
+      const created = await get().createInvitation(groupId, {
+        groupId,
+        inviteeName: "",
+        inviteeEmail: "",
+      });
+      return created.code;
+    },
+
+    resendInvitation: async (groupId, invitationId) => {
       const user = withUser();
+      if (invitationApiService.canUseInvitationBackend(groupId)) {
+        return;
+      }
       invitationService.resendInvitation(user, findGroup(groupId), invitationId);
-      reload();
+      reloadMock();
     },
 
-    revokeInvitation: (groupId, invitationId) => {
+    revokeInvitation: async (groupId, invitationId) => {
       const user = withUser();
+      if (invitationApiService.canUseInvitationBackend(groupId)) {
+        await invitationApiService.revokeInvitation(groupId, invitationId);
+        await loadGroupDetails(groupId);
+        return;
+      }
       invitationService.revokeInvitation(user, findGroup(groupId), invitationId);
-      reload();
+      reloadMock();
     },
 
-    declineInvitation: (invitationId) => {
+    declineInvitation: async (invitationId) => {
       const user = withUser();
+      if (invitationApiService.canUseInvitationBackend()) {
+        const match = get().invitations.find((i) => i.id === invitationId);
+        await invitationApiService.declineInvitation(match?.code ?? invitationId);
+        await reload();
+        return;
+      }
       invitationService.declineInvitation(user, invitationId);
-      reload();
+      reloadMock();
     },
 
-    acceptInvitation: (code) => {
+    acceptInvitation: async (code) => {
       const user = withUser();
+      if (invitationApiService.canUseInvitationBackend()) {
+        const inv = await invitationApiService.acceptInvitation(code);
+        await reload();
+        const group =
+          get().groups.find((g) => g.id === inv.groupId) ??
+          (await groupApiService.getGroupById(inv.groupId));
+        if (!group) {
+          throw new Error("Group not found after accepting invitation.");
+        }
+        return { group };
+      }
       const result = invitationService.acceptInvitation(user, code);
-      reload();
+      reloadMock();
       return result;
     },
 
-    executeDraw: (groupId, policy) => {
+    executeDraw: async (groupId, policy, revealAt) => {
       const user = withUser();
+
+      if (drawApiService.canUseDrawBackend(groupId)) {
+        const group = groupService.getGroupById(groupId) ?? { id: groupId };
+        const result = await drawApiService.executeDraw(user, group, [], policy, revealAt);
+        set((state) => ({
+          groups: state.groups.map((g) =>
+            g.id === groupId ? { ...g, status: "draw_completed" } : g
+          ),
+          userGroups: state.userGroups.map((g) =>
+            g.id === groupId ? { ...g, status: "draw_completed" } : g
+          ),
+          draws: [...state.draws.filter((d) => d.groupId !== groupId), result.draw],
+        }));
+        return result;
+      }
+
       const group = findGroup(groupId);
       const groupParticipants = participantService.getParticipants(groupId);
-      const result = assignmentService.executeDraw(
-        user,
-        group,
-        groupParticipants,
-        policy
-      );
+      const result = assignmentService.executeDraw(user, group, groupParticipants, policy);
 
       // Notify every registered participant with a linked user account.
       const userIds = new Set<string>();
       for (const p of groupParticipants) {
         if (
           p.userId &&
-          (p.registrationStatus === "registered" ||
-            p.registrationStatus === "admin")
+          (p.registrationStatus === "registered" || p.registrationStatus === "admin")
         ) {
           userIds.add(p.userId);
         }
@@ -282,15 +466,17 @@ export const useGroupStore = create<GroupState>((set) => {
         });
       }
 
-      reload();
+      reloadMock();
       useNotificationStore.getState().refresh();
       return result;
     },
 
-    revealAssignment: (groupId) => {
+    revealAssignment: async (groupId) => {
       const user = withUser();
-      const revealed = assignmentService.revealMyAssignment(user, groupId);
-      reload();
+      const revealed = await assignmentApiService.revealMyAssignment(user, groupId);
+      if (!drawApiService.canUseDrawBackend(groupId)) {
+        reloadMock();
+      }
       return revealed;
     },
   };
@@ -304,15 +490,10 @@ export function selectUserGroups(state: GroupState): Group[] {
   return state.userGroups;
 }
 
-export function selectGroupParticipants(
-  state: GroupState,
-  groupId: string
-): Participant[] {
+export function selectGroupParticipants(state: GroupState, groupId: string): Participant[] {
   return state.participants
     .filter((p) => p.groupId === groupId && p.registrationStatus !== "left")
-    .sort(
-      (a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()
-    );
+    .sort((a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime());
 }
 
 export function selectUserActivities(state: GroupState): Activity[] {

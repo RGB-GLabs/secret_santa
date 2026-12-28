@@ -12,8 +12,13 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { InvitationStatusBadge } from "@/components/groups/GroupStatusBadge";
+import {
+  SkeletonListRow,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
@@ -23,6 +28,7 @@ export default function InvitationsInbox() {
   const user = useAuthStore((s) => s.user);
   const invitations = useGroupStore((s) => s.invitations);
   const groups = useGroupStore((s) => s.groups);
+  const loading = useGroupStore((s) => s.loading);
   const acceptInvitation = useGroupStore((s) => s.acceptInvitation);
   const declineInvitation = useGroupStore((s) => s.declineInvitation);
   const navigate = useNavigate();
@@ -37,9 +43,9 @@ export default function InvitationsInbox() {
       );
   }, [invitations, user]);
 
-  const handleAccept = (code: string) => {
+  const handleAccept = async (code: string) => {
     try {
-      const { group } = acceptInvitation(code);
+      const { group } = await acceptInvitation(code);
       toast.success(
         "Invitation accepted",
         `You joined “${group.name}”.`
@@ -53,9 +59,9 @@ export default function InvitationsInbox() {
     }
   };
 
-  const handleDecline = (invitationId: string, groupName: string) => {
+  const handleDecline = async (invitationId: string, groupName: string) => {
     try {
-      declineInvitation(invitationId);
+      await declineInvitation(invitationId);
       toast.info("Invitation declined", `Declined invitation to “${groupName}”.`);
     } catch (err) {
       toast.error(
@@ -77,7 +83,13 @@ export default function InvitationsInbox() {
         }
       />
 
-      {myInvites.length === 0 ? (
+      {loading ? (
+        <SkeletonRegion label="Loading invitations" className="space-y-4">
+          <SkeletonListRow lines={2} />
+          <SkeletonListRow lines={2} />
+          <SkeletonListRow lines={2} />
+        </SkeletonRegion>
+      ) : myInvites.length === 0 ? (
         <EmptyState
           icon={<MailOpen size={24} />}
           title="No invitations yet"
@@ -105,8 +117,11 @@ export default function InvitationsInbox() {
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="text-xl" aria-hidden="true">
-                      {group?.avatar ?? "🎁"}
+                    <span
+                      className="h-8 w-8 shrink-0 overflow-hidden rounded-xl"
+                      aria-hidden="true"
+                    >
+                      <GroupAvatar avatar={group?.avatar} />
                     </span>
                     <h2 className="font-display text-lg font-semibold text-charcoal">
                       {group?.name ?? "Secret Santa Group"}

@@ -1,4 +1,4 @@
-import type { GroupStatus, InvitationStatus, PaymentStatus } from "@/types";
+import type { GroupStatus, InvitationStatus } from "@/types";
 import { Badge } from "@/components/ui/Badge";
 
 const GROUP_STYLES: Record<GroupStatus, { label: string; variant: "wine" | "forest" | "beige" | "charcoal" }> = {
@@ -35,20 +35,5 @@ const INVITATION_STYLES: Record<
 
 export function InvitationStatusBadge({ status }: { status: InvitationStatus }) {
   const style = INVITATION_STYLES[status];
-  return <Badge variant={style.variant}>{style.label}</Badge>;
-}
-
-const PAYMENT_STYLES: Record<
-  PaymentStatus,
-  { label: string; variant: "wine" | "forest" | "beige" }
-> = {
-  not_required: { label: "—", variant: "beige" },
-  pending: { label: "Pending", variant: "wine" },
-  paid: { label: "Paid", variant: "forest" },
-  waived: { label: "Waived", variant: "beige" },
-};
-
-export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
-  const style = PAYMENT_STYLES[status];
   return <Badge variant={style.variant}>{style.label}</Badge>;
 }

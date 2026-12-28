@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { ApiError, USE_MOCK_SERVICES } from "@/services/api/apiClient";
 import { AuthError } from "@/services/mock/authService";
 import { useAuthStore } from "@/stores/authStore";
 import { toast } from "@/stores/toastStore";
@@ -43,7 +44,9 @@ export default function Login() {
       const from = (location.state as LocationState | null)?.from;
       navigate(from && from !== "/login" ? from : "/dashboard");
     } catch (err) {
-      if (err instanceof AuthError) {
+      if (err instanceof ApiError || err instanceof AuthError) {
+        setServerError(err.message);
+      } else if (err instanceof Error) {
         setServerError(err.message);
       } else {
         setServerError("Something went wrong. Please try again.");
@@ -59,7 +62,10 @@ export default function Login() {
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {serverError && (
-          <div role="alert" className="rounded-xl border border-wine/30 bg-wine/10 px-4 py-3 text-sm text-wine">
+          <div
+            role="alert"
+            className="rounded-xl border border-wine/30 bg-wine/10 px-4 py-3 text-sm text-wine"
+          >
             {serverError}
           </div>
         )}
@@ -93,10 +99,7 @@ export default function Login() {
 
         <div className="flex items-center justify-between">
           <Checkbox checked={remember} onChange={setRemember} name="remember" label="Remember me" />
-          <Link
-            to="/forgot-password"
-            className="text-sm font-medium text-wine hover:underline"
-          >
+          <Link to="/forgot-password" className="text-sm font-medium text-wine hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -106,14 +109,16 @@ export default function Login() {
         </Button>
       </form>
 
-      <div className="mt-6 rounded-xl border border-beige-dark/60 bg-beige/40 px-4 py-3.5">
-        <p className="text-xs font-semibold text-charcoal">Development accounts</p>
-        <p className="mt-1 text-xs leading-relaxed text-charcoal-soft">
-          Participant: <code className="text-wine">emma@example.com</code> / password123
-          <br />
-          Admin: <code className="text-wine">oliver@example.com</code> / admin1234
-        </p>
-      </div>
+      {USE_MOCK_SERVICES && (
+        <div className="mt-6 rounded-xl border border-beige-dark/60 bg-beige/40 px-4 py-3.5">
+          <p className="text-xs font-semibold text-charcoal">Development accounts</p>
+          <p className="mt-1 text-xs leading-relaxed text-charcoal-soft">
+            Participant: <code className="text-wine">emma@example.com</code> / password123
+            <br />
+            Admin: <code className="text-wine">oliver@example.com</code> / admin1234
+          </p>
+        </div>
+      )}
 
       <p className="mt-6 text-center text-sm text-charcoal-soft">
         New to Secret Santa?{" "}
@@ -121,6 +126,14 @@ export default function Login() {
           Create an account
         </Link>
       </p>
+      {!USE_MOCK_SERVICES && (
+        <p className="mt-2 text-center text-xs text-charcoal-soft">
+          Registered with an unpaid 30 ETB fee?{" "}
+          <Link to="/register/payment" className="font-medium text-forest hover:underline">
+            Submit or check registration payment
+          </Link>
+        </p>
+      )}
     </AuthLayout>
   );
 }

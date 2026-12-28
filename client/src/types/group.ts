@@ -7,14 +7,14 @@ export type GroupStatus =
 
 export type GroupVisibility = "invitation_only" | "public";
 
-export type PaymentProvider = "Payo";
-
 export interface Group {
   id: string;
   name: string;
   description: string;
-  /** Emoji-based group avatar (frontend-only). */
+  /** Illustration id for the group avatar. */
   avatar: string;
+  /** Display name of the group owner/admin when provided by the API. */
+  adminName?: string | null;
   budgetMin: number;
   budgetMax: number;
   /** Only ETB is supported in this phase. */
@@ -22,10 +22,6 @@ export interface Group {
   registrationDeadline: string; // ISO
   drawDate: string; // ISO
   exchangeDate: string; // ISO
-  paymentRequired: boolean;
-  /** Participation fee in the group currency. Applies when paymentRequired. */
-  participationFee: number;
-  paymentProvider: PaymentProvider | null;
   visibility: GroupVisibility;
   /** User id of the group administrator (group owner). */
   ownerId: string;
@@ -45,9 +41,6 @@ export interface CreateGroupInput {
   registrationDeadline: string;
   drawDate: string;
   exchangeDate: string;
-  paymentRequired: boolean;
-  participationFee: number;
-  paymentProvider: PaymentProvider | null;
   visibility: GroupVisibility;
   status: GroupStatus;
 }
@@ -64,16 +57,3 @@ export const GROUP_STATUSES: Record<GroupStatus, string> = {
   exchange_completed: "Exchange Completed",
 };
 
-/** Deterministic emoji choices for the avatar picker. */
-export const GROUP_AVATARS = [
-  "🎄",
-  "🎅",
-  "🎁",
-  "❄️",
-  "⭐",
-  "🦌",
-  "🥂",
-  "🕯️",
-  "🧣",
-  "🍪",
-];

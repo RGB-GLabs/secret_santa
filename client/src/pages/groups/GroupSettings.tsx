@@ -1,47 +1,52 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, CalendarClock, Gift, Save, Settings2, Trash2, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarClock, Gift, Save, Settings2, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { Toggle } from "@/components/ui/Toggle";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody } from "@/components/ui/Card";
 import { GroupTabs } from "@/components/groups/GroupTabs";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { GROUP_AVATARS } from "@/types/group";
+import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
+import {
+  GROUP_AVATARS,
+  GroupAvatar,
+  normalizeGroupAvatar,
+  type GroupAvatarId,
+} from "@/components/groups/GroupAvatar";
 import type { GroupStatus } from "@/types";
 import { useGroupStore } from "@/stores/groupStore";
 import { toast } from "@/stores/toastStore";
-import { fromDateTimeInputValue, toDateInputValue } from "@/lib/format";
+import { fromDateTimeInputValue, toDateTimeLocalInputValue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useGroupContext } from "./useGroup";
 
-const STATUS_OPTIONS: { value: GroupStatus; label: string }[] = [
+const EDITABLE_STATUS_OPTIONS: { value: GroupStatus; label: string }[] = [
   { value: "draft", label: "Draft" },
   { value: "registration_open", label: "Registration Open" },
   { value: "registration_closed", label: "Registration Closed" },
-  { value: "draw_completed", label: "Draw Completed" },
-  { value: "exchange_completed", label: "Exchange Completed" },
 ];
 
 export default function GroupSettings() {
-  const { group, isAdmin, notFound, membership } = useGroupContext();
+  const { group, isAdmin, loading, notFound, membership } = useGroupContext();
   const updateGroup = useGroupStore((s) => s.updateGroup);
   const deleteGroup = useGroupStore((s) => s.deleteGroup);
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [avatar, setAvatar] = useState(GROUP_AVATARS[0]);
+  const [avatar, setAvatar] = useState<GroupAvatarId>(GROUP_AVATARS[0].id);
   const [budgetMin, setBudgetMin] = useState("");
   const [budgetMax, setBudgetMax] = useState("");
   const [registrationDeadline, setRegistrationDeadline] = useState("");
   const [drawDate, setDrawDate] = useState("");
   const [exchangeDate, setExchangeDate] = useState("");
-  const [paymentRequired, setPaymentRequired] = useState(false);
-  const [participationFee, setParticipationFee] = useState("50");
   const [visibility, setVisibility] = useState<"invitation_only" | "public">("invitation_only");
   const [status, setStatus] = useState<GroupStatus>("registration_open");
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -52,17 +57,17 @@ export default function GroupSettings() {
     if (!group) return;
     setName(group.name);
     setDescription(group.description);
-    setAvatar(group.avatar);
+    setAvatar(normalizeGroupAvatar(group.avatar));
     setBudgetMin(String(group.budgetMin));
     setBudgetMax(String(group.budgetMax));
-    setRegistrationDeadline(toDateInputValue(group.registrationDeadline));
-    setDrawDate(toDateInputValue(group.drawDate));
-    setExchangeDate(toDateInputValue(group.exchangeDate));
-    setPaymentRequired(group.paymentRequired);
-    setParticipationFee(String(group.participationFee || 50));
+    setRegistrationDeadline(toDateTimeLocalInputValue(group.registrationDeadline));
+    setDrawDate(toDateTimeLocalInputValue(group.drawDate));
+    setExchangeDate(toDateTimeLocalInputValue(group.exchangeDate));
     setVisibility(group.visibility);
     setStatus(group.status);
   }, [group]);
+
+  if (loading) return <GroupSettingsSkeleton />;
 
   if (notFound) {
     return (
@@ -113,31 +118,39 @@ export default function GroupSettings() {
     if (
       registrationDeadline &&
       drawDate &&
-      new Date(`${registrationDeadline}T23:59`) >= new Date(`${drawDate}T23:59`)
+      new Date(registrationDeadline).getTime() >= new Date(drawDate).getTime()
     ) {
-      next.registrationDeadline = "Registration must close before the draw.";
+      next.registrationDeadline = "Registration must close before the draw date and time.";
     }
     if (
       drawDate &&
       exchangeDate &&
-      new Date(`${drawDate}T23:59`) > new Date(`${exchangeDate}T23:59`)
+      new Date(drawDate).getTime() >= new Date(exchangeDate).getTime()
     ) {
-      next.drawDate = "Draw cannot be after the exchange.";
-    }
-    if (paymentRequired) {
-      const fee = Number(participationFee);
-      if (!Number.isFinite(fee) || fee < 1) next.participationFee = "Enter a valid fee (at least 1 ETB).";
+      next.drawDate = "Draw date and time must be before the gift exchange.";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
-  const save = (e: FormEvent) => {
+  const isArchived = group.status === "exchange_completed";
+  const isStatusLocked = group.status === "draw_completed" || isArchived;
+  const statusOptions =
+    group.status === "draw_completed"
+      ? [...EDITABLE_STATUS_OPTIONS, { value: "draw_completed" as GroupStatus, label: "Draw Completed" }]
+      : isArchived
+        ? [
+            ...EDITABLE_STATUS_OPTIONS,
+            { value: "exchange_completed" as GroupStatus, label: "Exchange Completed (Archived)" },
+          ]
+        : EDITABLE_STATUS_OPTIONS;
+
+  const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (isArchived || !validate()) return;
     setSaving(true);
     try {
-      updateGroup(group.id, {
+      await updateGroup(group.id, {
         name: name.trim(),
         description: description.trim(),
         avatar,
@@ -146,11 +159,8 @@ export default function GroupSettings() {
         registrationDeadline: fromDateTimeInputValue(registrationDeadline, "23:59"),
         drawDate: fromDateTimeInputValue(drawDate, "20:00"),
         exchangeDate: fromDateTimeInputValue(exchangeDate, "15:00"),
-        paymentRequired,
-        participationFee: paymentRequired ? Number(participationFee) : 0,
-        paymentProvider: paymentRequired ? "Payo" : null,
         visibility,
-        status,
+        ...(isStatusLocked ? {} : { status }),
       });
       toast.success("Settings saved", `“${name.trim()}” has been updated.`);
     } catch (err) {
@@ -160,9 +170,9 @@ export default function GroupSettings() {
     }
   };
 
-  const doDelete = () => {
+  const doDelete = async () => {
     try {
-      deleteGroup(group.id);
+      await deleteGroup(group.id);
       toast.info("Group deleted", `“${group.name}” and its participants were removed.`);
       navigate("/groups");
     } catch (err) {
@@ -180,12 +190,15 @@ export default function GroupSettings() {
         Back to group
       </Link>
 
-      <PageHeader
-        title="Group settings"
-        subtitle="Update the details of your gift exchange."
-      />
+      <PageHeader title="Group settings" subtitle="Update the details of your gift exchange." />
 
       <GroupTabs isAdmin />
+
+      {isArchived && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          This group has been archived and its settings are now read-only.
+        </div>
+      )}
 
       <Card>
         <CardBody className="space-y-5 sm:px-8">
@@ -206,21 +219,27 @@ export default function GroupSettings() {
           />
           <div>
             <p className="mb-2 text-sm font-medium text-charcoal">Group avatar</p>
-            <div className="grid grid-cols-5 gap-2 sm:grid-cols-10" role="radiogroup" aria-label="Group avatar">
-              {GROUP_AVATARS.map((emoji) => (
+            <div
+              className="grid grid-cols-5 gap-2 sm:grid-cols-10"
+              role="radiogroup"
+              aria-label="Group avatar"
+            >
+              {GROUP_AVATARS.map(({ id, label }) => (
                 <button
-                  key={emoji}
+                  key={id}
                   type="button"
                   role="radio"
-                  aria-checked={avatar === emoji}
-                  aria-label={`Avatar ${emoji}`}
-                  onClick={() => setAvatar(emoji)}
+                  aria-checked={avatar === id}
+                  aria-label={label}
+                  onClick={() => setAvatar(id)}
                   className={cn(
-                    "flex h-11 items-center justify-center rounded-xl border text-xl transition-all",
-                    avatar === emoji ? "border-wine bg-wine/10 scale-105" : "border-beige-dark bg-cream hover:border-charcoal-faint/60"
+                    "flex h-11 items-center justify-center overflow-hidden rounded-xl border p-0.5 transition-all",
+                    avatar === id
+                      ? "scale-105 border-wine bg-wine/10"
+                      : "border-beige-dark bg-cream hover:border-charcoal-faint/60"
                   )}
                 >
-                  {emoji}
+                  <GroupAvatar avatar={id} />
                 </button>
               ))}
             </div>
@@ -248,43 +267,41 @@ export default function GroupSettings() {
           <Select
             label="Group status"
             value={status}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
             onChange={(e) => setStatus(e.target.value as GroupStatus)}
             hint={
-              group.status === "draw_completed" || group.status === "exchange_completed"
+              isStatusLocked
                 ? "This exchange has finished — status cannot move backwards."
                 : "Closing registration stops new participants from joining."
             }
-            disabled={
-              group.status === "draw_completed" || group.status === "exchange_completed"
-            }
+            disabled={isStatusLocked}
           />
         </CardBody>
       </Card>
 
       <Card>
         <CardBody className="space-y-5 sm:px-8">
-          <SectionTitle icon={CalendarClock}>Important dates</SectionTitle>
+          <SectionTitle icon={CalendarClock}>Important dates & times</SectionTitle>
           <Input
             label="Registration deadline"
             required
-            type="date"
+            type="datetime-local"
             value={registrationDeadline}
             error={errors.registrationDeadline}
             onChange={(e) => setRegistrationDeadline(e.target.value)}
           />
           <Input
-            label="Draw date"
+            label="Draw date & time"
             required
-            type="date"
+            type="datetime-local"
             value={drawDate}
             error={errors.drawDate}
             onChange={(e) => setDrawDate(e.target.value)}
           />
           <Input
-            label="Gift exchange date"
+            label="Gift exchange date & time"
             required
-            type="date"
+            type="datetime-local"
             value={exchangeDate}
             error={errors.exchangeDate}
             onChange={(e) => setExchangeDate(e.target.value)}
@@ -294,31 +311,7 @@ export default function GroupSettings() {
 
       <Card>
         <CardBody className="space-y-5 sm:px-8">
-          <SectionTitle icon={Wallet}>Participation</SectionTitle>
-          <Toggle
-            checked={paymentRequired}
-            onChange={setPaymentRequired}
-            label="Require a participation fee"
-            description="When disabled, no payment information is collected or required."
-          />
-          {paymentRequired && (
-            <div className="grid grid-cols-2 gap-4 rounded-xl border border-beige-dark/60 bg-beige/30 p-5">
-              <Input
-                label="Participation fee (ETB)"
-                required
-                type="number"
-                min={1}
-                value={participationFee}
-                error={errors.participationFee}
-                onChange={(e) => setParticipationFee(e.target.value)}
-              />
-              <Input
-                label="Payment provider"
-                value="Payo (display only)"
-                readOnly
-              />
-            </div>
-          )}
+          <SectionTitle icon={Settings2}>Visibility</SectionTitle>
           <div>
             <p className="mb-2 text-sm font-medium text-charcoal">Group visibility</p>
             <Select
@@ -334,7 +327,7 @@ export default function GroupSettings() {
       </Card>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button type="submit" loading={saving} icon={<Save size={15} />}>
+        <Button type="submit" loading={saving} disabled={isArchived} icon={<Save size={15} />}>
           Save changes
         </Button>
         <Button
@@ -349,8 +342,7 @@ export default function GroupSettings() {
 
       {membership && (
         <p className="text-xs text-charcoal-faint">
-          You are the administrator of this group — you cannot be removed as a
-          participant.
+          You are the administrator of this group — you cannot be removed as a participant.
         </p>
       )}
 
@@ -363,9 +355,8 @@ export default function GroupSettings() {
         destructive
         message={
           <>
-            Delete <strong className="text-charcoal">{group.name}</strong>? All
-            participants, invitations, and history will be permanently removed.
-            This cannot be undone.
+            Delete <strong className="text-charcoal">{group.name}</strong>? All participants,
+            invitations, and history will be permanently removed. This cannot be undone.
           </>
         }
       />
@@ -373,17 +364,53 @@ export default function GroupSettings() {
   );
 }
 
-function SectionTitle({
-  icon: Icon,
-  children,
-}: {
-  icon: typeof Gift;
-  children: React.ReactNode;
-}) {
+function SectionTitle({ icon: Icon, children }: { icon: typeof Gift; children: React.ReactNode }) {
   return (
     <h2 className="flex items-center gap-2 border-b border-beige-dark/50 pb-3 font-display text-base font-semibold text-charcoal">
       <Icon size={16} className="text-wine" aria-hidden="true" />
       {children}
     </h2>
+  );
+}
+
+function GroupSettingsSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading group settings"
+      className="mx-auto w-full max-w-3xl space-y-7"
+    >
+      <Skeleton className="h-4 w-28" />
+      <div className="space-y-2">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-4 w-64" />
+      </div>
+      <Skeleton className="h-10 w-full max-w-md rounded-xl" />
+      <div className="rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft sm:p-8">
+        <div className="space-y-5">
+          <Skeleton className="h-5 w-24" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-28" />
+            <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <Skeleton key={i} className="h-11 w-full" />
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        </div>
+      </div>
+      <SkeletonCard lines={3} />
+    </SkeletonRegion>
   );
 }

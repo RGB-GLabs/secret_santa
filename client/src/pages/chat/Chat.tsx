@@ -14,6 +14,11 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { GroupTabs } from "@/components/groups/GroupTabs";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
+import {
+  Skeleton,
+  SkeletonRegion,
+} from "@/components/ui/Skeleton";
 import {
   GIVER_SUGGESTED_QUESTIONS,
   RECIPIENT_SUGGESTED_QUESTIONS,
@@ -29,14 +34,20 @@ export default function Chat() {
   const user = useAuthStore((s) => s.user);
   const groups = useGroupStore((s) => s.groups);
   const threads = useChatStore((s) => s.threads);
+  const threadsLoading = useChatStore((s) => s.loading);
+  const messagesLoadingThreadId = useChatStore((s) => s.messagesLoadingThreadId);
   const typingThreadId = useChatStore((s) => s.typingThreadId);
   const refresh = useChatStore((s) => s.refresh);
+  const loadThreadMessages = useChatStore((s) => s.loadThreadMessages);
   const sendMessage = useChatStore((s) => s.sendMessage);
   const markThreadRead = useChatStore((s) => s.markThreadRead);
+  const emitTyping = useChatStore((s) => s.emitTyping);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const typingTimerRef = useRef<number | null>(null);
 
   const activeGroup = groupId
     ? groups.find((g) => g.id === groupId) ?? null
@@ -44,7 +55,7 @@ export default function Chat() {
   const isAdmin = !!(activeGroup && user && activeGroup.ownerId === user.id);
 
   useEffect(() => {
-    refresh(groupId);
+    void refresh(groupId);
   }, [groupId, refresh]);
 
   const activeThread = useMemo(() => {
@@ -57,25 +68,64 @@ export default function Chat() {
   }, [threads, selectedId]);
 
   useEffect(() => {
+    if (!activeThread) return;
+    void loadThreadMessages(activeThread.threadId, groupId);
+  }, [activeThread?.threadId, groupId, loadThreadMessages]);
+
+  useEffect(() => {
     if (activeThread && activeThread.unreadCount > 0) {
-      markThreadRead(activeThread.threadId, groupId);
+      void markThreadRead(activeThread.threadId, groupId);
     }
   }, [activeThread?.threadId, activeThread?.unreadCount, groupId, markThreadRead]);
+
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) {
+        window.clearTimeout(typingTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeThread?.messages.length, typingThreadId]);
 
-  const handleSend = (e: FormEvent) => {
-    e.preventDefault();
-    if (!activeThread || !draft.trim()) return;
-    sendMessage(activeThread.threadId, draft, groupId);
-    setDraft("");
+  const handleDraftChange = (value: string) => {
+    setDraft(value);
+    if (!activeThread) return;
+    const hasText = value.trim().length > 0;
+    emitTyping(activeThread.threadId, hasText);
+    if (typingTimerRef.current) {
+      window.clearTimeout(typingTimerRef.current);
+    }
+    if (hasText) {
+      typingTimerRef.current = window.setTimeout(() => {
+        emitTyping(activeThread.threadId, false);
+      }, 1500);
+    }
   };
 
-  const handleQuickQuestion = (question: string) => {
-    if (!activeThread) return;
-    sendMessage(activeThread.threadId, question, groupId);
+  const handleSend = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeThread || !draft.trim() || sending) return;
+    const text = draft.trim();
+    setDraft("");
+    setSending(true);
+    try {
+      await sendMessage(activeThread.threadId, text, groupId);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleQuickQuestion = async (question: string) => {
+    if (!activeThread || sending) return;
+    setSending(true);
+    try {
+      await sendMessage(activeThread.threadId, question, groupId);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -97,7 +147,9 @@ export default function Chat() {
 
       {activeGroup && <GroupTabs isAdmin={isAdmin} />}
 
-      {threads.length === 0 ? (
+      {threadsLoading && threads.length === 0 ? (
+        <ChatSkeleton />
+      ) : threads.length === 0 ? (
         <EmptyState
           icon={<MessageCircle size={24} />}
           title="No anonymous chats yet"
@@ -137,10 +189,17 @@ export default function Chat() {
                     )}
                   >
                     <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-beige-dark/60 bg-cream text-lg"
+                      className="h-10 w-10 shrink-0 overflow-hidden rounded-xl"
                       aria-hidden="true"
                     >
-                      {thread.viewerRole === "recipient" ? "🎅" : thread.groupAvatar}
+                      <GroupAvatar
+                        avatar={
+                          thread.viewerRole === "recipient"
+                            ? "santa"
+                            : groups.find((g) => g.id === thread.groupId)?.avatar ??
+                              thread.groupAvatar
+                        }
+                      />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
@@ -205,7 +264,19 @@ export default function Chat() {
 
               {/* Messages */}
               <div className="flex-1 space-y-3 overflow-y-auto p-5">
-                {activeThread.messages.length === 0 ? (
+                {messagesLoadingThreadId === activeThread.threadId ? (
+                  <div className="space-y-4" aria-hidden="true">
+                    <div className="flex justify-start">
+                      <Skeleton className="h-16 w-2/3 max-w-xs rounded-2xl" />
+                    </div>
+                    <div className="flex justify-end">
+                      <Skeleton className="h-12 w-1/2 max-w-[220px] rounded-2xl" />
+                    </div>
+                    <div className="flex justify-start">
+                      <Skeleton className="h-20 w-3/5 max-w-sm rounded-2xl" />
+                    </div>
+                  </div>
+                ) : activeThread.messages.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center py-10 text-center">
                     <Sparkles size={24} className="text-wine" aria-hidden="true" />
                     <p className="mt-3 text-sm font-medium text-charcoal">
@@ -297,7 +368,7 @@ export default function Chat() {
                 <input
                   type="text"
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => handleDraftChange(e.target.value)}
                   placeholder={
                     activeThread.viewerRole === "recipient"
                       ? "Message Your Secret Santa anonymously…"
@@ -307,7 +378,8 @@ export default function Chat() {
                 />
                 <Button
                   type="submit"
-                  disabled={!draft.trim()}
+                  disabled={!draft.trim() || sending}
+                  loading={sending}
                   icon={<Send size={15} />}
                 >
                   Send
@@ -318,5 +390,62 @@ export default function Chat() {
         </div>
       )}
     </div>
+  );
+}
+
+function ChatSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading conversations"
+      className="grid gap-5 lg:grid-cols-12"
+    >
+      <aside className="rounded-2xl border border-beige-dark/60 bg-white/70 p-3 shadow-soft lg:col-span-4">
+        <div className="px-2 py-1">
+          <Skeleton className="h-3 w-32" />
+        </div>
+        <div className="mt-3 space-y-2">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="flex items-start gap-3 rounded-xl border border-beige-dark/40 p-3.5"
+            >
+              <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+              <div className="w-full space-y-2">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-3/4" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </aside>
+      <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-beige-dark/70 bg-white/80 shadow-card lg:col-span-8 lg:h-[620px]">
+        <div className="flex items-center gap-3 border-b border-beige-dark/60 bg-cream/70 px-5 py-4">
+          <Skeleton className="h-10 w-10 rounded-xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-3 w-32" />
+          </div>
+        </div>
+        <div className="flex-1 space-y-4 p-5">
+          <div className="flex justify-start">
+            <Skeleton className="h-16 w-2/3 max-w-xs rounded-2xl" />
+          </div>
+          <div className="flex justify-end">
+            <Skeleton className="h-12 w-1/2 max-w-[220px] rounded-2xl" />
+          </div>
+          <div className="flex justify-start">
+            <Skeleton className="h-20 w-3/5 max-w-sm rounded-2xl" />
+          </div>
+          <div className="flex justify-end">
+            <Skeleton className="h-14 w-2/5 max-w-[200px] rounded-2xl" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5 border-t border-beige-dark/60 bg-white p-4">
+          <Skeleton className="h-11 flex-1" />
+          <Skeleton className="h-11 w-24 rounded-xl" />
+        </div>
+      </section>
+    </SkeletonRegion>
   );
 }

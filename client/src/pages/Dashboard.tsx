@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import {
@@ -11,16 +12,24 @@ import {
   Plus,
   Sparkles,
   UsersRound,
-  Wallet,
 } from "lucide-react";
 import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GroupCard } from "@/components/groups/GroupCard";
+import { GroupAvatar } from "@/components/groups/GroupAvatar";
 import { Countdown } from "@/components/ui/Countdown";
+import {
+  Skeleton,
+  SkeletonCard,
+  SkeletonGroupCard,
+  SkeletonRegion,
+  SkeletonStatCard,
+} from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/stores/authStore";
 import { useGroupStore, selectUserGroups } from "@/stores/groupStore";
-import * as groupService from "@/services/mock/groupService";
-import * as assignmentService from "@/services/mock/assignmentService";
+import type { MyAssignmentView } from "@/types";
+import { getUpcomingEventsFromGroups } from "@/services/api/groupService";
+import * as assignmentService from "@/services/api/assignmentService";
 import { formatDate, relativeTime } from "@/lib/format";
 
 export default function Dashboard() {
@@ -29,9 +38,37 @@ export default function Dashboard() {
   const invitations = useGroupStore((s) => s.invitations);
   const activities = useGroupStore((s) => s.activities);
   const groups = useGroupStore(selectUserGroups);
+  const loading = useGroupStore((s) => s.loading);
   const navigate = useNavigate();
+  const [myAssignments, setMyAssignments] = useState<MyAssignmentView[]>([]);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user) {
+      setMyAssignments([]);
+      setAssignmentsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setAssignmentsLoading(true);
+    void assignmentService
+      .getMyAssignments(user)
+      .then((list) => {
+        if (!cancelled) setMyAssignments(list);
+      })
+      .catch(() => {
+        if (!cancelled) setMyAssignments([]);
+      })
+      .finally(() => {
+        if (!cancelled) setAssignmentsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   if (!user) return null;
+  if (loading || assignmentsLoading) return <DashboardSkeleton />;
 
   const pendingInvites = invitations.filter(
     (i) =>
@@ -49,21 +86,15 @@ export default function Dashboard() {
         g.status === "draw_completed"
     ).length,
     pendingInvitations: pendingInvites.length,
-    completedExchanges: groups.filter((g) => g.status === "exchange_completed")
-      .length,
+    completedExchanges: groups.filter((g) => g.status === "exchange_completed").length,
   };
 
-  const upcoming = groupService.getUpcomingEvents(user, 5);
-  const myAssignments = assignmentService.getMyAssignments(user);
+  const upcoming = getUpcomingEventsFromGroups(groups, 5);
 
   const countFor = (groupId: string) =>
-    participants.filter(
-      (p) => p.groupId === groupId && p.registrationStatus !== "left"
-    ).length;
+    participants.filter((p) => p.groupId === groupId && p.registrationStatus !== "left").length;
 
-  const previewGroups = groups
-    .filter((g) => g.status !== "exchange_completed")
-    .slice(0, 3);
+  const previewGroups = groups.filter((g) => g.status !== "exchange_completed").slice(0, 3);
   const empty = groups.length === 0 && pendingInvites.length === 0;
 
   return (
@@ -197,9 +228,7 @@ export default function Dashboard() {
           {previewGroups.length > 0 && (
             <section aria-label="My groups">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl font-semibold text-charcoal">
-                  My groups
-                </h2>
+                <h2 className="font-display text-xl font-semibold text-charcoal">My groups</h2>
                 <Link
                   to="/groups"
                   className="inline-flex items-center gap-1 text-sm font-medium text-wine hover:underline"
@@ -234,7 +263,7 @@ export default function Dashboard() {
                     <div>
                       <p className="text-sm font-semibold text-charcoal">
                         {myAssignments[0].isRevealed
-                          ? `You're gifting ${myAssignments[0].recipientName}`
+                          ? `You're gifting ${myAssignments[0].recipientName ?? "your match"}`
                           : "Your Secret Santa assignment is ready to unwrap"}
                       </p>
                       <p className="mt-0.5 text-xs text-charcoal-soft">
@@ -269,10 +298,7 @@ export default function Dashboard() {
 
           <div className="grid gap-6 lg:grid-cols-5">
             {/* Upcoming events */}
-            <section
-              className="lg:col-span-2"
-              aria-label="Upcoming events"
-            >
+            <section className="lg:col-span-2" aria-label="Upcoming events">
               <div className="h-full rounded-2xl border border-beige-dark/60 bg-white/60 p-6 shadow-soft">
                 <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-charcoal">
                   <CalendarClock size={18} className="text-wine" aria-hidden="true" />
@@ -290,8 +316,11 @@ export default function Dashboard() {
                           to={`/groups/${event.groupId}`}
                           className="flex flex-wrap items-center gap-3 rounded-xl border border-beige-dark/50 bg-cream/60 p-3.5 transition-colors hover:border-wine/40 sm:flex-nowrap"
                         >
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-beige-dark/50 bg-white text-lg" aria-hidden="true">
-                            {event.avatar}
+                          <span
+                            className="h-10 w-10 shrink-0 overflow-hidden rounded-xl"
+                            aria-hidden="true"
+                          >
+                            <GroupAvatar avatar={event.avatar} />
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-charcoal">
@@ -346,56 +375,9 @@ export default function Dashboard() {
               </div>
             </section>
           </div>
-
-          {/* Payment nudge for unpaid memberships */}
-          <UnpaidNudges />
         </>
       )}
     </div>
-  );
-}
-
-function UnpaidNudges() {
-  const user = useAuthStore((s) => s.user);
-  const groups = useGroupStore(selectUserGroups);
-  const participants = useGroupStore((s) => s.participants);
-
-  const unpaid = participants.filter(
-    (p) =>
-      p.userId === user?.id &&
-      p.paymentStatus === "pending" &&
-      p.registrationStatus !== "left"
-  );
-
-  if (unpaid.length === 0) return null;
-  const group = groups.find((g) => g.id === unpaid[0].groupId);
-  if (!group) return null;
-
-  return (
-    <section aria-label="Payment reminder" className="rounded-2xl border border-forest/25 bg-forest/5 p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-forest/10 text-forest">
-            <Wallet size={18} aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-charcoal">
-              Payment pending for “{group.name}”
-            </p>
-            <p className="mt-0.5 text-sm text-charcoal-soft">
-              This group requires a {group.participationFee} {group.currency} participation
-              fee via {group.paymentProvider}. Submit your payment reference to join the draw.
-            </p>
-          </div>
-        </div>
-        <Link
-          to={`/groups/${group.id}/payments`}
-          className="self-start rounded-lg border border-forest/40 px-4 py-2 text-sm font-medium text-forest transition-colors hover:bg-forest hover:text-cream sm:self-auto"
-        >
-          Pay / view status
-        </Link>
-      </div>
-    </section>
   );
 }
 
@@ -406,10 +388,7 @@ function ActivityIcon({ type }: { type: string }) {
       return <CheckCircle2 size={15} aria-hidden="true" />;
     case "invitation_sent":
       return <MailOpen size={15} aria-hidden="true" />;
-    case "payment_completed":
-      return <Wallet size={15} aria-hidden="true" />;
     case "group_created":
-    case "bulk_imported":
       return <UsersRound size={15} aria-hidden="true" />;
     default:
       return <Bell size={15} aria-hidden="true" />;
@@ -421,4 +400,46 @@ function greeting(): string {
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
   return "Good evening";
+}
+
+function DashboardSkeleton() {
+  return (
+    <SkeletonRegion
+      label="Loading dashboard"
+      className="mx-auto w-full max-w-6xl space-y-8"
+    >
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="w-full space-y-3">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-9 w-72 max-w-full" />
+          <Skeleton className="h-4 w-96 max-w-full" />
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2.5">
+          <Skeleton className="h-11 w-36 rounded-xl" />
+          <Skeleton className="h-11 w-28 rounded-xl" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+        <SkeletonStatCard />
+      </div>
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-20" />
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <SkeletonGroupCard />
+          <SkeletonGroupCard />
+          <SkeletonGroupCard />
+        </div>
+      </section>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <SkeletonCard lines={4} className="lg:col-span-2" />
+        <SkeletonCard lines={5} className="lg:col-span-3" />
+      </div>
+    </SkeletonRegion>
+  );
 }

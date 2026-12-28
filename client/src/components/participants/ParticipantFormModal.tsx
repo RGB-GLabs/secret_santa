@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import type { Participant, Gender } from "@/types";
+import type { Participant, Gender, RegistrationStatus } from "@/types";
 import { GENDER_LABELS } from "@/types/participant";
 import { isEmail } from "@/lib/utils";
 
@@ -12,12 +12,18 @@ const GENDER_OPTIONS = Object.entries(GENDER_LABELS).map(([value, label]) => ({
   label,
 }));
 
+const EDIT_REGISTRATION_OPTIONS = [
+  { value: "registered", label: "Registered" },
+  { value: "pending", label: "Pending" },
+];
+
 export interface ParticipantFormValues {
   fullName: string;
   participantId: string;
   gender: Gender;
   email: string;
   phone: string;
+  registrationStatus: RegistrationStatus;
 }
 
 const EMPTY: ParticipantFormValues = {
@@ -26,6 +32,7 @@ const EMPTY: ParticipantFormValues = {
   gender: "undisclosed",
   email: "",
   phone: "",
+  registrationStatus: "pending",
 };
 
 interface ParticipantFormModalProps {
@@ -59,6 +66,7 @@ export function ParticipantFormModal({
               gender: editing.gender,
               email: editing.email ?? "",
               phone: editing.phone ?? "",
+              registrationStatus: editing.registrationStatus,
             }
           : EMPTY
       );
@@ -157,6 +165,15 @@ export function ParticipantFormModal({
           error={errors.phone}
           onChange={(e) => set("phone", e.target.value)}
         />
+        {editing && editing.registrationStatus !== "admin" && (
+          <Select
+            label="Registration status"
+            options={EDIT_REGISTRATION_OPTIONS}
+            value={values.registrationStatus === "registered" ? "registered" : "pending"}
+            onChange={(e) => set("registrationStatus", e.target.value as RegistrationStatus)}
+            hint="Only registered participants are included in the draw."
+          />
+        )}
         <div className="flex justify-end gap-2.5 pt-2">
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
